@@ -150,8 +150,8 @@ namespace ezp {
          */
         static void do_not_manage_mpi() { FINALIZE = false; }
 
-        auto rank() const { return _rank; }
-        auto size() const { return _size; }
+        [[nodiscard]] auto rank() const { return _rank; }
+        [[nodiscard]] auto size() const { return _size; }
     };
 
     template<index_t IT> std::atomic_bool blacs_env<IT>::FINALIZE{true};
@@ -225,6 +225,49 @@ namespace ezp {
             else if(std::is_same_v<DT, complex8>) {
                 using E = complex8;
                 pcgemr2d(desc_a + 2, desc_a + 3, (E*)A, &ONE, &ONE, desc_a, (E*)B, &ONE, &ONE, desc_b, &context);
+            }
+            // ReSharper restore CppCStyleCast
+        }
+
+        template<data_t DT> auto send_scalar(const DT value, const IT rdest, const IT cdest) const {
+            auto buffer = value;
+            // ReSharper disable CppCStyleCast
+            if constexpr(std::is_same_v<DT, double>) {
+                using E = double;
+                dgesd2d(&context, &ONE, &ONE, (E*)&buffer, &ONE, &rdest, &cdest);
+            }
+            else if constexpr(std::is_same_v<DT, float>) {
+                using E = float;
+                sgesd2d(&context, &ONE, &ONE, (E*)&buffer, &ONE, &rdest, &cdest);
+            }
+            else if constexpr(std::is_same_v<DT, complex16>) {
+                using E = complex16;
+                zgesd2d(&context, &ONE, &ONE, (E*)&buffer, &ONE, &rdest, &cdest);
+            }
+            else if constexpr(std::is_same_v<DT, complex8>) {
+                using E = complex8;
+                cgesd2d(&context, &ONE, &ONE, (E*)&buffer, &ONE, &rdest, &cdest);
+            }
+            // ReSharper restore CppCStyleCast
+        }
+
+        template<data_t DT> auto receive_scalar(DT& value, const IT rsrc, const IT csrc) const {
+            // ReSharper disable CppCStyleCast
+            if constexpr(std::is_same_v<DT, double>) {
+                using E = double;
+                dgerv2d(&context, &ONE, &ONE, (E*)&value, &ONE, &rsrc, &csrc);
+            }
+            else if constexpr(std::is_same_v<DT, float>) {
+                using E = float;
+                sgerv2d(&context, &ONE, &ONE, (E*)&value, &ONE, &rsrc, &csrc);
+            }
+            else if constexpr(std::is_same_v<DT, complex16>) {
+                using E = complex16;
+                zgerv2d(&context, &ONE, &ONE, (E*)&value, &ONE, &rsrc, &csrc);
+            }
+            else if constexpr(std::is_same_v<DT, complex8>) {
+                using E = complex8;
+                cgerv2d(&context, &ONE, &ONE, (E*)&value, &ONE, &rsrc, &csrc);
             }
             // ReSharper restore CppCStyleCast
         }
@@ -324,12 +367,12 @@ namespace ezp {
         /**
          * @brief Computes the row block size.
          */
-        auto row_block(const IT n) const { return std::max(IT{1}, n / n_rows); }
+        [[nodiscard]] auto row_block(const IT n) const { return std::max(IT{1}, n / n_rows); }
 
         /**
          * @brief Computes the column block size.
          */
-        auto col_block(const IT n) const { return std::max(IT{1}, n / n_cols); }
+        [[nodiscard]] auto col_block(const IT n) const { return std::max(IT{1}, n / n_cols); }
 
         /**
          * @brief Computes the number of local rows of the current process.
@@ -341,7 +384,7 @@ namespace ezp {
          * @param nb The block size used for the distribution.
          * @return The number of local rows of the current process.
          */
-        auto rows(const IT n, const IT nb) const { return numroc(&n, &nb, &my_row, &ZERO, &n_rows); }
+        [[nodiscard]] auto rows(const IT n, const IT nb) const { return numroc(&n, &nb, &my_row, &ZERO, &n_rows); }
 
         /**
          * @brief Computes the number of local columns of the current process.
@@ -353,7 +396,7 @@ namespace ezp {
          * @param nb The block size used for the distribution.
          * @return The number of local columns of the calling process.
          */
-        auto cols(const IT n, const IT nb) const { return numroc(&n, &nb, &my_col, &ZERO, &n_cols); }
+        [[nodiscard]] auto cols(const IT n, const IT nb) const { return numroc(&n, &nb, &my_col, &ZERO, &n_cols); }
 
         /**
          * @brief Perform the global amx operation.
@@ -368,7 +411,7 @@ namespace ezp {
          * @param number The integer number to be updated.
          * @return The updated integer number.
          */
-        IT amx(IT number) const {
+        [[nodiscard]] IT amx(IT number) const {
             igamx2d(&context, &SCOPE, &TOP, &ONE, &ONE, &number, &ONE, nullptr, nullptr, &NEGONE, &NEGONE, &NEGONE);
             return number;
         }
@@ -386,9 +429,131 @@ namespace ezp {
          * @param number The integer number to be updated.
          * @return The updated integer number.
          */
-        IT amn(IT number) const {
+        [[nodiscard]] IT amn(IT number) const {
             igamn2d(&context, &SCOPE, &TOP, &ONE, &ONE, &number, &ONE, nullptr, nullptr, &NEGONE, &NEGONE, &NEGONE);
             return number;
+        }
+
+        /**
+         * @brief Computes the local index of a global index in a block-cyclic distribution.
+         *
+         * @param global The global zero-based index.
+         * @param block The block size.
+         * @param np The number of processes in the distribution.
+         * @return The local zero-based index on the owning process.
+         */
+        static auto local_index(const IT global, const IT block, const IT np) {
+            return block * (global / (block * np)) + global % block;
+        }
+
+        /**
+         * @brief Returns the process owning a global index in a block-cyclic distribution.
+         *
+         * @param global The global zero-based index.
+         * @param block The block size.
+         * @param np The number of processes in the distribution.
+         * @return The zero-based process index owning @p global.
+         */
+        static auto owner(const IT global, const IT block, const IT np) {
+            return (global / block) % np;
+        }
+
+        /**
+         * @brief Multiplies the locally owned entries of the diagonal of a square factor matrix.
+         *
+         * The matrix is assumed to be distributed block-cyclically with the same
+         * block size in both dimensions. The local storage is column-major with the
+         * given leading dimension.
+         *
+         * @tparam DT The scalar type.
+         * @param a The local factor matrix.
+         * @param n The global matrix order.
+         * @param block The block size.
+         * @param lead The leading dimension of the local storage.
+         * @return The product of the diagonal entries owned by this process.
+         */
+        template<data_t DT> [[nodiscard]] auto local_diagonal_product(const std::vector<DT>& a, const IT n, const IT block, const IT lead) const {
+            auto product = DT{1};
+
+            const auto local_cols = cols(n, block);
+            for(auto j = IT{0}; j < local_cols; ++j) {
+                const auto global = block * n_cols * (j / block) + my_col * block + j % block;
+                if(global >= n) continue;
+                if(owner(global, block, n_rows) != my_row) continue;
+                const auto i = local_index(global, block, n_rows);
+                product *= a[i + j * lead];
+            }
+
+            return product;
+        }
+
+        /**
+         * @brief Computes the sign of the row permutation encoded by a local pivot array.
+         *
+         * The pivot array follows the ScaLAPACK convention of `p?getrf`, where entry
+         * `i` is the global row (one-based) that local row `i` was interchanged with.
+         *
+         * @tparam DT The scalar type used for the returned sign.
+         * @param ipiv The local pivot array.
+         * @param n The global matrix order.
+         * @param block The block size.
+         * @return `1` for an even permutation, `-1` for an odd permutation.
+         */
+        template<data_t DT> [[nodiscard]] auto local_pivot_sign(const std::vector<IT>& ipiv, const IT n, const IT block) const -> DT {
+            // The pivot array is replicated across each process row. Only one
+            // process column may contribute the sign of that row's swaps,
+            // otherwise the accumulated sign would be raised to a power.
+            if(my_col != 0) return DT{1};
+
+            auto swaps = IT{0};
+
+            const auto local_rows = rows(n, block);
+            for(auto i = IT{0}; i < local_rows; ++i) {
+                const auto global = block * n_rows * (i / block) + my_row * block + i % block;
+                if(ipiv[i] != global + 1) ++swaps;
+            }
+
+            return (swaps % 2 == 0) ? DT{1} : DT{-1};
+        }
+
+        /**
+         * @brief Computes the product of one scalar per process over the whole grid.
+         *
+         * The local scalars are gathered on the root process, multiplied, and the
+         * result is broadcast back to every process. This is used, for example, to
+         * combine the local diagonal products of a distributed factorization when
+         * computing a determinant.
+         *
+         * @tparam DT The scalar type, one of `float`, `double`, `complex8`, `complex16`.
+         * @param local The local contribution to the product.
+         * @return The global product on every process.
+         */
+        template<data_t DT> [[nodiscard]] auto allreduce_product(const DT local) const {
+            auto result = local;
+
+            if(!is_valid() || n_rows <= 0 || n_cols <= 0) return result;
+
+            if(0 == my_row && 0 == my_col) {
+                for(auto I = IT{0}; I < n_rows; ++I)
+                    for(auto J = IT{0}; J < n_cols; ++J) {
+                        if(0 == I && 0 == J) continue;
+                        DT remote{};
+                        receive_scalar(remote, I, J);
+                        result *= remote;
+                    }
+
+                for(auto I = IT{0}; I < n_rows; ++I)
+                    for(auto J = IT{0}; J < n_cols; ++J) {
+                        if(0 == I && 0 == J) continue;
+                        send_scalar(result, I, J);
+                    }
+            }
+            else {
+                send_scalar(local, ZERO, ZERO);
+                receive_scalar(result, ZERO, ZERO);
+            }
+
+            return result;
         }
     };
 } // namespace ezp

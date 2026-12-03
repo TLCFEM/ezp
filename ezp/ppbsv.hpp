@@ -94,7 +94,7 @@ namespace ezp {
 
         struct band_system {
             IT n{-1}, klu{-1}, lead{-1}, block{-1}, lines{-1};
-            desc<IT> desc1d_a;
+            desc<IT> desc1d_a{};
             std::vector<DT> a, b, work;
         };
 
@@ -118,6 +118,54 @@ namespace ezp {
     public:
         explicit ppbsv(const IT rows = get_env<IT>().size())
             : base_t(rows) {}
+
+        /**
+         * @brief Computes the determinant from the stored band Cholesky factorization.
+         *
+         * `p?pbtrf` factors the reordered band matrix as `P * A * P^T = L * L^T`
+         * (or `U^T * U`). Since `det(P)^2 = 1`, the determinant is the square of
+         * the product of the diagonal entries of the triangular factor. The
+         * diagonal entries of the local leading blocks are stored in the band
+         * matrix, while those of the reduced separator system are kept in the
+         * auxiliary fill-in workspace.
+         *
+         * @return The determinant of the factored matrix, or zero if no valid
+         *         factorization is available.
+         */
+        [[nodiscard]] auto det() const {
+            if(!this->ctx.is_valid() || !this->trans_ctx.is_valid() || loc.n < 0) return DT{};
+            if(0 == loc.n) return DT{1};
+
+            const auto active = std::min(this->trans_ctx.n_cols, (loc.n + loc.block - 1) / loc.block);
+            const auto has_separator = this->trans_ctx.my_col < active - 1;
+
+            const auto main_cols = loc.lines - (has_separator ? loc.klu : IT{0});
+            const auto diag_row = 'L' == UPLO ? IT{0} : loc.klu;
+
+            auto local = DT{1};
+            for(auto J = IT{0}; J < main_cols; ++J) local *= loc.a[J * loc.lead + diag_row];
+
+            if(has_separator) {
+                const auto reduced_base = main_cols * loc.klu + loc.klu * loc.klu;
+                for(auto J = IT{0}; J < loc.klu; ++J) local *= loc.work[reduced_base + J * (loc.klu + 1)];
+            }
+
+            const auto factor = this->ctx.allreduce_product(local);
+
+            return factor * factor;
+        }
+
+        /**
+         * @brief Returns the sign of the determinant for real matrix data.
+         *
+         * @return `1` for a positive determinant and `0` for a vanishing determinant.
+         */
+        [[nodiscard]] auto sign_det() const
+            requires floating_t<DT>
+        {
+            const auto determinant = det();
+            return determinant > DT{0} ? 1 : 0;
+        }
 
         class indexer {
             IT n, klu;

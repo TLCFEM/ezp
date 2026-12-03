@@ -108,10 +108,18 @@ using complex16 = std::complex<double>;
 #define pzpotrf EZP(pzpotrf)
 #define pzpotrs EZP(pzpotrs)
 
+#define cgerv2d EZP(cgerv2d)
+#define cgesd2d EZP(cgesd2d)
+#define dgerv2d EZP(dgerv2d)
+#define dgesd2d EZP(dgesd2d)
 #define igamn2d EZP(igamn2d)
 #define igamx2d EZP(igamx2d)
 #define igebr2d EZP(igebr2d)
 #define pigemr2d EZP(pigemr2d)
+#define sgerv2d EZP(sgerv2d)
+#define sgesd2d EZP(sgesd2d)
+#define zgerv2d EZP(zgerv2d)
+#define zgesd2d EZP(zgesd2d)
 
 #ifdef __cplusplus
 extern "C" {
@@ -187,10 +195,18 @@ void pzposvx(const char* fact, const char* uplo, const int_t* n, const int_t* nr
 void pzpotrf(const char* uplo, const int_t* n, complex16* a, const int_t* ia, const int_t* ja, const int_t* desca, int_t* info);
 void pzpotrs(const char* uplo, const int_t* n, const int_t* nrhs, const complex16* a, const int_t* ia, const int_t* ja, const int_t* desca, complex16* b, const int_t* ib, const int_t* jb, const int_t* descb, int_t* info);
 
+void cgerv2d(const int_t* ConTxt, const int_t* m, const int_t* n, complex8* A, const int_t* lda, const int_t* rsrc, const int_t* csrc);
+void cgesd2d(const int_t* ConTxt, const int_t* m, const int_t* n, complex8* A, const int_t* lda, const int_t* rdest, const int_t* cdest);
+void dgerv2d(const int_t* ConTxt, const int_t* m, const int_t* n, double* A, const int_t* lda, const int_t* rsrc, const int_t* csrc);
+void dgesd2d(const int_t* ConTxt, const int_t* m, const int_t* n, double* A, const int_t* lda, const int_t* rdest, const int_t* cdest);
 void igamn2d(const int_t* ConTxt, const char* scope, const char* top, const int_t* m, const int_t* n, int_t* A, const int_t* lda, int_t* rA, int_t* cA, const int_t* ldia, const int_t* rdest, const int_t* cdest);
 void igamx2d(const int_t* ConTxt, const char* scope, const char* top, const int_t* m, const int_t* n, int_t* A, const int_t* lda, int_t* rA, int_t* cA, const int_t* ldia, const int_t* rdest, const int_t* cdest);
 void igebr2d(const int_t* ConTxt, const char* scope, const char* top, const int_t* m, const int_t* n, int_t* A, const int_t* lda, const int_t* rsrc, const int_t* csrc);
 void pigemr2d(const int_t* m, const int_t* n, const int_t* a, const int_t* ia, const int_t* ja, const int_t* desca, int_t* b, const int_t* ib, const int_t* jb, const int_t* descb, const int_t* ictxt);
+void sgerv2d(const int_t* ConTxt, const int_t* m, const int_t* n, float* A, const int_t* lda, const int_t* rsrc, const int_t* csrc);
+void sgesd2d(const int_t* ConTxt, const int_t* m, const int_t* n, float* A, const int_t* lda, const int_t* rdest, const int_t* cdest);
+void zgerv2d(const int_t* ConTxt, const int_t* m, const int_t* n, complex16* A, const int_t* lda, const int_t* rsrc, const int_t* csrc);
+void zgesd2d(const int_t* ConTxt, const int_t* m, const int_t* n, complex16* A, const int_t* lda, const int_t* rdest, const int_t* cdest);
 
 void cluster_sparse_solver(void*, const std::int32_t*, const std::int32_t*, const std::int32_t*, const std::int32_t*, const std::int32_t*, const void*, const std::int32_t*, const std::int32_t*, std::int32_t*, const std::int32_t*, std::int32_t*, const std::int32_t*, void*, void*, const std::int32_t*, std::int32_t*);
 void cluster_sparse_solver_64(void*, const std::int64_t*, const std::int64_t*, const std::int64_t*, const std::int64_t*, const std::int64_t*, const void*, const std::int64_t*, const std::int64_t*, std::int64_t*, const std::int64_t*, std::int64_t*, const std::int64_t*, void*, void*, const std::int32_t*, std::int64_t*);
