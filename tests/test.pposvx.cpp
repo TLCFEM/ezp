@@ -93,6 +93,85 @@ template<data_t DT, char ODER = 'R'> auto random_pposvx() {
     }
 }
 
+template<data_t DT, char UL = 'L'> auto known_pposvx() {
+    using solver_t = pposvx<DT, int_t, UL>;
+
+    const auto& env = get_env<int_t>();
+
+    constexpr int_t N{2};
+
+    const auto IDX = typename solver_t::indexer{N};
+
+    std::vector<DT> A, B;
+    const std::vector<DT> XEXACT(N, DT{1.});
+
+    if(0 == env.rank()) {
+        A.resize(N * N, DT{0.});
+        B.resize(N, DT{0.});
+
+        // Badly scaled SPD matrix with det = 1. Equilibration scales both rows
+        // and columns, so the determinant must be corrected for SR and SC.
+        A[IDX(0, 0)] = DT{1000};
+        A[IDX(0, 1)] = DT{1};
+        A[IDX(1, 0)] = DT{1};
+        A[IDX(1, 1)] = DT{0.002};
+
+        for(auto I = int_t{0}; I < N; ++I)
+            for(auto J = int_t{0}; J < N; ++J) B[I] += A[IDX(I, J)] * XEXACT[J];
+    }
+
+    auto solver = solver_t();
+    const auto info = solver.solve({N, N, A.data()}, {N, 1, B.data()});
+
+    // det() and sign_det() are collective and must be called on every process.
+    const auto det = solver.det();
+
+    auto sign = 0;
+    if constexpr(floating_t<DT>) sign = solver.sign_det();
+
+    if(0 == env.rank()) {
+        REQUIRE(info == 0);
+        REQUIRE(std::abs(det - DT{1}) < residual_tol<DT>());
+        if constexpr(floating_t<DT>) REQUIRE(sign == 1);
+        printf("Known PDPOSVX: det=%e (expected 1)\n", static_cast<double>(std::abs(det)));
+    }
+}
+
+#ifdef EZP_ENABLE_TEST
+TEST_CASE("Known PDPOSVX", "[Expert Solver][Known]") {
+#else
+void known_pdposvx() {
+#endif
+    known_pposvx<double>();
+    known_pposvx<double, 'U'>();
+}
+
+#ifdef EZP_ENABLE_TEST
+TEST_CASE("Known PSPOSVX", "[Expert Solver][Known]") {
+#else
+void known_psposvx() {
+#endif
+    known_pposvx<float>();
+    known_pposvx<float, 'U'>();
+}
+
+#ifdef EZP_ENABLE_TEST
+TEST_CASE("Known PZPOSVX", "[Expert Solver][Known]") {
+#else
+void known_pzposvx() {
+#endif
+    known_pposvx<complex16>();
+    known_pposvx<complex16, 'U'>();
+}
+
+#ifdef EZP_ENABLE_TEST
+TEST_CASE("Known PCPOSVX", "[Expert Solver][Known]") {
+#else
+void known_pcposvx() {
+#endif
+    known_pposvx<complex8>();
+}
+
 #ifdef EZP_ENABLE_TEST
 TEST_CASE("Random PDPOSVX", "[Expert Solver]") {
 #else
@@ -164,6 +243,11 @@ int main(const int argc, const char* argv[]) {
         while(0 == i) std::this_thread::sleep_for(seconds(10));
     }
     else REPEAT = static_cast<int>(std::strtol(argv[1], nullptr, 10));
+
+    known_pdposvx();
+    known_psposvx();
+    known_pzposvx();
+    known_pcposvx();
 
     random_pdposvx();
     random_pdposvx_c();

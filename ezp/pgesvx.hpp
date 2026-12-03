@@ -68,6 +68,7 @@ namespace ezp {
 
         struct expert_system {
             IT lwork{-1};
+            char equed{'N'};
             std::vector<DT> af, work;
             std::vector<work_t<DT>> r, c;
         };
@@ -114,7 +115,7 @@ namespace ezp {
 
             std::vector<DT> x(this->loc.b.size());
 
-            auto equed = 'X';
+            auto equed = 'N';
 
             IT info{-1};
             // ReSharper disable CppCStyleCast
@@ -154,11 +155,60 @@ namespace ezp {
             }
             // ReSharper restore CppCStyleCast
 
+            exp.equed = equed;
+
             if((info = this->ctx.amx(info)) != 0) return info;
 
             this->ctx.gather(x, loc_desc_b, B, full_desc_b);
 
             return info;
+        }
+
+        /**
+         * @brief Computes the determinant from the stored expert factorization.
+         *
+         * The expert driver may equilibrate the matrix as `diag(R) * A * diag(C)`.
+         * The stored factors therefore belong to the equilibrated matrix, and the
+         * determinant is corrected by the products of the row and column scaling
+         * factors when equilibration was applied.
+         *
+         * @return The determinant of the factored matrix, or zero if no valid
+         *         factorization is available.
+         */
+        [[nodiscard]] auto det() const {
+            if(!this->ctx.is_valid() || this->loc.n < 0) return DT{};
+            if(0 == this->loc.n) return DT{1};
+
+            const auto determinant = this->ctx.allreduce_product(this->ctx.local_diagonal_product(this->loc.a, this->loc.n, this->loc.block, this->loc.rows) * this->ctx.template local_pivot_sign<DT>(this->loc.ipiv, this->loc.n, this->loc.block));
+
+            if('R' != exp.equed && 'C' != exp.equed && 'B' != exp.equed) return determinant;
+
+            // Row scaling factors are replicated along process columns and column
+            // scaling factors along process rows. Only one line of the process
+            // grid may contribute each set, otherwise the correction is applied
+            // more than once.
+            auto local_scale = DT{1};
+
+            if(0 == this->ctx.my_col && ('R' == exp.equed || 'B' == exp.equed))
+                for(const auto value : exp.r) local_scale *= DT(value);
+
+            if(0 == this->ctx.my_row && ('C' == exp.equed || 'B' == exp.equed))
+                for(const auto value : exp.c) local_scale *= DT(value);
+
+            return determinant / this->ctx.allreduce_product(local_scale);
+        }
+
+        /**
+         * @brief Returns the sign of the determinant for real matrix data.
+         *
+         * @return `1` for a positive determinant, `-1` for a negative determinant and
+         *         `0` for a vanishing determinant.
+         */
+        [[nodiscard]] auto sign_det() const
+            requires floating_t<DT>
+        {
+            const auto determinant = det();
+            return determinant > DT{0} ? 1 : (determinant < DT{0} ? -1 : 0);
         }
 
         IT solve(full_mat<DT, IT>&&) override { throw std::runtime_error("not implemented"); }
