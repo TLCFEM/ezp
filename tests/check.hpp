@@ -34,6 +34,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <random>
 #include <vector>
 
 namespace ezp::test {
@@ -93,6 +94,40 @@ namespace ezp::test {
     template<data_t DT> constexpr auto residual_tol() {
         if constexpr(std::is_same_v<work_t<DT>, double>) return 1e-12;
         else return 1e-5;
+    }
+
+    /**
+     * @brief Generates a random scalar in the requested range.
+     *
+     * For complex types the real and imaginary parts are drawn independently from
+     * the same range.
+     */
+    template<data_t DT> auto random_value(std::mt19937& gen, const work_t<DT> lower, const work_t<DT> upper) {
+        using R = work_t<DT>;
+        std::uniform_real_distribution<R> dist(lower, upper);
+        if constexpr(complex_t<DT>) return DT{dist(gen), dist(gen)};
+        else return DT{dist(gen)};
+    }
+
+    /**
+     * @brief Returns the tolerance for comparing a computed determinant with a known one.
+     */
+    template<data_t DT> constexpr auto determinant_tol() {
+        using R = work_t<DT>;
+        if constexpr(std::is_same_v<R, double>) return R{1e-10};
+        else return R{1e-3};
+    }
+
+    /**
+     * @brief Returns the relative error of a computed determinant.
+     *
+     * @param computed Determinant returned by the solver.
+     * @param expected Determinant known from the construction of the matrix.
+     * @return `|computed - expected| / max(1, |expected|)`.
+     */
+    template<data_t DT> auto determinant_residual(const DT computed, const DT expected) {
+        using R = work_t<DT>;
+        return std::abs(computed - expected) / std::max(R{1}, std::abs(expected));
     }
 
     /**
