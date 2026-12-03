@@ -17,6 +17,7 @@
 
 #include <chrono>
 #include <cmath>
+#include <cstdlib>
 #include <ezp/pposv.hpp>
 #include <random>
 #include <thread>
@@ -30,7 +31,8 @@ using namespace std::chrono;
 #ifdef EZP_ENABLE_TEST
 #include <catch2/catchy.hpp>
 #else
-#define REQUIRE(...)
+#define REQUIRE(...) \
+    do { (void)(__VA_ARGS__); } while(false)
 #endif
 
 static auto REPEAT = 10;
@@ -89,6 +91,78 @@ template<data_t DT, char UL = 'L', char ODER = 'R'> auto random_pposv() {
             printf("Relative residual: %e\n", static_cast<double>(res));
         }
     }
+}
+
+template<data_t DT, char UL = 'L'> auto known_pposv(const int_t n, const DT diag, const DT off, const DT expected) {
+    using solver_t = pposv<DT, int_t, UL>;
+
+    const auto& env = get_env<int_t>();
+
+    const auto IDX = typename solver_t::indexer{n};
+
+    std::vector<DT> A, B;
+
+    if(0 == env.rank()) {
+        A.resize(n * n, DT{0.});
+        B.resize(n, DT{1.});
+
+        for(auto I = int_t{0}; I < n; ++I) {
+            A[IDX(I, I)] = diag;
+            if(I > 0) A[IDX(I, I - 1)] = A[IDX(I - 1, I)] = off;
+        }
+    }
+
+    auto solver = solver_t();
+    const auto info = solver.solve({n, n, A.data()}, {n, 1, B.data()});
+
+    // det() and sign_det() are collective and must be called on every process.
+    const auto det = solver.det();
+
+    auto sign = 0;
+    if constexpr(floating_t<DT>) sign = solver.sign_det();
+
+    if(0 == env.rank()) {
+        REQUIRE(info == 0);
+        REQUIRE(std::abs(det - expected) < residual_tol<DT>() * std::max(1., static_cast<double>(std::abs(expected))));
+        if constexpr(floating_t<DT>) REQUIRE(sign == (expected > DT{0.} ? 1 : -1));
+        printf("Known PDPOSV: det=%e (expected %e)\n", static_cast<double>(std::abs(det)), static_cast<double>(std::abs(expected)));
+    }
+}
+
+#ifdef EZP_ENABLE_TEST
+TEST_CASE("Known PDPOSV", "[Simple Solver][Known]") {
+#else
+void known_pdposv() {
+#endif
+    known_pposv<double>(4, 4., 1., 209.);
+    known_pposv<double, 'U'>(4, 4., 1., 209.);
+}
+
+#ifdef EZP_ENABLE_TEST
+TEST_CASE("Known PSPOSV", "[Simple Solver][Known]") {
+#else
+void known_psposv() {
+#endif
+    known_pposv<float>(4, 4.f, 1.f, 209.f);
+    known_pposv<float, 'U'>(4, 4.f, 1.f, 209.f);
+}
+
+#ifdef EZP_ENABLE_TEST
+TEST_CASE("Known PZPOSV", "[Simple Solver][Known]") {
+#else
+void known_pzposv() {
+#endif
+    known_pposv<complex16>(4, complex16{4., 0.}, complex16{1., 0.}, complex16{209., 0.});
+    known_pposv<complex16, 'U'>(4, complex16{4., 0.}, complex16{1., 0.}, complex16{209., 0.});
+}
+
+#ifdef EZP_ENABLE_TEST
+TEST_CASE("Known PCPOSV", "[Simple Solver][Known]") {
+#else
+void known_pcposv() {
+#endif
+    known_pposv<complex8>(4, complex8{4.f, 0.f}, complex8{1.f, 0.f}, complex8{209.f, 0.f});
+    known_pposv<complex8, 'U'>(4, complex8{4.f, 0.f}, complex8{1.f, 0.f}, complex8{209.f, 0.f});
 }
 
 #ifdef EZP_ENABLE_TEST
@@ -193,7 +267,12 @@ int main(const int argc, const char* argv[]) {
         volatile int i = 0;
         while(0 == i) std::this_thread::sleep_for(seconds(10));
     }
-    else REPEAT = std::atoi(argv[1]);
+    else REPEAT = static_cast<int>(std::strtol(argv[1], nullptr, 10));
+
+    known_pdposv();
+    known_psposv();
+    known_pzposv();
+    known_pcposv();
 
     random_pdposv();
     random_pdposv_c();

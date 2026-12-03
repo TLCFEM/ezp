@@ -17,6 +17,7 @@
 
 #include <chrono>
 #include <cmath>
+#include <cstdlib>
 #include <ezp/pgbsv.hpp>
 #include <random>
 #include <thread>
@@ -30,7 +31,8 @@ using namespace std::chrono;
 #ifdef EZP_ENABLE_TEST
 #include <catch2/catchy.hpp>
 #else
-#define REQUIRE(...)
+#define REQUIRE(...) \
+    do { (void)(__VA_ARGS__); } while(false)
 #endif
 
 static auto REPEAT = 10;
@@ -100,6 +102,117 @@ template<data_t DT> auto random_pgbsv() {
     }
 };
 
+template<data_t DT> auto known_pgbsv() {
+    using solver_t = pgbsv<DT, int_t>;
+
+    const auto& env = get_env<int_t>();
+
+    // A small band matrix that requires a row interchange, det = -44.
+    {
+        constexpr int_t N{3}, KL{1}, KU{1};
+
+        const auto IDX = typename solver_t::indexer{N, KL, KU};
+
+        std::vector<DT> A, B;
+
+        if(0 == env.rank()) {
+            A.resize(N * (2 * (KL + KU) + 1), DT{0.});
+            B.resize(N, DT{1.});
+
+            A[IDX(0, 0)] = DT{1};
+            A[IDX(0, 1)] = DT{2};
+            A[IDX(1, 0)] = DT{3};
+            A[IDX(1, 1)] = DT{4};
+            A[IDX(1, 2)] = DT{5};
+            A[IDX(2, 1)] = DT{6};
+            A[IDX(2, 2)] = DT{7};
+        }
+
+        auto solver = solver_t();
+        const auto info = solver.solve({N, N, KL, KU, A.data()}, {N, 1, B.data()});
+
+        // det() and sign_det() are collective and must be called on every process.
+        const auto det = solver.det();
+
+        auto sign = 0;
+        if constexpr(floating_t<DT>) sign = solver.sign_det();
+
+        if(0 == env.rank()) {
+            REQUIRE(info == 0);
+            REQUIRE(std::abs(det + DT{44}) < residual_tol<DT>() * 44.);
+            if constexpr(floating_t<DT>) REQUIRE(sign == -1);
+            printf("Known PDGBSV: det=%e (expected -44)\n", static_cast<double>(std::abs(det)));
+        }
+    }
+
+    // A tridiagonal matrix with det = 5.
+    {
+        constexpr int_t N{4}, KL{1}, KU{1};
+
+        const auto IDX = typename solver_t::indexer{N, KL, KU};
+
+        std::vector<DT> A, B;
+
+        if(0 == env.rank()) {
+            A.resize(N * (2 * (KL + KU) + 1), DT{0.});
+            B.resize(N, DT{1.});
+
+            for(auto I = int_t{0}; I < N; ++I) {
+                A[IDX(I, I)] = DT{2};
+                if(I > 0) A[IDX(I, I - 1)] = DT{1};
+                if(I + 1 < N) A[IDX(I, I + 1)] = DT{1};
+            }
+        }
+
+        auto solver = solver_t();
+        const auto info = solver.solve({N, N, KL, KU, A.data()}, {N, 1, B.data()});
+
+        const auto det = solver.det();
+
+        auto sign = 0;
+        if constexpr(floating_t<DT>) sign = solver.sign_det();
+
+        if(0 == env.rank()) {
+            REQUIRE(info == 0);
+            REQUIRE(std::abs(det - DT{5}) < residual_tol<DT>() * 5.);
+            if constexpr(floating_t<DT>) REQUIRE(sign == 1);
+            printf("Known PDGBSV: det=%e (expected 5)\n", static_cast<double>(std::abs(det)));
+        }
+    }
+}
+
+#ifdef EZP_ENABLE_TEST
+TEST_CASE("Known PDGBSV", "[Simple Solver][Known]") {
+#else
+void known_pdgbsv() {
+#endif
+    known_pgbsv<double>();
+}
+
+#ifdef EZP_ENABLE_TEST
+TEST_CASE("Known PSGBSV", "[Simple Solver][Known]") {
+#else
+void known_psgbsv() {
+#endif
+    known_pgbsv<float>();
+}
+
+#ifdef EZP_ENABLE_TEST
+TEST_CASE("Known PZGBSV", "[Simple Solver][Known]") {
+#else
+void known_pzgbsv() {
+#endif
+    known_pgbsv<complex16>();
+}
+
+#ifdef EZP_ENABLE_TEST
+TEST_CASE("Known PCGBSV", "[Simple Solver][Known]") {
+#else
+void known_pcgbsv() {
+#endif
+    known_pgbsv<complex8>();
+}
+
 #ifdef EZP_ENABLE_TEST
 TEST_CASE("Random PDGBSV", "[Simple Solver]") {
 #else
@@ -138,7 +251,12 @@ int main(const int argc, const char* argv[]) {
         volatile int i = 0;
         while(0 == i) std::this_thread::sleep_for(seconds(10));
     }
-    else REPEAT = std::atoi(argv[1]);
+    else REPEAT = static_cast<int>(std::strtol(argv[1], nullptr, 10));
+
+    known_pdgbsv();
+    known_psgbsv();
+    known_pzgbsv();
+    known_pcgbsv();
 
     random_pdgbsv();
     random_psgbsv();

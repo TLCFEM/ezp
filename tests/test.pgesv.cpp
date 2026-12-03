@@ -17,6 +17,7 @@
 
 #include <chrono>
 #include <cmath>
+#include <cstdlib>
 #include <ezp/pgesv.hpp>
 #include <random>
 #include <thread>
@@ -30,7 +31,8 @@ using namespace std::chrono;
 #ifdef EZP_ENABLE_TEST
 #include <catch2/catchy.hpp>
 #else
-#define REQUIRE(...)
+#define REQUIRE(...) \
+    do { (void)(__VA_ARGS__); } while(false)
 #endif
 
 static auto REPEAT = 10;
@@ -92,7 +94,7 @@ template<data_t DT, char ODER = 'R'> auto random_pgesv() {
 
         const auto det = solver.det({N, N, A.data()});
 
-        if(0 == env.rank() && std::is_same_v<DT, double>) printf("Determinant: %e\n", det);
+        if(0 == env.rank() && std::is_same_v<DT, double>) printf("Determinant: %e\n", std::abs(det));
     }
 }
 
@@ -142,6 +144,48 @@ template<data_t DT, char ODER = 'R'> auto known_pgesv() {
         const auto res = full_residual(A, B, RHS, N, NRHS);
         REQUIRE(res < residual_tol<DT>());
         printf("Known PDGESV: solution residual=%e\n", static_cast<double>(res));
+    }
+
+    // det() and sign_det() are collective and must be called on every process.
+    const auto collective_det = solver.det();
+
+    auto collective_sign = 0;
+    if constexpr(floating_t<DT>) collective_sign = solver.sign_det();
+
+    if(0 == env.rank()) {
+        REQUIRE(std::abs(collective_det - DT{25}) < residual_tol<DT>() * 25.);
+        if constexpr(floating_t<DT>) REQUIRE(collective_sign == 1);
+        printf("Known PDGESV: det()=%e (expected 25)\n", static_cast<double>(std::abs(collective_det)));
+    }
+
+    // Interchanging the first two rows flips the sign of the determinant.
+    std::vector<DT> A2, B2;
+    if(0 == env.rank()) {
+        A2.resize(N * N, DT{0.});
+        B2.resize(N, DT{0.});
+
+        const auto IDX = typename solver_t::indexer{N};
+        for(auto J = 0; J < N; ++J) {
+            A2[IDX(0, J)] = A[IDX(1, J)];
+            A2[IDX(1, J)] = A[IDX(0, J)];
+            A2[IDX(2, J)] = A[IDX(2, J)];
+        }
+
+        // B2 = A2 * [1, 2, 3].
+        for(auto I = 0; I < N; ++I) B2[I] = A2[IDX(I, 0)] + DT{2} * A2[IDX(I, 1)] + DT{3} * A2[IDX(I, 2)];
+    }
+
+    auto solver2 = solver_t();
+    const auto info2 = solver2.solve({N, N, A2.data()}, {N, 1, B2.data()});
+    const auto det2 = solver2.det();
+
+    auto sign2 = 0;
+    if constexpr(floating_t<DT>) sign2 = solver2.sign_det();
+
+    if(0 == env.rank()) {
+        REQUIRE(info2 == 0);
+        REQUIRE(std::abs(det2 + DT{25}) < residual_tol<DT>() * 25.);
+        if constexpr(floating_t<DT>) REQUIRE(sign2 == -1);
     }
 
     const auto det = solver.det({N, N, A.data()});
@@ -286,7 +330,7 @@ int main(const int argc, const char* argv[]) {
         volatile int i = 0;
         while(0 == i) std::this_thread::sleep_for(seconds(10));
     }
-    else REPEAT = std::atoi(argv[1]);
+    else REPEAT = static_cast<int>(std::strtol(argv[1], nullptr, 10));
 
     random_pdgesv();
     known_pdgesv();

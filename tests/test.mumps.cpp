@@ -18,6 +18,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstdlib>
 #include <ezp/mumps.parser.hpp>
 #include <limits>
 #include <random>
@@ -29,7 +30,8 @@ using namespace std::chrono;
 #ifdef EZP_ENABLE_TEST
 #include <catch2/catchy.hpp>
 #else
-#define REQUIRE(...)
+#define REQUIRE(...) \
+    do { (void)(__VA_ARGS__); } while(false)
 #endif
 
 static auto REPEAT = 10;
@@ -300,7 +302,7 @@ int main(const int argc, const char* argv[]) {
         volatile int i = 0;
         while(0 == i) std::this_thread::sleep_for(seconds(10));
     }
-    else REPEAT = std::atoi(argv[1]);
+    else REPEAT = static_cast<int>(std::strtol(argv[1], nullptr, 10));
 
     distributed_dmumps();
     distributed_smumps();

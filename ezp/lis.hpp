@@ -404,7 +404,7 @@ namespace ezp {
             lis_solver() { lis_solver_create(&solver); }
 
             lis_solver(const lis_solver&)
-                : lis_solver() {};
+                : lis_solver(){};
             lis_solver(lis_solver&&) = delete;
             lis_solver& operator=(const lis_solver&) = delete;
             lis_solver& operator=(lis_solver&&) = delete;

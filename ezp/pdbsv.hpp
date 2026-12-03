@@ -69,7 +69,7 @@ namespace ezp {
 
         struct band_system {
             IT n{-1}, kl{-1}, ku{-1}, max_klu{-1}, lead{-1}, block{-1}, lines{-1};
-            desc<IT> desc1d_a;
+            desc<IT> desc1d_a{};
             std::vector<DT> a, b, work;
         };
 
@@ -123,7 +123,7 @@ namespace ezp {
          * @return The determinant of the factored matrix, or zero if no valid
          *         factorization is available.
          */
-        auto det() const {
+        [[nodiscard]] auto det() const {
             if(!this->ctx.is_valid() || !this->trans_ctx.is_valid() || loc.n < 0) return DT{};
             if(0 == loc.n) return DT{1};
 
@@ -155,7 +155,7 @@ namespace ezp {
          * @return `1` for a positive determinant, `-1` for a negative determinant and
          *         `0` for a vanishing determinant.
          */
-        auto sign_det() const
+        [[nodiscard]] auto sign_det() const
             requires floating_t<DT>
         {
             const auto determinant = det();

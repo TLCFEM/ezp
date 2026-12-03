@@ -16,6 +16,7 @@
  ******************************************************************************/
 
 #include <chrono>
+#include <cstdlib>
 #include <ezp/pardiso.parser.hpp>
 #include <random>
 #include <thread>
@@ -28,7 +29,8 @@ using namespace std::chrono;
 #ifdef EZP_ENABLE_TEST
 #include <catch2/catchy.hpp>
 #else
-#define REQUIRE(...)
+#define REQUIRE(...) \
+    do { (void)(__VA_ARGS__); } while(false)
 #endif
 
 static auto REPEAT = 10;
@@ -238,7 +240,7 @@ int main(const int argc, const char* argv[]) {
         volatile int i = 0;
         while(0 == i) std::this_thread::sleep_for(seconds(10));
     }
-    else REPEAT = std::atoi(argv[1]);
+    else REPEAT = static_cast<int>(std::strtol(argv[1], nullptr, 10));
 
     distributed_dpardiso();
     random_dpardiso();

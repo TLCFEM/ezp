@@ -52,6 +52,42 @@ namespace ezp {
         using base_t::solve;
 
         /**
+         * @brief Computes the determinant from the stored LU factorization.
+         *
+         * `p?getrf` factors the matrix as `P * A = L * U` with partial pivoting.
+         * Since `det(L) = 1`, the determinant is the sign of the row permutation
+         * multiplied by the product of the diagonal entries of `U`.
+         *
+         * The local products and permutation parities are combined across the
+         * process grid, and the final determinant is returned on every process.
+         * A successful call to `solve` must have been made beforehand.
+         *
+         * @return The determinant of the factored matrix, or zero if no valid
+         *         factorization is available.
+         */
+        [[nodiscard]] auto det() const {
+            if(!this->ctx.is_valid() || this->loc.n < 0) return DT{};
+            if(0 == this->loc.n) return DT{1};
+
+            const auto local = this->ctx.local_diagonal_product(this->loc.a, this->loc.n, this->loc.block, this->loc.rows) * this->ctx.template local_pivot_sign<DT>(this->loc.ipiv, this->loc.n, this->loc.block);
+
+            return this->ctx.allreduce_product(local);
+        }
+
+        /**
+         * @brief Returns the sign of the determinant for real matrix data.
+         *
+         * @return `1` for a positive determinant, `-1` for a negative determinant and
+         *         `0` for a vanishing determinant.
+         */
+        [[nodiscard]] auto sign_det() const
+            requires floating_t<DT>
+        {
+            const auto determinant = det();
+            return determinant > DT{0} ? 1 : (determinant < DT{0} ? -1 : 0);
+        }
+
+        /**
          * @brief Computes the determinant of a matrix.
          *
          * This function calculates the determinant of a given matrix `A` using

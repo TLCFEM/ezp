@@ -101,7 +101,7 @@ int main() {
     // create a parallel solver
     // it uses a one-dimensional process grid
     // it takes the number of processes as arguments
-    auto solver = ezp::par_dpbsv(env.size());
+    auto solver = ezp::par_dpbsv<int_t>(env.size());
 
     // use custom matrix objects
     const auto info = solver.solve(A, B);

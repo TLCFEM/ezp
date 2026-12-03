@@ -55,7 +55,7 @@ namespace ezp {
             , col(col)
             , data(data) {}
 
-        auto is_valid() const { return row && col && data; }
+        [[nodiscard]] auto is_valid() const { return row && col && data; }
     };
 
     namespace detail {
