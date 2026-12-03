@@ -384,7 +384,7 @@ namespace ezp {
          *       - `infog[33]` to determine the power of 2 scaling factor.
          *       - If `DT` is a floating-point type, the imaginary part is set to zero.
          */
-        auto det() const {
+        [[nodiscard]] auto det() const {
             using WT = work_t<DT>;
 
             const auto a = static_cast<WT>(id.rinfog[11]);
@@ -395,7 +395,7 @@ namespace ezp {
             return std::complex<WT>{a, b} * c;
         }
 
-        auto sign_det() const
+        [[nodiscard]] auto sign_det() const
             requires floating_t<DT>
         { return id.rinfog[11] > work_t<DT>{0} ? 1 : -1; }
     };

@@ -56,7 +56,7 @@ int main() {
     // create a parallel solver
     // it uses a one-dimensional process grid
     // it takes the number of processes as arguments
-    auto solver = par_ddbsv(env.size());
+    auto solver = par_ddbsv<int_t>(env.size());
 
     // need to wrap the data in full_mat objects
     // it requires the number of rows and columns of the matrix, and a pointer to the data

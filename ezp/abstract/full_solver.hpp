@@ -26,7 +26,7 @@ namespace ezp::detail {
 
         struct full_system {
             IT n{-1}, block{-1}, rows{-1}, cols{-1};
-            desc<IT> desc_a;
+            desc<IT> desc_a{};
             std::vector<DT> a, b;
             std::vector<IT> ipiv;
         };

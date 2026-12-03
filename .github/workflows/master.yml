@@ -1,7 +1,40 @@
 env:
   MPI_HOME: ''
 jobs:
+  clang-format:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Clone
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+      - name: Install
+        run: |
+          sudo apt-get update && sudo apt-get install -y clang-format
+      - name: Check
+        run: |
+          find ezp tests examples standalone -type f \( -name '*.cpp' -o -name '*.hpp' -o -name '*.h' \) -print0 | xargs -0 clang-format --dry-run --Werror
+    timeout-minutes: 10
+  clang-tidy:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Clone
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+      - name: Install
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang-tidy cmake gfortran libopenmpi-dev openmpi-bin liblapack-dev libblas-dev
+      - name: Configure
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DEZP_ENABLE_MUMPS=OFF -DEZP_ENABLE_LIS=OFF -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+      - name: Check
+        run: |
+          run-clang-tidy -p build -j "$(nproc)" -header-filter="^$GITHUB_WORKSPACE/ezp/.*" -warnings-as-errors='*'
+    timeout-minutes: 30
   linux-dev:
+    needs: [clang-format, clang-tidy]
     runs-on: ${{ matrix.os }}
     steps:
       - name: Clone

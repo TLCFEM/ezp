@@ -67,7 +67,7 @@ namespace ezp {
         }
 
         struct expert_system {
-            IT lwork;
+            IT lwork{-1};
             std::vector<DT> af, work;
             std::vector<work_t<DT>> sr, sc;
         };

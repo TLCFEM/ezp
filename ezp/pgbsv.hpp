@@ -72,12 +72,96 @@ namespace ezp {
 
         struct band_system {
             IT n{-1}, kl{-1}, ku{-1}, lead{-1}, block{-1}, lines{-1};
-            desc<IT> desc1d_a;
+            desc<IT> desc1d_a{};
             std::vector<DT> a, b, work;
             std::vector<IT> ipiv;
         };
 
         band_system loc;
+
+        DT det_cache{1};
+        bool det_ready{false};
+
+        /**
+         * @brief Computes the determinant of a band matrix with partial pivoting.
+         *
+         * The assembled band storage is factored on the calling process following
+         * the unblocked LAPACK band LU algorithm. This is only used on the root
+         * process to retain the determinant of the input matrix, because the
+         * distributed `p?gbtrf` factorization does not expose its pivots in a
+         * directly inspectable form.
+         */
+        static auto serial_det(const DT* A, const IT n, const IT kl, const IT ku) -> DT {
+            const auto ldab = 2 * kl + ku + 1;
+            const auto kv = kl + ku;
+
+            std::vector<DT> ab(static_cast<std::size_t>(n) * ldab, DT{0});
+
+            for(auto J = IT{0}; J < n; ++J)
+                for(auto I = std::max(IT{0}, J - ku); I <= std::min(n - 1, J + kl); ++I)
+                    ab[kv + I - J + J * ldab] = A[(2 * ku + kl + I) + 2 * J * kv];
+
+            auto determinant = DT{1};
+
+            for(auto J = IT{0}; J < n; ++J) {
+                if(J + kv < n)
+                    for(auto I = IT{0}; I < kl; ++I) ab[I + (J + kv) * ldab] = DT{0};
+
+                const auto km = std::min(kl, n - 1 - J);
+
+                auto pivot_offset = IT{0};
+                auto pivot_value = std::abs(ab[kv + J * ldab]);
+
+                for(auto I = IT{1}; I <= km; ++I) {
+                    const auto value = std::abs(ab[kv + I + J * ldab]);
+                    if(value > pivot_value) {
+                        pivot_value = value;
+                        pivot_offset = I;
+                    }
+                }
+
+                if(pivot_value == 0) return DT{0};
+
+                const auto pivot_row = J + pivot_offset;
+                const auto last_col = std::min(n - 1, J + ku + pivot_offset);
+
+                if(pivot_offset != 0) {
+                    determinant = -determinant;
+                    for(auto C = J; C <= last_col; ++C) {
+                        const auto offset = kv + C * (ldab - 1);
+                        std::swap(ab[offset + J], ab[offset + pivot_row]);
+                    }
+                }
+
+                const auto pivot = ab[kv + J * ldab];
+                determinant *= pivot;
+
+                if(km > 0) {
+                    for(auto I = J + 1; I <= J + km; ++I) ab[kv + I - J + J * ldab] /= pivot;
+
+                    for(auto I = J + 1; I <= J + km; ++I)
+                        for(auto C = J + 1; C <= last_col; ++C)
+                            ab[kv + I - C + C * ldab] -= ab[kv + I - J + J * ldab] * ab[kv + J - C + C * ldab];
+                }
+            }
+
+            return determinant;
+        }
+
+        auto compute_det(const IT kl, const IT ku) {
+            det_ready = false;
+
+            std::vector<DT> global;
+            if(0 == this->ctx.rank) global.resize(loc.lead * loc.n, DT{0});
+
+            const auto desc_l = this->trans_ctx.desc_l(loc.lead, loc.n, loc.lead, loc.block, loc.lead);
+            const full_mat<DT, IT> global_mat(loc.lead, loc.n, global.empty() ? nullptr : global.data());
+
+            this->trans_ctx.gather(loc.a, desc_l, global_mat, this->trans_ctx.desc_g(loc.lead, loc.n));
+
+            det_cache = 0 == this->ctx.rank ? serial_det(global.data(), loc.n, kl, ku) : DT{1};
+            det_ready = true;
+        }
 
         auto init_storage(const IT n, const IT kl, const IT ku) {
             loc.n = n;
@@ -126,6 +210,42 @@ namespace ezp {
         explicit pgbsv(const IT rows = get_env<IT>().size())
             : base_t(rows) {}
 
+        /**
+         * @brief Computes the determinant of the factored band matrix.
+         *
+         * `p?gbtrf` uses partial pivoting and an implicit column reordering that
+         * is not exposed through its interface, so the sign of the factorization
+         * permutation cannot be recovered from the distributed factors alone.
+         * The determinant is therefore accumulated from the input band storage
+         * during `solve`, before the factorization overwrites it.
+         *
+         * The local result is combined across the process grid, and the final
+         * determinant is returned on every process. The factorization must have
+         * been computed by a successful call to `solve` beforehand.
+         *
+         * @return The determinant of the factored matrix, or zero if no valid
+         *         factorization is available.
+         */
+        [[nodiscard]] auto det() const {
+            if(!this->ctx.is_valid() || loc.n < 0 || !det_ready) return DT{};
+            if(0 == loc.n) return DT{1};
+
+            return this->ctx.allreduce_product(det_cache);
+        }
+
+        /**
+         * @brief Returns the sign of the determinant for real matrix data.
+         *
+         * @return `1` for a positive determinant, `-1` for a negative determinant and
+         *         `0` for a vanishing determinant.
+         */
+        [[nodiscard]] auto sign_det() const
+            requires floating_t<DT>
+        {
+            const auto determinant = det();
+            return determinant > DT{0} ? 1 : (determinant < DT{0} ? -1 : 0);
+        }
+
         class indexer {
             IT n, kl, ku;
 
@@ -165,6 +285,10 @@ namespace ezp {
                 loc.a,
                 this->trans_ctx.desc_l(loc.lead, loc.n, loc.lead, loc.block, loc.lead)
             );
+
+            // The determinant is accumulated before `p?gbtrf` overwrites the
+            // band storage with its factors.
+            compute_det(loc.kl, loc.ku);
 
             const IT laf = (loc.block + 6 * loc.kl + 13 * loc.ku) * (loc.kl + loc.ku);
             const IT lwork = std::max(B.n_cols * (loc.block + 2 * loc.kl + 4 * loc.ku), IT{1});
