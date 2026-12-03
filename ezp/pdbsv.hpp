@@ -107,6 +107,61 @@ namespace ezp {
         explicit pdbsv(const IT rows = get_env<IT>().size())
             : base_t(rows) {}
 
+        /**
+         * @brief Computes the determinant from the stored factorization.
+         *
+         * `p?dbtrf` factors the reordered band matrix as `P * A * P^T = L * U` without
+         * partial pivoting. Since `det(P)^2 = 1` and `det(L) = 1`, the determinant is
+         * the product of the diagonal entries of `U`. The diagonal entries of the
+         * local leading blocks are stored in the band matrix, while those of the
+         * reduced separator system are kept in the auxiliary fill-in workspace.
+         *
+         * The local products are combined across the process grid, and the final
+         * determinant is returned on every process. The factorization must have been
+         * computed by a successful call to `solve` beforehand.
+         *
+         * @return The determinant of the factored matrix, or zero if no valid
+         *         factorization is available.
+         */
+        auto det() const {
+            if(!this->ctx.is_valid() || !this->trans_ctx.is_valid() || loc.n < 0) return DT{};
+            if(0 == loc.n) return DT{1};
+
+            // The one-dimensional column distribution may leave trailing processes
+            // without data. Only the first `active` processes take part in the
+            // divide-and-conquer factorization.
+            const auto active = std::min(this->trans_ctx.n_cols, (loc.n + loc.block - 1) / loc.block);
+            const auto local_col = this->trans_ctx.my_col;
+            const auto has_separator = local_col < active - 1;
+
+            const auto main_cols = loc.lines - (has_separator ? loc.max_klu : IT{0});
+
+            auto local_det = DT{1};
+            for(auto J = IT{0}; J < main_cols; ++J) local_det *= loc.a[J * loc.lead + loc.ku];
+
+            if(has_separator) {
+                // Diagonal entries of the reduced separator system in the fill-in
+                // workspace, see the storage layout used by `p?dbtrf`.
+                const auto reduced_base = main_cols * loc.ku + loc.max_klu * loc.max_klu;
+                for(auto J = IT{0}; J < loc.max_klu; ++J) local_det *= loc.work[reduced_base + J * (loc.max_klu + 1)];
+            }
+
+            return this->ctx.allreduce_product(local_det);
+        }
+
+        /**
+         * @brief Returns the sign of the determinant for real matrix data.
+         *
+         * @return `1` for a positive determinant, `-1` for a negative determinant and
+         *         `0` for a vanishing determinant.
+         */
+        auto sign_det() const
+            requires floating_t<DT>
+        {
+            const auto determinant = det();
+            return determinant > DT{0} ? 1 : (determinant < DT{0} ? -1 : 0);
+        }
+
         class indexer {
             IT n, kl, ku;
 

@@ -229,6 +229,49 @@ namespace ezp {
             // ReSharper restore CppCStyleCast
         }
 
+        template<data_t DT> auto send_scalar(const DT value, const IT rdest, const IT cdest) const {
+            auto buffer = value;
+            // ReSharper disable CppCStyleCast
+            if constexpr(std::is_same_v<DT, double>) {
+                using E = double;
+                dgesd2d(&context, &ONE, &ONE, (E*)&buffer, &ONE, &rdest, &cdest);
+            }
+            else if constexpr(std::is_same_v<DT, float>) {
+                using E = float;
+                sgesd2d(&context, &ONE, &ONE, (E*)&buffer, &ONE, &rdest, &cdest);
+            }
+            else if constexpr(std::is_same_v<DT, complex16>) {
+                using E = complex16;
+                zgesd2d(&context, &ONE, &ONE, (E*)&buffer, &ONE, &rdest, &cdest);
+            }
+            else if constexpr(std::is_same_v<DT, complex8>) {
+                using E = complex8;
+                cgesd2d(&context, &ONE, &ONE, (E*)&buffer, &ONE, &rdest, &cdest);
+            }
+            // ReSharper restore CppCStyleCast
+        }
+
+        template<data_t DT> auto receive_scalar(DT& value, const IT rsrc, const IT csrc) const {
+            // ReSharper disable CppCStyleCast
+            if constexpr(std::is_same_v<DT, double>) {
+                using E = double;
+                dgerv2d(&context, &ONE, &ONE, (E*)&value, &ONE, &rsrc, &csrc);
+            }
+            else if constexpr(std::is_same_v<DT, float>) {
+                using E = float;
+                sgerv2d(&context, &ONE, &ONE, (E*)&value, &ONE, &rsrc, &csrc);
+            }
+            else if constexpr(std::is_same_v<DT, complex16>) {
+                using E = complex16;
+                zgerv2d(&context, &ONE, &ONE, (E*)&value, &ONE, &rsrc, &csrc);
+            }
+            else if constexpr(std::is_same_v<DT, complex8>) {
+                using E = complex8;
+                cgerv2d(&context, &ONE, &ONE, (E*)&value, &ONE, &rsrc, &csrc);
+            }
+            // ReSharper restore CppCStyleCast
+        }
+
     public:
         IT n_rows, n_cols, context{-1}, rank{-1}, size{-1}, my_row{-1}, my_col{-1};
 
@@ -389,6 +432,46 @@ namespace ezp {
         IT amn(IT number) const {
             igamn2d(&context, &SCOPE, &TOP, &ONE, &ONE, &number, &ONE, nullptr, nullptr, &NEGONE, &NEGONE, &NEGONE);
             return number;
+        }
+
+        /**
+         * @brief Computes the product of one scalar per process over the whole grid.
+         *
+         * The local scalars are gathered on the root process, multiplied, and the
+         * result is broadcast back to every process. This is used, for example, to
+         * combine the local diagonal products of a distributed factorization when
+         * computing a determinant.
+         *
+         * @tparam DT The scalar type, one of `float`, `double`, `complex8`, `complex16`.
+         * @param local The local contribution to the product.
+         * @return The global product on every process.
+         */
+        template<data_t DT> auto allreduce_product(const DT local) const {
+            auto result = local;
+
+            if(!is_valid() || n_rows <= 0 || n_cols <= 0) return result;
+
+            if(0 == my_row && 0 == my_col) {
+                for(auto I = IT{0}; I < n_rows; ++I)
+                    for(auto J = IT{0}; J < n_cols; ++J) {
+                        if(0 == I && 0 == J) continue;
+                        DT remote{};
+                        receive_scalar(remote, I, J);
+                        result *= remote;
+                    }
+
+                for(auto I = IT{0}; I < n_rows; ++I)
+                    for(auto J = IT{0}; J < n_cols; ++J) {
+                        if(0 == I && 0 == J) continue;
+                        send_scalar(result, I, J);
+                    }
+            }
+            else {
+                send_scalar(local, ZERO, ZERO);
+                receive_scalar(result, ZERO, ZERO);
+            }
+
+            return result;
         }
     };
 } // namespace ezp

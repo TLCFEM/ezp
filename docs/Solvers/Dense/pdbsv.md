@@ -51,3 +51,19 @@ std::vector<double> A, B;
 // ...
 const auto info = solver.solve({N, N, KL, KU, A.data()}, {N, NRHS, B.data()});
 ```
+
+## Determinant
+
+`pdbsv` provides `det()` and `sign_det()` to compute the determinant from the stored distributed factorization.
+The factorization must be performed by a successful call to `solve` first.
+
+```cpp
+const auto info = solver.solve({N, N, KL, KU, A.data()}, {N, NRHS, B.data()});
+const auto determinant = solver.det();
+const auto sign = solver.sign_det(); // only for real data types
+```
+
+`p?dbtrf` factors the reordered band matrix as $P A P^T = LU$ without partial pivoting.
+Since $\det(P)^2 = 1$ and $\det(L) = 1$, the determinant is the product of the diagonal entries of $U$, which are stored partly in the distributed band matrix and partly in the auxiliary fill-in workspace.
+The local products are combined across the process grid, so `det()` returns the same determinant on every process.
+`sign_det()` returns `1`, `-1` or `0` for a positive, negative or vanishing determinant and is available only for real data types.
