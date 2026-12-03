@@ -93,6 +93,7 @@ template<data_t DT, char ODER = 'R'> auto random_pposvx() {
     }
 }
 
+#ifndef EZP_MKL
 template<data_t DT, char UL = 'L'> auto known_pposvx() {
     using solver_t = pposvx<DT, int_t, UL>;
 
@@ -171,6 +172,7 @@ void known_pcposvx() {
 #endif
     known_pposvx<complex8>();
 }
+#endif
 
 #ifdef EZP_ENABLE_TEST
 TEST_CASE("Random PDPOSVX", "[Expert Solver]") {
@@ -244,10 +246,12 @@ int main(const int argc, const char* argv[]) {
     }
     else REPEAT = static_cast<int>(std::strtol(argv[1], nullptr, 10));
 
+#ifndef EZP_MKL
     known_pdposvx();
     known_psposvx();
     known_pzposvx();
     known_pcposvx();
+#endif
 
     random_pdposvx();
     random_pdposvx_c();

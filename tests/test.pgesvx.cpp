@@ -93,6 +93,7 @@ template<data_t DT, char FCT = 'N', char ODER = 'R'> auto random_pgesvx() {
     }
 }
 
+#ifndef EZP_MKL
 template<data_t DT, char FCT> auto known_pgesvx() {
     using solver_t = pgesvx<DT, int_t, FCT>;
 
@@ -183,6 +184,7 @@ void known_pcgesvx() {
     known_pgesvx<complex8, 'N'>();
     known_pgesvx<complex8, 'E'>();
 }
+#endif
 
 #ifdef EZP_ENABLE_TEST
 TEST_CASE("Random PDGESVX", "[Expert Solver]") {
@@ -256,10 +258,12 @@ int main(const int argc, const char* argv[]) {
     }
     else REPEAT = static_cast<int>(std::strtol(argv[1], nullptr, 10));
 
+#ifndef EZP_MKL
     known_pdgesvx();
     known_psgesvx();
     known_pzgesvx();
     known_pcgesvx();
+#endif
 
     random_pdgesvx();
     random_pdgesvx_c();
