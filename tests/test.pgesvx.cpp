@@ -93,6 +93,99 @@ template<data_t DT, char FCT = 'N', char ODER = 'R'> auto random_pgesvx() {
     }
 }
 
+#ifndef EZP_MKL
+template<data_t DT, char FCT> auto known_pgesvx() {
+    using solver_t = pgesvx<DT, int_t, FCT>;
+
+    const auto& env = get_env<int_t>();
+
+    constexpr int_t N = 'E' == FCT ? 2 : 3;
+
+    const auto IDX = typename solver_t::indexer{N};
+
+    std::vector<DT> A, B, XEXACT(N, DT{1.});
+
+    if(0 == env.rank()) {
+        A.resize(N * N, DT{0.});
+        B.resize(N, DT{0.});
+
+        if constexpr('E' == FCT) {
+            // Badly scaled matrix with det = 1. Equilibration scales both rows
+            // and columns, so the determinant must be corrected for R and C.
+            A[IDX(0, 0)] = DT{1000};
+            A[IDX(0, 1)] = DT{1};
+            A[IDX(1, 0)] = DT{1};
+            A[IDX(1, 1)] = DT{0.002};
+        }
+        else {
+            A[IDX(0, 0)] = DT{2};
+            A[IDX(0, 1)] = DT{1};
+            A[IDX(1, 2)] = DT{1};
+            A[IDX(2, 0)] = DT{1};
+            A[IDX(2, 2)] = DT{4};
+            A[IDX(1, 1)] = DT{3};
+        }
+
+        for(auto I = int_t{0}; I < N; ++I)
+            for(auto J = int_t{0}; J < N; ++J) B[I] += A[IDX(I, J)] * XEXACT[J];
+    }
+
+    auto solver = solver_t();
+    const auto info = solver.solve({N, N, A.data()}, {N, 1, B.data()});
+
+    // det() and sign_det() are collective and must be called on every process.
+    const auto det = solver.det();
+
+    auto sign = 0;
+    if constexpr(floating_t<DT>) sign = solver.sign_det();
+
+    const auto expected = 'E' == FCT ? DT{1} : DT{25};
+
+    if(0 == env.rank()) {
+        REQUIRE(info == 0);
+        REQUIRE(std::abs(det - expected) < residual_tol<DT>() * std::max(1., static_cast<double>(std::abs(expected))));
+        if constexpr(floating_t<DT>) REQUIRE(sign == (expected > DT{0.} ? 1 : -1));
+        printf("Known PDGESVX: det=%e (expected %e)\n", static_cast<double>(std::abs(det)), static_cast<double>(std::abs(expected)));
+    }
+}
+
+#ifdef EZP_ENABLE_TEST
+TEST_CASE("Known PDGESVX", "[Expert Solver][Known]") {
+#else
+void known_pdgesvx() {
+#endif
+    known_pgesvx<double, 'N'>();
+    known_pgesvx<double, 'E'>();
+}
+
+#ifdef EZP_ENABLE_TEST
+TEST_CASE("Known PSGESVX", "[Expert Solver][Known]") {
+#else
+void known_psgesvx() {
+#endif
+    known_pgesvx<float, 'N'>();
+    known_pgesvx<float, 'E'>();
+}
+
+#ifdef EZP_ENABLE_TEST
+TEST_CASE("Known PZGESVX", "[Expert Solver][Known]") {
+#else
+void known_pzgesvx() {
+#endif
+    known_pgesvx<complex16, 'N'>();
+    known_pgesvx<complex16, 'E'>();
+}
+
+#ifdef EZP_ENABLE_TEST
+TEST_CASE("Known PCGESVX", "[Expert Solver][Known]") {
+#else
+void known_pcgesvx() {
+#endif
+    known_pgesvx<complex8, 'N'>();
+    known_pgesvx<complex8, 'E'>();
+}
+#endif
+
 #ifdef EZP_ENABLE_TEST
 TEST_CASE("Random PDGESVX", "[Expert Solver]") {
 #else
@@ -164,6 +257,13 @@ int main(const int argc, const char* argv[]) {
         while(0 == i) std::this_thread::sleep_for(seconds(10));
     }
     else REPEAT = static_cast<int>(std::strtol(argv[1], nullptr, 10));
+
+#ifndef EZP_MKL
+    known_pdgesvx();
+    known_psgesvx();
+    known_pzgesvx();
+    known_pcgesvx();
+#endif
 
     random_pdgesvx();
     random_pdgesvx_c();
