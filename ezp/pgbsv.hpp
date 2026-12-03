@@ -102,6 +102,7 @@ namespace ezp {
                     ab[kv + I - J + J * ldab] = A[(2 * ku + kl + I) + 2 * J * kv];
 
             auto determinant = DT{1};
+            auto last_column = IT{0};
 
             for(auto J = IT{0}; J < n; ++J) {
                 if(J + kv < n)
@@ -122,12 +123,15 @@ namespace ezp {
 
                 if(pivot_value == 0) return DT{0};
 
+                // the columns affected by previous interchanges must be tracked, otherwise
+                // fill-in beyond the current pivot span is left uneliminated
+                last_column = std::max(last_column, std::min(n - 1, J + ku + pivot_offset));
+
                 const auto pivot_row = J + pivot_offset;
-                const auto last_col = std::min(n - 1, J + ku + pivot_offset);
 
                 if(pivot_offset != 0) {
                     determinant = -determinant;
-                    for(auto C = J; C <= last_col; ++C) {
+                    for(auto C = J; C <= last_column; ++C) {
                         const auto offset = kv + C * (ldab - 1);
                         std::swap(ab[offset + J], ab[offset + pivot_row]);
                     }
@@ -140,7 +144,7 @@ namespace ezp {
                     for(auto I = J + 1; I <= J + km; ++I) ab[kv + I - J + J * ldab] /= pivot;
 
                     for(auto I = J + 1; I <= J + km; ++I)
-                        for(auto C = J + 1; C <= last_col; ++C)
+                        for(auto C = J + 1; C <= last_column; ++C)
                             ab[kv + I - C + C * ldab] -= ab[kv + I - J + J * ldab] * ab[kv + J - C + C * ldab];
                 }
             }
