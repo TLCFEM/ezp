@@ -99,6 +99,82 @@ template<data_t DT, char ODER = 'R'> auto random_pgesv() {
 }
 
 /**
+ * @brief Checks the determinant against a matrix built from its known LU factors.
+ *
+ * The matrix is assembled in reverse order, `A = L * U`, with a unit lower
+ * triangular `L` and an upper triangular `U`. This makes `det(A) = prod(diag(U))`
+ * known in advance, independently of the pivoting performed by the solver. The
+ * size, the entries and (for real data) the signs of the diagonal are randomized.
+ */
+template<data_t DT, char ODER = 'R'> auto random_det_pgesv() {
+    using solver_t = pgesv<DT, int_t, ODER>;
+    using R = work_t<DT>;
+
+    const auto& env = get_env<int_t>();
+
+    const auto context = blacs_context<int_t>();
+
+    for(auto K = 0; K < REPEAT; ++K) {
+        const auto seed = context.amx(static_cast<int_t>(duration_cast<nanoseconds>(system_clock::now().time_since_epoch()).count()));
+        std::mt19937 gen(seed);
+
+        const auto N = std::uniform_int_distribution(1, 100)(gen);
+
+        if(0 == env.rank()) printf("Seed: %d, N: %d\n", seed, N);
+
+        const auto IDX = typename solver_t::indexer{N};
+
+        std::vector<DT> A, B, L, U;
+
+        DT expected{1};
+
+        if(0 == env.rank()) {
+            A.resize(N * N, DT{0});
+            B.resize(N, DT{1});
+            L.resize(N * N, DT{0});
+            U.resize(N * N, DT{0});
+
+            for(auto I = 0; I < N; ++I) {
+                L[IDX(I, I)] = DT{1};
+                for(auto J = 0; J < I; ++J) L[IDX(I, J)] = random_value<DT>(gen, R{-0.25}, R{0.25});
+            }
+
+            for(auto I = 0; I < N; ++I) {
+                if constexpr(floating_t<DT>) {
+                    const auto magnitude = std::uniform_real_distribution<R>(R{0.5}, R{1.5})(gen);
+                    U[IDX(I, I)] = std::uniform_int_distribution<int>(0, 1)(gen) ? DT{magnitude} : DT{-magnitude};
+                }
+                else U[IDX(I, I)] = random_value<DT>(gen, R{1}, R{1.5});
+                for(auto J = I + 1; J < N; ++J) U[IDX(I, J)] = random_value<DT>(gen, R{-0.25}, R{0.25});
+            }
+
+            for(auto I = 0; I < N; ++I) expected *= U[IDX(I, I)];
+
+            // Assemble `A = L * U` in reverse order from the known factors.
+            for(auto J = 0; J < N; ++J)
+                for(auto I = 0; I < N; ++I) {
+                    DT sum{0};
+                    for(auto M = 0; M < N; ++M) sum += L[IDX(I, M)] * U[IDX(M, J)];
+                    A[IDX(I, J)] = sum;
+                }
+        }
+
+        auto solver = solver_t();
+
+        const auto info = solver.solve({N, N, A.data()}, {N, 1, B.data()});
+        const auto det = solver.det();
+
+        if(0 == env.rank()) {
+            REQUIRE(info == 0);
+            const auto res = determinant_residual(det, expected);
+            REQUIRE(res < determinant_tol<DT>());
+            if constexpr(floating_t<DT>) REQUIRE((det > DT{0}) == (expected > DT{0}));
+            printf("Determinant relative error: %e\n", static_cast<double>(res));
+        }
+    }
+}
+
+/**
  * @brief Solves a small system with an analytically known solution and determinant.
  *
  * The matrix `A = [[2,1,0],[0,3,1],[1,0,4]]` has `det(A) = 25` and, for the
@@ -324,6 +400,70 @@ void known_pcgesv_c() {
     known_pgesv<complex8, 'C'>();
 }
 
+#ifdef EZP_ENABLE_TEST
+TEST_CASE("Random Determinant PDGESV", "[Simple Solver]") {
+#else
+void random_det_pdgesv() {
+#endif
+    random_det_pgesv<double>();
+}
+
+#ifdef EZP_ENABLE_TEST
+TEST_CASE("Random Determinant PDGESVC", "[Simple Solver]") {
+#else
+void random_det_pdgesv_c() {
+#endif
+    random_det_pgesv<double, 'C'>();
+}
+
+#ifdef EZP_ENABLE_TEST
+TEST_CASE("Random Determinant PSGESV", "[Simple Solver]") {
+#else
+void random_det_psgesv() {
+#endif
+    random_det_pgesv<float>();
+}
+
+#ifdef EZP_ENABLE_TEST
+TEST_CASE("Random Determinant PSGESVC", "[Simple Solver]") {
+#else
+void random_det_psgesv_c() {
+#endif
+    random_det_pgesv<float, 'C'>();
+}
+
+#ifdef EZP_ENABLE_TEST
+TEST_CASE("Random Determinant PZGESV", "[Simple Solver]") {
+#else
+void random_det_pzgesv() {
+#endif
+    random_det_pgesv<complex16>();
+}
+
+#ifdef EZP_ENABLE_TEST
+TEST_CASE("Random Determinant PZGESVC", "[Simple Solver]") {
+#else
+void random_det_pzgesv_c() {
+#endif
+    random_det_pgesv<complex16, 'C'>();
+}
+
+#ifdef EZP_ENABLE_TEST
+TEST_CASE("Random Determinant PCGESV", "[Simple Solver]") {
+#else
+void random_det_pcgesv() {
+#endif
+    random_det_pgesv<complex8>();
+}
+
+#ifdef EZP_ENABLE_TEST
+TEST_CASE("Random Determinant PCGESVC", "[Simple Solver]") {
+#else
+void random_det_pcgesv_c() {
+#endif
+    random_det_pgesv<complex8, 'C'>();
+}
+
 #ifndef EZP_ENABLE_TEST
 int main(const int argc, const char* argv[]) {
     if(argc <= 1) {
@@ -348,6 +488,15 @@ int main(const int argc, const char* argv[]) {
     known_pcgesv();
     random_pcgesv_c();
     known_pcgesv_c();
+
+    random_det_pdgesv();
+    random_det_pdgesv_c();
+    random_det_psgesv();
+    random_det_psgesv_c();
+    random_det_pzgesv();
+    random_det_pzgesv_c();
+    random_det_pcgesv();
+    random_det_pcgesv_c();
 
     return 0;
 }

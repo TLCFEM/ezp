@@ -93,6 +93,74 @@ template<data_t DT, char UL = 'L', char ODER = 'R'> auto random_pposv() {
     }
 }
 
+/**
+ * @brief Checks the determinant against a matrix built from its known Cholesky factor.
+ *
+ * The matrix is assembled in reverse order, `A = L * L^H`, with a lower triangular
+ * `L`. This makes `det(A) = (prod(diag(L)))^2` known in advance. The size and the
+ * entries are randomized; the diagonal of `L` is kept real and positive so that
+ * `A` is Hermitian positive definite.
+ */
+template<data_t DT, char UL = 'L', char ODER = 'R'> auto random_det_pposv() {
+    using solver_t = pposv<DT, int_t, UL, ODER>;
+    using R = work_t<DT>;
+
+    const auto& env = get_env<int_t>();
+
+    const auto context = blacs_context<int_t>();
+
+    for(auto K = 0; K < REPEAT; ++K) {
+        const auto seed = context.amx(static_cast<int_t>(duration_cast<nanoseconds>(system_clock::now().time_since_epoch()).count()));
+        std::mt19937 gen(seed);
+
+        const auto N = std::uniform_int_distribution(1, 100)(gen);
+
+        if(0 == env.rank()) printf("Seed: %d, N: %d\n", seed, N);
+
+        const auto IDX = typename solver_t::indexer{N};
+
+        std::vector<DT> A, B, L;
+
+        R expected_factor{1};
+
+        if(0 == env.rank()) {
+            A.resize(N * N, DT{0});
+            B.resize(N, DT{1});
+            L.resize(N * N, DT{0});
+
+            for(auto I = 0; I < N; ++I) {
+                const auto diagonal = std::uniform_real_distribution<R>(R{1}, R{1.25})(gen);
+                L[IDX(I, I)] = DT{diagonal};
+                expected_factor *= diagonal;
+                for(auto J = 0; J < I; ++J) L[IDX(I, J)] = random_value<DT>(gen, R{-0.25}, R{0.25});
+            }
+
+            // Assemble `A = L * L^H` in reverse order from the known factor.
+            for(auto J = 0; J < N; ++J)
+                for(auto I = 0; I < N; ++I) {
+                    DT sum{0};
+                    for(auto M = 0; M < N; ++M) sum += L[IDX(I, M)] * conjugate(L[IDX(J, M)]);
+                    A[IDX(I, J)] = sum;
+                }
+        }
+
+        const auto expected = DT{expected_factor * expected_factor};
+
+        auto solver = solver_t();
+
+        const auto info = solver.solve({N, N, A.data()}, {N, 1, B.data()});
+        const auto det = solver.det();
+
+        if(0 == env.rank()) {
+            REQUIRE(info == 0);
+            const auto res = determinant_residual(det, expected);
+            REQUIRE(res < determinant_tol<DT>());
+            if constexpr(floating_t<DT>) REQUIRE(det > DT{0});
+            printf("Determinant relative error: %e\n", static_cast<double>(res));
+        }
+    }
+}
+
 template<data_t DT, char UL = 'L'> auto known_pposv(const int_t n, const DT diag, const DT off, const DT expected) {
     using solver_t = pposv<DT, int_t, UL>;
 
@@ -261,6 +329,102 @@ void random_pcposv_uc() {
     random_pposv<complex8, 'U', 'C'>();
 }
 
+#ifdef EZP_ENABLE_TEST
+TEST_CASE("Random Determinant PDPOSV", "[Simple Solver]") {
+#else
+void random_det_pdposv() {
+#endif
+    random_det_pposv<double>();
+}
+
+#ifdef EZP_ENABLE_TEST
+TEST_CASE("Random Determinant PDPOSVC", "[Simple Solver]") {
+#else
+void random_det_pdposv_c() {
+#endif
+    random_det_pposv<double, 'L', 'C'>();
+}
+
+#ifdef EZP_ENABLE_TEST
+TEST_CASE("Random Determinant PDPOSVUC", "[Simple Solver]") {
+#else
+void random_det_pdposv_uc() {
+#endif
+    random_det_pposv<double, 'U', 'C'>();
+}
+
+#ifdef EZP_ENABLE_TEST
+TEST_CASE("Random Determinant PSPOSV", "[Simple Solver]") {
+#else
+void random_det_psposv() {
+#endif
+    random_det_pposv<float>();
+}
+
+#ifdef EZP_ENABLE_TEST
+TEST_CASE("Random Determinant PSPOSVC", "[Simple Solver]") {
+#else
+void random_det_psposv_c() {
+#endif
+    random_det_pposv<float, 'L', 'C'>();
+}
+
+#ifdef EZP_ENABLE_TEST
+TEST_CASE("Random Determinant PSPOSVUC", "[Simple Solver]") {
+#else
+void random_det_psposv_uc() {
+#endif
+    random_det_pposv<float, 'U', 'C'>();
+}
+
+#ifdef EZP_ENABLE_TEST
+TEST_CASE("Random Determinant PZPOSV", "[Simple Solver]") {
+#else
+void random_det_pzposv() {
+#endif
+    random_det_pposv<complex16>();
+}
+
+#ifdef EZP_ENABLE_TEST
+TEST_CASE("Random Determinant PZPOSVC", "[Simple Solver]") {
+#else
+void random_det_pzposv_c() {
+#endif
+    random_det_pposv<complex16, 'L', 'C'>();
+}
+
+#ifdef EZP_ENABLE_TEST
+TEST_CASE("Random Determinant PZPOSVUC", "[Simple Solver]") {
+#else
+void random_det_pzposv_uc() {
+#endif
+    random_det_pposv<complex16, 'U', 'C'>();
+}
+
+#ifdef EZP_ENABLE_TEST
+TEST_CASE("Random Determinant PCPOSV", "[Simple Solver]") {
+#else
+void random_det_pcposv() {
+#endif
+    random_det_pposv<complex8>();
+}
+
+#ifdef EZP_ENABLE_TEST
+TEST_CASE("Random Determinant PCPOSVC", "[Simple Solver]") {
+#else
+void random_det_pcposv_c() {
+#endif
+    random_det_pposv<complex8, 'L', 'C'>();
+}
+
+#ifdef EZP_ENABLE_TEST
+TEST_CASE("Random Determinant PCPOSVUC", "[Simple Solver]") {
+#else
+void random_det_pcposv_uc() {
+#endif
+    random_det_pposv<complex8, 'U', 'C'>();
+}
+
 #ifndef EZP_ENABLE_TEST
 int main(const int argc, const char* argv[]) {
     if(argc <= 1) {
@@ -273,6 +437,19 @@ int main(const int argc, const char* argv[]) {
     known_psposv();
     known_pzposv();
     known_pcposv();
+
+    random_det_pdposv();
+    random_det_pdposv_c();
+    random_det_pdposv_uc();
+    random_det_psposv();
+    random_det_psposv_c();
+    random_det_psposv_uc();
+    random_det_pzposv();
+    random_det_pzposv_c();
+    random_det_pzposv_uc();
+    random_det_pcposv();
+    random_det_pcposv_c();
+    random_det_pcposv_uc();
 
     random_pdposv();
     random_pdposv_c();

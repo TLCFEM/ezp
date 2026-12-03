@@ -103,6 +103,88 @@ template<data_t DT> auto random_pdbsv() {
     }
 }
 
+/**
+ * @brief Checks the determinant against a band matrix built from its known LU factors.
+ *
+ * The matrix is assembled in reverse order, `A = L * U`, with a unit lower band
+ * `L` and an upper band `U`. This makes `det(A) = prod(diag(U))` known in advance.
+ * The size, bandwidths and entries are randomized; the entries are kept small so
+ * that the un-pivoted factorization remains stable.
+ */
+template<data_t DT> auto random_det_pdbsv() {
+    using solver_t = pdbsv<DT, int_t>;
+    using R = work_t<DT>;
+
+    const auto& env = get_env<int_t>();
+
+    const auto context = blacs_context<int_t>();
+
+    auto band = std::uniform_int_distribution(1, 10);
+
+    for(auto K = 0; K < REPEAT; ++K) {
+        const auto seed = context.amx(static_cast<int_t>(duration_cast<nanoseconds>(system_clock::now().time_since_epoch()).count()));
+        std::mt19937 gen(seed);
+
+        const auto KL = band(gen);
+        const auto KU = band(gen);
+        const auto N = std::uniform_int_distribution(std::max(KL, KU) + 1, 100)(gen);
+
+        if(0 == env.rank()) printf("Seed: %d, N: %d, KL: %d, KU: %d\n", seed, N, KL, KU);
+
+        const auto LDA = KL + KU + 1;
+
+        const auto IDX = typename solver_t::indexer{N, KL, KU};
+
+        std::vector<DT> A, B, L, U;
+
+        DT expected{1};
+
+        if(0 == env.rank()) {
+            A.resize(N * LDA, DT{0});
+            B.resize(N, DT{1});
+            L.resize(N * LDA, DT{0});
+            U.resize(N * LDA, DT{0});
+
+            for(auto I = 0; I < N; ++I) {
+                L[IDX(I, I)] = DT{1};
+                for(auto J = std::max(0, I - KL); J < I; ++J) L[IDX(I, J)] = random_value<DT>(gen, R{-0.02}, R{0.02});
+            }
+
+            for(auto I = 0; I < N; ++I) {
+                if constexpr(floating_t<DT>) {
+                    const auto magnitude = std::uniform_real_distribution<R>(R{0.75}, R{1.25})(gen);
+                    U[IDX(I, I)] = std::uniform_int_distribution<int>(0, 1)(gen) ? DT{magnitude} : DT{-magnitude};
+                }
+                else U[IDX(I, I)] = random_value<DT>(gen, R{0.75}, R{1.25});
+                for(auto J = I + 1; J <= std::min(N - 1, I + KU); ++J) U[IDX(I, J)] = random_value<DT>(gen, R{-0.02}, R{0.02});
+            }
+
+            for(auto I = 0; I < N; ++I) expected *= U[IDX(I, I)];
+
+            // Assemble the band of `A = L * U` in reverse order from the known factors.
+            for(auto J = 0; J < N; ++J)
+                for(auto I = std::max(0, J - KU); I <= std::min(N - 1, J + KL); ++I) {
+                    DT sum{0};
+                    for(auto M = std::max({0, I - KL, J - KU}); M <= std::min(I, J); ++M) sum += L[IDX(I, M)] * U[IDX(M, J)];
+                    A[IDX(I, J)] = sum;
+                }
+        }
+
+        auto solver = solver_t();
+
+        const auto info = solver.solve({N, N, KL, KU, A.data()}, {N, 1, B.data()});
+        const auto det = solver.det();
+
+        if(0 == env.rank()) {
+            REQUIRE(info == 0);
+            const auto res = determinant_residual(det, expected);
+            REQUIRE(res < determinant_tol<DT>());
+            if constexpr(floating_t<DT>) REQUIRE((det > DT{0}) == (expected > DT{0}));
+            printf("Determinant relative error: %e\n", static_cast<double>(res));
+        }
+    }
+}
+
 template<data_t DT> auto known_pdbsv(const int_t n, const DT diag, const DT off, const DT expected) {
     using solver_t = pdbsv<DT, int_t>;
 
@@ -211,6 +293,38 @@ void known_pcdbsv() {
     known_pdbsv<complex8>(12, complex8{2.f, 0.f}, complex8{1.f, 0.f}, complex8{13.f, 0.f});
 }
 
+#ifdef EZP_ENABLE_TEST
+TEST_CASE("Random Determinant PDDBSV", "[Simple Solver]") {
+#else
+void random_det_pddbsv() {
+#endif
+    random_det_pdbsv<double>();
+}
+
+#ifdef EZP_ENABLE_TEST
+TEST_CASE("Random Determinant PSDBSV", "[Simple Solver]") {
+#else
+void random_det_psdbsv() {
+#endif
+    random_det_pdbsv<float>();
+}
+
+#ifdef EZP_ENABLE_TEST
+TEST_CASE("Random Determinant PZDBSV", "[Simple Solver]") {
+#else
+void random_det_pzdbsv() {
+#endif
+    random_det_pdbsv<complex16>();
+}
+
+#ifdef EZP_ENABLE_TEST
+TEST_CASE("Random Determinant PCDBSV", "[Simple Solver]") {
+#else
+void random_det_pcdbsv() {
+#endif
+    random_det_pdbsv<complex8>();
+}
+
 #ifndef EZP_ENABLE_TEST
 int main(const int argc, const char* argv[]) {
     if(argc <= 1) {
@@ -228,6 +342,11 @@ int main(const int argc, const char* argv[]) {
     known_psdbsv();
     known_pzdbsv();
     known_pcdbsv();
+
+    random_det_pddbsv();
+    random_det_psdbsv();
+    random_det_pzdbsv();
+    random_det_pcdbsv();
 
     return 0;
 }
