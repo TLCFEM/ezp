@@ -7,8 +7,8 @@
    2. Redistributions in binary form must reproduce the above copyright
       notice, this list of conditions and the following disclaimer in the
       documentation and/or other materials provided with the distribution.
-   3. Neither the name of the project nor the names of its contributors
-      may be used to endorse or promote products derived from this software
+   3. Neither the name of the project nor the names of its contributors 
+      may be used to endorse or promote products derived from this software 
       without specific prior written permission.
 
    THIS SOFTWARE IS PROVIDED BY THE SCALABLE SOFTWARE INFRASTRUCTURE PROJECT
@@ -25,81 +25,105 @@
 */
 
 #ifdef HAVE_CONFIG_H
-#include "lis_config.h"
+	#include "lis_config.h"
 #else
 #ifdef HAVE_CONFIG_WIN_H
-#include "lis_config_win.h"
+	#include "lis_config_win.h"
 #endif
 #endif
 
 #include <stdio.h>
 #include <stdlib.h>
 #ifdef HAVE_MALLOC_H
-#include <malloc.h>
+        #include <malloc.h>
 #endif
 #include <math.h>
 #ifdef _OPENMP
-#include <omp.h>
+	#include <omp.h>
 #endif
 #ifdef USE_MPI
-#include <mpi.h>
+	#include <mpi.h>
 #endif
 #include "lislib.h"
 
-void lis_matvec_coo(LIS_MATRIX A, LIS_SCALAR x[], LIS_SCALAR y[]) {
-    LIS_INT i, j, k;
-    LIS_INT n, nnz;
+void lis_matvec_coo(LIS_MATRIX A, LIS_SCALAR x[], LIS_SCALAR y[])
+{
+	LIS_INT i,j,k;
+	LIS_INT n,nnz;
 
-    n = A->n;
-    nnz = A->nnz;
-    if(A->is_splited) {
-        for(i = 0; i < n; i++) { y[i] = A->D->value[i] * x[i]; }
-        for(k = 0; k < A->L->nnz; k++) {
-            i = A->L->row[k];
-            j = A->L->col[k];
-            y[i] += A->L->value[k] * x[j];
-        }
-        for(k = 0; k < A->U->nnz; k++) {
-            i = A->U->row[k];
-            j = A->U->col[k];
-            y[i] += A->U->value[k] * x[j];
-        }
-    }
-    else {
-        for(i = 0; i < n; i++) { y[i] = 0.0; }
-        for(k = 0; k < nnz; k++) {
-            i = A->row[k];
-            j = A->col[k];
-            y[i] += A->value[k] * x[j];
-        }
-    }
+	n    = A->n;
+	nnz  = A->nnz;
+	if( A->is_splited )
+	{
+		for(i=0; i<n; i++)
+		{
+			y[i] = A->D->value[i] * x[i];
+		}
+		for(k=0; k<A->L->nnz; k++)
+		{
+			i = A->L->row[k];
+			j = A->L->col[k];
+			y[i] += A->L->value[k] * x[j];
+		}
+		for(k=0; k<A->U->nnz; k++)
+		{
+			i = A->U->row[k];
+			j = A->U->col[k];
+			y[i] += A->U->value[k] * x[j];
+		}
+	}
+	else
+	{
+		for(i=0; i<n; i++)
+		{
+			y[i] = 0.0;
+		}
+		for(k=0; k<nnz; k++)
+		{
+			i = A->row[k];
+			j = A->col[k];
+			y[i] += A->value[k] * x[j];
+		}
+	}
 }
 
-void lis_matvech_coo(LIS_MATRIX A, LIS_SCALAR x[], LIS_SCALAR y[]) {
-    LIS_INT i, j, k;
-    LIS_INT n, nnz;
+void lis_matvech_coo(LIS_MATRIX A, LIS_SCALAR x[], LIS_SCALAR y[])
+{
+	LIS_INT i,j,k;
+	LIS_INT n,nnz;
 
-    n = A->n;
-    nnz = A->nnz;
-    if(A->is_splited) {
-        for(i = 0; i < n; i++) { y[i] = conj(A->D->value[i]) * x[i]; }
-        for(k = 0; k < A->L->nnz; k++) {
-            i = A->L->row[k];
-            j = A->L->col[k];
-            y[j] += conj(A->L->value[k]) * x[i];
-        }
-        for(k = 0; k < A->U->nnz; k++) {
-            i = A->U->row[k];
-            j = A->U->col[k];
-            y[j] += conj(A->U->value[k]) * x[i];
-        }
-    }
-    else {
-        for(i = 0; i < n; i++) { y[i] = 0.0; }
-        for(k = 0; k < nnz; k++) {
-            i = A->row[k];
-            j = A->col[k];
-            y[j] += A->value[k] * x[i];
-        }
-    }
+	n    = A->n;
+	nnz  = A->nnz;
+	if( A->is_splited )
+	{
+		for(i=0;i<n;i++)
+		{
+			y[i] = conj(A->D->value[i]) * x[i];
+		}
+		for(k=0;k<A->L->nnz;k++)
+		{
+			i = A->L->row[k];
+			j = A->L->col[k];
+			y[j] += conj(A->L->value[k]) * x[i];
+		}
+		for(k=0;k<A->U->nnz;k++)
+		{
+			i = A->U->row[k];
+			j = A->U->col[k];
+			y[j] += conj(A->U->value[k]) * x[i];
+		}
+	}
+	else
+	{
+		for(i=0; i<n; i++)
+		{
+			y[i] = 0.0;
+		}
+		for(k=0; k<nnz; k++)
+		{
+			i = A->row[k];
+			j = A->col[k];
+			y[j] += A->value[k] * x[i];
+		}
+	}
 }

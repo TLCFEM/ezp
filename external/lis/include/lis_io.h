@@ -7,8 +7,8 @@
    2. Redistributions in binary form must reproduce the above copyright
       notice, this list of conditions and the following disclaimer in the
       documentation and/or other materials provided with the distribution.
-   3. Neither the name of the project nor the names of its contributors
-      may be used to endorse or promote products derived from this software
+   3. Neither the name of the project nor the names of its contributors 
+      may be used to endorse or promote products derived from this software 
       without specific prior written permission.
 
    THIS SOFTWARE IS PROVIDED BY THE SCALABLE SOFTWARE INFRASTRUCTURE PROJECT
@@ -24,10 +24,11 @@
    POSSIBILITY OF SUCH DAMAGE.
 */
 
+
 #ifndef __LIS_MATRIX_IO_H__
 #define __LIS_MATRIX_IO_H__
 
-#define BUFSIZE 1024
+#define BUFSIZE	1024
 #define MM_BANNER "%%MatrixMarket"
 #define MM_MTX "matrix"
 #define MM_VEC "vector"
@@ -37,14 +38,14 @@
 #define MM_DNS 1
 #define MM_TYPE_REAL "real"
 #define MM_TYPE_COMPLEX "complex"
-#define MM_TYPE_GENERAL "general"
+#define MM_TYPE_GENERAL	"general"
 #define MM_TYPE_SYMM "symmetric"
 #define MM_TYPE_HERM "hermitian"
-#define MM_REAL 0
+#define MM_REAL	0
 #define MM_COMPLEX 1
 #define MM_GENERAL 0
-#define MM_SYMM 1
-#define MM_HERM 2
+#define MM_SYMM	1
+#define MM_HERM	2
 
 #define LISBanner "#LIS"
 #define ITBLBanner "#ITBL"
@@ -81,75 +82,80 @@
 #define LIS_INPUT_UINDEX 16
 #define LIS_INPUT_UVALUE 17
 
-typedef struct {
-    char filename[1024];
-    LIS_INT fileformat;
-    LIS_INT matrix_type_in;
-    LIS_INT matrix_type_out;
-    LIS_INT is_matrix_split;
-    LIS_INT is_array_zero_cut;
-    LIS_INT is_solution;
-    LIS_INT is_rhs;
-    LIS_INT array_base_ptr;
-    LIS_INT array_base_index;
-    LIS_INT precision;
-    LIS_INT param_len;
-    LIS_INT array_len;
-    LIS_INT param_order[9];
-    LIS_INT array_order[9];
+typedef struct
+{
+	char filename[1024];
+	LIS_INT fileformat;
+	LIS_INT matrix_type_in;
+	LIS_INT matrix_type_out;
+	LIS_INT is_matrix_split;
+	LIS_INT is_array_zero_cut;
+	LIS_INT is_solution;
+	LIS_INT is_rhs;
+	LIS_INT array_base_ptr;
+	LIS_INT array_base_index;
+	LIS_INT precision;
+	LIS_INT param_len;
+	LIS_INT array_len;
+	LIS_INT param_order[9];
+	LIS_INT array_order[9];
 } LIS_MATRIX_INPUT_OPTION;
 
-typedef struct {
-    LIS_INT i;
-    LIS_SCALAR value;
+typedef struct
+{
+	LIS_INT i;
+	LIS_SCALAR value;
 } LIS_MM_VECFMT;
 
-typedef struct {
-    LIS_INT i;
-    LIS_INT j;
-    LIS_SCALAR value;
+typedef struct
+{
+	LIS_INT i;
+	LIS_INT j;
+	LIS_SCALAR value;
 } LIS_MM_MATFMT;
 
 #ifdef __cplusplus
-extern "C" {
+extern "C"
+{
 #endif
 
 /****************************/
 /* Matrix Input             */
 /****************************/
 
-extern LIS_INT lis_input_mm(LIS_MATRIX A, LIS_VECTOR b, LIS_VECTOR x, FILE* file);
-extern LIS_INT lis_input_mm_banner(FILE* file, LIS_INT* mmfmt, LIS_INT* mmtype, LIS_INT* mmstruct);
-extern LIS_INT lis_input_mm_dns(LIS_MATRIX A, LIS_VECTOR b, LIS_VECTOR x, FILE* file, LIS_INT mmtype);
-extern LIS_INT lis_input_mm_csr(LIS_MATRIX A, LIS_VECTOR b, LIS_VECTOR x, FILE* file, LIS_INT mmtype, LIS_INT mmstruct);
-extern LIS_INT lis_input_hb(LIS_MATRIX A, LIS_VECTOR b, LIS_VECTOR x, FILE* file);
-extern LIS_INT lis_input_hb_csr(LIS_MATRIX A, LIS_VECTOR b, LIS_VECTOR x, FILE* file);
+	extern LIS_INT lis_input_mm(LIS_MATRIX A, LIS_VECTOR b, LIS_VECTOR x, FILE *file);
+	extern LIS_INT lis_input_mm_banner(FILE *file, LIS_INT *mmfmt, LIS_INT *mmtype, LIS_INT *mmstruct);  
+	extern LIS_INT lis_input_mm_dns(LIS_MATRIX A, LIS_VECTOR b, LIS_VECTOR x, FILE *file, LIS_INT mmtype);
+	extern LIS_INT lis_input_mm_csr(LIS_MATRIX A, LIS_VECTOR b, LIS_VECTOR x, FILE *file, LIS_INT mmtype, LIS_INT mmstruct);
+	extern LIS_INT lis_input_hb(LIS_MATRIX A, LIS_VECTOR b, LIS_VECTOR x, FILE *file);
+       	extern LIS_INT lis_input_hb_csr(LIS_MATRIX A, LIS_VECTOR b, LIS_VECTOR x, FILE *file);
 
 /****************************/
 /* Matrix Output            */
 /****************************/
 
-extern LIS_INT lis_output_mm_csr(LIS_MATRIX A, LIS_VECTOR b, LIS_VECTOR x, LIS_INT format, char* path);
-extern LIS_INT lis_output_mm_csc(LIS_MATRIX A, LIS_VECTOR b, LIS_VECTOR x, LIS_INT format, char* path);
+	extern LIS_INT lis_output_mm_csr(LIS_MATRIX A, LIS_VECTOR b, LIS_VECTOR x, LIS_INT format, char *path);
+	extern LIS_INT lis_output_mm_csc(LIS_MATRIX A, LIS_VECTOR b, LIS_VECTOR x, LIS_INT format, char *path);
 
 /****************************/
 /* Vector Input             */
 /****************************/
 
-extern LIS_INT lis_input_vector_plain(LIS_VECTOR v, FILE* file);
-extern LIS_INT lis_input_vector_mm(LIS_VECTOR v, FILE* file);
-extern LIS_INT lis_input_vector_lis(LIS_VECTOR v, char* filename, FILE* file);
-extern LIS_INT lis_input_vector_lis_ascii(LIS_VECTOR v, FILE* file);
-extern LIS_INT lis_fscan_int(LIS_INT n, FILE* file, LIS_INT val[], LIS_INT origin);
-extern LIS_INT lis_fscan_scalar(LIS_INT n, FILE* file, LIS_SCALAR val[]);
+	extern LIS_INT lis_input_vector_plain(LIS_VECTOR v, FILE *file);
+	extern LIS_INT lis_input_vector_mm(LIS_VECTOR v, FILE *file);
+	extern LIS_INT lis_input_vector_lis(LIS_VECTOR v, char *filename, FILE *file);
+	extern LIS_INT lis_input_vector_lis_ascii(LIS_VECTOR v, FILE *file);
+	extern LIS_INT lis_fscan_int(LIS_INT n, FILE *file, LIS_INT val[], LIS_INT origin);
+	extern LIS_INT lis_fscan_scalar(LIS_INT n, FILE *file, LIS_SCALAR val[]);
 
 /****************************/
 /* Vector Output            */
 /****************************/
 
-extern LIS_INT lis_output_vector_plain(LIS_VECTOR v, char* path);
-extern LIS_INT lis_output_vector_mm(LIS_VECTOR v, char* path);
-extern LIS_INT lis_output_vector_lis_ascii(LIS_VECTOR v, char* path);
+	extern LIS_INT lis_output_vector_plain(LIS_VECTOR v, char *path);
+	extern LIS_INT lis_output_vector_mm(LIS_VECTOR v, char *path);
+	extern LIS_INT lis_output_vector_lis_ascii(LIS_VECTOR v, char *path);
+
 
 #ifdef __cplusplus
 }

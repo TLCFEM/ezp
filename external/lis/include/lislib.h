@@ -7,8 +7,8 @@
    2. Redistributions in binary form must reproduce the above copyright
       notice, this list of conditions and the following disclaimer in the
       documentation and/or other materials provided with the distribution.
-   3. Neither the name of the project nor the names of its contributors
-      may be used to endorse or promote products derived from this software
+   3. Neither the name of the project nor the names of its contributors 
+      may be used to endorse or promote products derived from this software 
       without specific prior written permission.
 
    THIS SOFTWARE IS PROVIDED BY THE SCALABLE SOFTWARE INFRASTRUCTURE PROJECT
@@ -24,20 +24,62 @@
    POSSIBILITY OF SUCH DAMAGE.
 */
 
+
 #ifndef __LISLIB_H__
 #define __LISLIB_H__
 
 #include "lis.h"
-#include "lis_esolver.h"
-#include "lis_io.h"
-#include "lis_matrix.h"
-#include "lis_matvec.h"
-#include "lis_mpi.h"
+
+/* Internal bounded dense QR helpers. */
+extern LIS_INT lis_array_qr_limit(LIS_INT n, LIS_SCALAR *a, LIS_SCALAR *q, LIS_SCALAR *r, LIS_INT maxiter, LIS_INT *qriter, LIS_REAL *qrerr);
+extern LIS_INT lis_array_hqr_limit(LIS_INT n, LIS_SCALAR *a, LIS_SCALAR *q, LIS_SCALAR *r, LIS_INT maxiter, LIS_INT *qriter, LIS_REAL *qrerr);
 #include "lis_precision.h"
-#include "lis_precon.h"
-#include "lis_solver.h"
 #include "lis_system.h"
 #include "lis_vector.h"
+#include "lis_matrix.h"
+#include "lis_matvec.h"
+#include "lis_precon.h"
+#include "lis_solver.h"
+#include "lis_esolver.h"
+#include "lis_fortran.h"
+#include "lis_io.h"
+#include "lis_mpi.h"
 #include "mt19937ar.h"
+
+
+/* Internal binary16 preconditioner storage support. */
+LIS_INT lis_half_ilu_compress(
+	LIS_MATRIX_ILU L,
+	LIS_MATRIX_ILU U,
+	LIS_HALF_ILU *half,
+	LIS_REAL *underflow_ratio);
+
+LIS_INT lis_half_ilu_expand(
+	LIS_HALF_ILU half,
+	LIS_MATRIX_ILU *L,
+	LIS_MATRIX_ILU *U);
+
+LIS_INT lis_half_ilu_destroy(
+	LIS_HALF_ILU half);
+
+LIS_INT lis_half_ilu_assess(
+	LIS_MATRIX_ILU L,
+	LIS_MATRIX_ILU U,
+	LIS_VECTOR D,
+	LIS_HALF_ILU half,
+	LIS_INT mode,
+	LIS_INT *accepted,
+	LIS_REAL *probe_error,
+	LIS_REAL *probe_tolerance);
+
+LIS_INT lis_half_ilu_psolve(
+	LIS_SOLVER solver,
+	LIS_VECTOR B,
+	LIS_VECTOR X);
+
+LIS_INT lis_half_ilu_psolveh(
+	LIS_SOLVER solver,
+	LIS_VECTOR B,
+	LIS_VECTOR X);
 
 #endif

@@ -70,7 +70,7 @@ The library implements all precisions with both 32-bit and 64-bit integer indexi
 |:------------:|-------------------------------------------|-----------|---------|---------|
 |      ✅      | sparse (one- or zero-indexing CSR format, centralized or row-distributed) | direct    | PARDISO | MKL     |
 |      ✅      | sparse (one-indexing COO format)          | direct    | MUMPS   | MUMPS   |
-|      ✅      | sparse (zero-indexing CSR format)         | iterative | Lis     | Lis     |
+|      ✅      | sparse (zero-indexing CSR format, centralized or row-distributed) | iterative | Lis     | Lis     |
 
 Expert drivers additionally provide equilibration, iterative refinement, condition estimation and determinant computation where applicable.
 
