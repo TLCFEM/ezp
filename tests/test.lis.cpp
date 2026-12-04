@@ -65,10 +65,7 @@ namespace {
     // mpl owns the MPI lifetime in this suite; stop BLACS from finalizing MPI a
     // second time when catch2 constructs a BLACS environment while parsing the
     // test filter.
-    [[maybe_unused]] const auto init_blacs = [] {
-        blacs_env<>::do_not_manage_mpi();
-        return 0;
-    }();
+    [[maybe_unused]] const auto init_blacs = [] { blacs_env<>::do_not_manage_mpi(); return 0; }();
 
     // Tolerances used for the residual and the componentwise solution error.
     // LIS is configured with a tighter internal tolerance, so these are only a
@@ -118,11 +115,10 @@ namespace {
         for(int_t i = 0; i < n; ++i) {
             mat.row_ptr[static_cast<std::size_t>(i)] = mat.nnz();
             const auto row = static_cast<std::size_t>(i) * static_cast<std::size_t>(n);
-            for(int_t j = 0; j < n; ++j)
-                if(0. != a[row + static_cast<std::size_t>(j)]) {
-                    mat.col_idx.push_back(j);
-                    mat.data.push_back(a[row + static_cast<std::size_t>(j)]);
-                }
+            for(int_t j = 0; j < n; ++j) if(0. != a[row + static_cast<std::size_t>(j)]) {
+                mat.col_idx.push_back(j);
+                mat.data.push_back(a[row + static_cast<std::size_t>(j)]);
+            }
         }
         mat.row_ptr[static_cast<std::size_t>(n)] = mat.nnz();
 
@@ -138,11 +134,10 @@ namespace {
         for(int_t i = 0; i < local_n; ++i) {
             mat.row_ptr[static_cast<std::size_t>(i)] = mat.nnz();
             const auto row = static_cast<std::size_t>(begin + i) * static_cast<std::size_t>(n);
-            for(int_t j = 0; j < n; ++j)
-                if(0. != a[row + static_cast<std::size_t>(j)]) {
-                    mat.col_idx.push_back(j);
-                    mat.data.push_back(a[row + static_cast<std::size_t>(j)]);
-                }
+            for(int_t j = 0; j < n; ++j) if(0. != a[row + static_cast<std::size_t>(j)]) {
+                mat.col_idx.push_back(j);
+                mat.data.push_back(a[row + static_cast<std::size_t>(j)]);
+            }
         }
         mat.row_ptr[static_cast<std::size_t>(local_n)] = mat.nnz();
 
@@ -151,19 +146,17 @@ namespace {
 
     [[nodiscard]] auto to_column_major(const std::vector<double>& a, const int_t n) {
         std::vector<double> out(a.size());
-        for(int_t i = 0; i < n; ++i)
-            for(int_t j = 0; j < n; ++j) out[static_cast<std::size_t>(i) + static_cast<std::size_t>(j) * static_cast<std::size_t>(n)] = a[static_cast<std::size_t>(i) * static_cast<std::size_t>(n) + static_cast<std::size_t>(j)];
+        for(int_t i = 0; i < n; ++i) for(int_t j = 0; j < n; ++j) out[static_cast<std::size_t>(i) + static_cast<std::size_t>(j) * static_cast<std::size_t>(n)] = a[static_cast<std::size_t>(i) * static_cast<std::size_t>(n) + static_cast<std::size_t>(j)];
         return out;
     }
 
     [[nodiscard]] auto multiply(const std::vector<double>& a, const std::vector<double>& x, const int_t n, const int_t nrhs) {
         std::vector<double> b(static_cast<std::size_t>(n) * static_cast<std::size_t>(nrhs), 0.);
-        for(int_t k = 0; k < nrhs; ++k)
-            for(int_t i = 0; i < n; ++i) {
-                auto sum = 0.;
-                for(int_t j = 0; j < n; ++j) sum += a[static_cast<std::size_t>(i) * static_cast<std::size_t>(n) + static_cast<std::size_t>(j)] * x[static_cast<std::size_t>(j) + static_cast<std::size_t>(k) * static_cast<std::size_t>(n)];
-                b[static_cast<std::size_t>(i) + static_cast<std::size_t>(k) * static_cast<std::size_t>(n)] = sum;
-            }
+        for(int_t k = 0; k < nrhs; ++k) for(int_t i = 0; i < n; ++i) {
+            auto sum = 0.;
+            for(int_t j = 0; j < n; ++j) sum += a[static_cast<std::size_t>(i) * static_cast<std::size_t>(n) + static_cast<std::size_t>(j)] * x[static_cast<std::size_t>(j) + static_cast<std::size_t>(k) * static_cast<std::size_t>(n)];
+            b[static_cast<std::size_t>(i) + static_cast<std::size_t>(k) * static_cast<std::size_t>(n)] = sum;
+        }
         return b;
     }
 
@@ -265,8 +258,7 @@ namespace {
 
         for(int_t i = 0; i < n; ++i) {
             auto off_diagonal = 0.;
-            for(int_t j = 0; j < n; ++j)
-                if(j != i) off_diagonal += std::abs(a[static_cast<std::size_t>(i) * static_cast<std::size_t>(n) + static_cast<std::size_t>(j)]);
+            for(int_t j = 0; j < n; ++j) if(j != i) off_diagonal += std::abs(a[static_cast<std::size_t>(i) * static_cast<std::size_t>(n) + static_cast<std::size_t>(j)]);
             a[static_cast<std::size_t>(i) * static_cast<std::size_t>(n) + static_cast<std::size_t>(i)] = 1. + off_diagonal;
         }
 
@@ -290,8 +282,7 @@ namespace {
 
         for(int_t i = 0; i < n; ++i) {
             auto off_diagonal = 0.;
-            for(int_t j = 0; j < n; ++j)
-                if(j != i) off_diagonal += std::abs(a[static_cast<std::size_t>(i) * static_cast<std::size_t>(n) + static_cast<std::size_t>(j)]);
+            for(int_t j = 0; j < n; ++j) if(j != i) off_diagonal += std::abs(a[static_cast<std::size_t>(i) * static_cast<std::size_t>(n) + static_cast<std::size_t>(j)]);
             a[static_cast<std::size_t>(i) * static_cast<std::size_t>(n) + static_cast<std::size_t>(i)] = 1. + off_diagonal;
         }
 
@@ -344,8 +335,7 @@ namespace {
         const auto mat = dense_to_csr(a, n);
 
         std::vector<double> x_true(static_cast<std::size_t>(n) * static_cast<std::size_t>(nrhs));
-        for(int_t k = 0; k < nrhs; ++k)
-            for(int_t i = 0; i < n; ++i) x_true[static_cast<std::size_t>(i) + static_cast<std::size_t>(k) * static_cast<std::size_t>(n)] = static_cast<double>(k + 1);
+        for(int_t k = 0; k < nrhs; ++k) for(int_t i = 0; i < n; ++i) x_true[static_cast<std::size_t>(i) + static_cast<std::size_t>(k) * static_cast<std::size_t>(n)] = static_cast<double>(k + 1);
 
         const auto b = multiply(a, x_true, n, nrhs);
 
@@ -379,8 +369,7 @@ namespace {
         const auto mat = dense_to_csr(a, n);
 
         std::vector<double> x_true(static_cast<std::size_t>(n) * static_cast<std::size_t>(nrhs));
-        for(int_t k = 0; k < nrhs; ++k)
-            for(int_t i = 0; i < n; ++i) x_true[static_cast<std::size_t>(i) + static_cast<std::size_t>(k) * static_cast<std::size_t>(n)] = 1. + .25 * static_cast<double>(k);
+        for(int_t k = 0; k < nrhs; ++k) for(int_t i = 0; i < n; ++i) x_true[static_cast<std::size_t>(i) + static_cast<std::size_t>(k) * static_cast<std::size_t>(n)] = 1. + .25 * static_cast<double>(k);
 
         const auto b = multiply(a, x_true, n, nrhs);
 
@@ -399,8 +388,7 @@ namespace {
         const auto mat = dense_to_csr(a, n);
 
         std::vector<double> x_true(static_cast<std::size_t>(n) * static_cast<std::size_t>(nrhs));
-        for(int_t k = 0; k < nrhs; ++k)
-            for(int_t i = 0; i < n; ++i) x_true[static_cast<std::size_t>(i) + static_cast<std::size_t>(k) * static_cast<std::size_t>(n)] = 1. - .5 * static_cast<double>(k);
+        for(int_t k = 0; k < nrhs; ++k) for(int_t i = 0; i < n; ++i) x_true[static_cast<std::size_t>(i) + static_cast<std::size_t>(k) * static_cast<std::size_t>(n)] = 1. - .5 * static_cast<double>(k);
 
         const auto b = multiply(a, x_true, n, nrhs);
 
@@ -635,8 +623,7 @@ namespace {
         const auto block = dense_to_csr_block(a, n, range.begin, range.local_n);
 
         std::vector<double> x_true(static_cast<std::size_t>(n) * static_cast<std::size_t>(nrhs));
-        for(int_t k = 0; k < nrhs; ++k)
-            for(int_t i = 0; i < n; ++i) x_true[static_cast<std::size_t>(i) + static_cast<std::size_t>(k) * static_cast<std::size_t>(n)] = 1. + .125 * static_cast<double>(k);
+        for(int_t k = 0; k < nrhs; ++k) for(int_t i = 0; i < n; ++i) x_true[static_cast<std::size_t>(i) + static_cast<std::size_t>(k) * static_cast<std::size_t>(n)] = 1. + .125 * static_cast<double>(k);
 
         const auto b = multiply(a, x_true, n, nrhs);
 
