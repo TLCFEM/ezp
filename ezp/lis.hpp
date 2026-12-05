@@ -36,9 +36,7 @@
 #define LIS_HPP
 
 #include "abstract/sparse_solver.hpp"
-
 #include <mpl/mpl.hpp>
-
 #include <lis.h>
 
 // lis.h exports a few convenience macros that would otherwise leak into user
@@ -178,7 +176,7 @@ namespace ezp {
 
                 if(n_min != n_max || n_min <= 0) return LIS_ERR_ILL_ARG;
 
-                n = static_cast<LIS_INT>(n_min);
+                n = n_min;
 
                 // LIS itself requires at least one row per process.
                 if(n < static_cast<LIS_INT>(nprocs)) return LIS_ERR_ILL_ARG;
@@ -209,10 +207,7 @@ namespace ezp {
                     return error;
                 }
 
-                if(0 != distributed)
-                    error = lis_matrix_set_size(a_mat, static_cast<LIS_INT>(A.n_local), n);
-                else
-                    error = lis_matrix_set_size(a_mat, 0, n);
+                error = lis_matrix_set_size(a_mat, 0 != distributed ? A.n_local : 0, n);
 
                 error = reduce_error(comm, error);
                 if(0 != error) {
@@ -236,10 +231,8 @@ namespace ezp {
                 comm.allgather(is, starts.data());
                 comm.allgather(ie, ends.data());
 
-                for(auto I = 0; I < nprocs; ++I) {
-                    const auto index = static_cast<std::size_t>(I);
-                    if(starts[index] != (0 == I ? 0 : ends[index - 1])) error = LIS_ERR_ILL_ARG;
-                }
+                for(auto I = 0; I < nprocs; ++I)
+                    if(const auto index = static_cast<std::size_t>(I); starts[index] != (0 == I ? 0 : ends[index - 1])) error = LIS_ERR_ILL_ARG;
                 if(starts.front() != 0 || ends.back() != n) error = LIS_ERR_ILL_ARG;
 
                 error = reduce_error(comm, error);
@@ -255,15 +248,13 @@ namespace ezp {
                     std::vector<LIS_INT> full_col_idx;
 
                     if(0 == rank) {
-                        if(A.row_ptr == nullptr || A.nnz < 0 || A.row_ptr[0] != 0 || A.row_ptr[A.n] != A.nnz)
-                            error = LIS_ERR_ILL_ARG;
-                        else {
+                        if(A.row_ptr == nullptr || A.nnz < 0 || A.row_ptr[0] != 0 || A.row_ptr[A.n] != A.nnz) error = LIS_ERR_ILL_ARG;
+                        else
                             for(int_t I = 0; I < A.n; ++I)
                                 if(A.row_ptr[I] > A.row_ptr[I + 1]) {
                                     error = LIS_ERR_ILL_ARG;
                                     break;
                                 }
-                        }
 
                         if(0 == error && A.nnz > 0 && (A.col_idx == nullptr || A.data == nullptr)) error = LIS_ERR_ILL_ARG;
 
@@ -309,8 +300,8 @@ namespace ezp {
                         return error;
                     }
 
-                    std::vector<LIS_INT> nnz_counts(static_cast<std::size_t>(nprocs), 0);
-                    std::vector<LIS_INT> nnz_displs(static_cast<std::size_t>(nprocs), 0);
+                    std::vector nnz_counts(static_cast<std::size_t>(nprocs), 0);
+                    std::vector nnz_displs(static_cast<std::size_t>(nprocs), 0);
 
                     if(0 == rank)
                         for(auto I = 0; I < nprocs; ++I) {
@@ -413,10 +404,9 @@ namespace ezp {
             lis_vector& operator=(lis_vector&&) = delete;
 
             ~lis_vector() {
-                if(v) {
-                    lis_vector_unset(v);
-                    lis_vector_destroy(v);
-                }
+                if(!v) return;
+                lis_vector_unset(v);
+                lis_vector_destroy(v);
             }
 
             [[nodiscard]] auto get() const { return v; }
@@ -453,17 +443,17 @@ namespace ezp {
                 return LIS_SUCCESS;
             }
 
-            auto set_local(const LIS_SCALAR* values) -> LIS_INT {
+            LIS_INT set_local(const LIS_SCALAR* values) const {
                 if(0 == local_n) return LIS_SUCCESS;
                 return lis_vector_set_values2(LIS_INS_VALUE, is, local_n, const_cast<LIS_SCALAR*>(values), v);
             }
 
-            auto get_local(LIS_SCALAR* values) const -> LIS_INT {
+            LIS_INT get_local(LIS_SCALAR* values) const {
                 if(0 == local_n) return LIS_SUCCESS;
                 return lis_vector_get_values(v, is, local_n, values);
             }
 
-            auto zero_local() -> LIS_INT { return lis_vector_set_all(0.0, v); }
+            [[nodiscard]] auto zero_local() const { return lis_vector_set_all(0.0, v); }
         };
 
         class lis_solver final {
@@ -516,9 +506,7 @@ namespace ezp {
         void set_option(const std::string_view setting) const { solver.set_option(setting); }
 
         auto solve(sparse_csr_mat<LIS_SCALAR, int_t>&& A, full_mat<LIS_SCALAR, int_t>&& B) {
-            const auto error = a_loc.set(A);
-
-            if(0 != error) return error;
+            if(const auto error = a_loc.set(A); 0 != error) return error;
 
             return solve(std::move(B));
         }
