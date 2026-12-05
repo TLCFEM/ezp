@@ -300,8 +300,8 @@ namespace ezp {
                         return error;
                     }
 
-                    std::vector nnz_counts(static_cast<std::size_t>(nprocs), 0);
-                    std::vector nnz_displs(static_cast<std::size_t>(nprocs), 0);
+                    std::vector<LIS_INT> nnz_counts(static_cast<std::size_t>(nprocs), 0);
+                    std::vector<LIS_INT> nnz_displs(static_cast<std::size_t>(nprocs), 0);
 
                     if(0 == rank)
                         for(auto I = 0; I < nprocs; ++I) {
