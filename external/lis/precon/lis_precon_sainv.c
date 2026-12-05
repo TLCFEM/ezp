@@ -37,9 +37,9 @@
 #ifdef HAVE_MALLOC_H
 #include <malloc.h>
 #endif
-#include <math.h>
-#include <stdarg.h>
 #include <string.h>
+#include <stdarg.h>
+#include <math.h>
 #ifdef _OPENMP
 #include <omp.h>
 #endif
@@ -56,7 +56,6 @@
 
 #undef __FUNC__
 #define __FUNC__ "lis_precon_create_sainv"
-
 LIS_INT lis_precon_create_sainv(LIS_SOLVER solver, LIS_PRECON precon) {
     LIS_INT err;
     LIS_MATRIX A, B;
@@ -115,7 +114,6 @@ LIS_INT lis_precon_create_sainv(LIS_SOLVER solver, LIS_PRECON precon) {
 #if 1
 #undef __FUNC__
 #define __FUNC__ "lis_precon_create_sainv_csr"
-
 LIS_INT lis_precon_create_sainv_csr(LIS_SOLVER solver, LIS_PRECON precon) {
     LIS_INT err;
     LIS_INT i, j, k, ii, jj, ik, jk;
@@ -133,7 +131,7 @@ LIS_INT lis_precon_create_sainv_csr(LIS_SOLVER solver, LIS_PRECON precon) {
     A = solver->A;
     n = A->n;
     tol = solver->params[LIS_PARAMS_DROP - LIS_OPTIONS_LEN];
-    annz = A->n / 10;
+    annz = (n > 0) ? _min(n, 10 + A->nnz / n) : 1;
 
     W = NULL;
     ww = NULL;
@@ -186,9 +184,15 @@ LIS_INT lis_precon_create_sainv_csr(LIS_SOLVER solver, LIS_PRECON precon) {
     err = lis_matrix_duplicate(A, &B);
     if(err) return err;
     err = lis_matrix_convert_csr2csc(A, B);
-    if(err) { return err; }
+    if(err) {
+        return err;
+    }
 
     for(i = 0; i < n; i++) ww[i] = 0;
+    memset(l, 0, n * sizeof(LIS_SCALAR));
+    memset(u, 0, n * sizeof(LIS_SCALAR));
+    cl = 0;
+    cu = 0;
     for(i = 0; i < n; i++) {
         W->value[i][0] = 1.0;
         W->index[i][0] = i;
@@ -200,12 +204,14 @@ LIS_INT lis_precon_create_sainv_csr(LIS_SOLVER solver, LIS_PRECON precon) {
     for(i = 0; i < n; i++) {
         /* nrm_inf(A[i,:]) */
         nrm = 0.0;
-        for(j = A->ptr[i]; j < A->ptr[i + 1]; j++) { nrm = _max(nrm, fabs(A->value[j])); }
+        for(j = A->ptr[i]; j < A->ptr[i + 1]; j++) {
+            nrm = _max(nrm, fabs(A->value[j]));
+        }
         nrm = 1.0 / nrm;
 
         /* l = AZ_i */
+        for(k = 0; k < cl; k++) l[il[k]] = 0.0;
         cl = 0;
-        memset(l, 0, n * sizeof(LIS_SCALAR));
         for(k = 0; k < Z->nnz[i]; k++) {
             ii = Z->index[i][k];
             for(j = B->ptr[ii]; j < B->ptr[ii + 1]; j++) {
@@ -222,8 +228,8 @@ LIS_INT lis_precon_create_sainv_csr(LIS_SOLVER solver, LIS_PRECON precon) {
         for(k = 0; k < cl; k++) ww[il[k]] = 0;
 
         /* u = W_i'A */
+        for(k = 0; k < cu; k++) u[iu[k]] = 0.0;
         cu = 0;
-        memset(u, 0, n * sizeof(LIS_SCALAR));
         for(k = 0; k < W->nnz[i]; k++) {
             ii = W->index[i][k];
             for(j = A->ptr[ii]; j < A->ptr[ii + 1]; j++) {
@@ -232,7 +238,7 @@ LIS_INT lis_precon_create_sainv_csr(LIS_SOLVER solver, LIS_PRECON precon) {
                 if(jj > n - 1) continue;
 #endif
                 u[jj] += A->value[j] * W->value[i][k];
-                if(jj > i && ww[jj] == 0) {
+                if(ww[jj] == 0) {
                     ww[jj] = 1;
                     iu[cu++] = jj;
                 }
@@ -242,7 +248,9 @@ LIS_INT lis_precon_create_sainv_csr(LIS_SOLVER solver, LIS_PRECON precon) {
 
         /* d_ii = uZ_i or W_i'l  */
         t = 0.0;
-        for(k = 0; k < Z->nnz[i]; k++) { t += u[Z->index[i][k]] * Z->value[i][k]; }
+        for(k = 0; k < Z->nnz[i]; k++) {
+            t += u[Z->index[i][k]] * Z->value[i][k];
+        }
         d[i] = 1.0 / t;
 
         /* for j>i, l_j!=0            */
@@ -250,12 +258,16 @@ LIS_INT lis_precon_create_sainv_csr(LIS_SOLVER solver, LIS_PRECON precon) {
         for(jj = 0; jj < cl; jj++) {
             j = il[jj];
             dd = l[j] * d[i];
-            for(k = 0; k < W->nnz[j]; k++) { ww[W->index[j][k]] = k + 1; }
+            for(k = 0; k < W->nnz[j]; k++) {
+                ww[W->index[j][k]] = k + 1;
+            }
             for(ik = 0; ik < W->nnz[i]; ik++) {
                 jk = ww[W->index[i][ik]];
                 if(jk != 0) {
                     t = dd * W->value[i][ik];
-                    if(fabs(t) * nrm > tol) { W->value[j][jk - 1] -= t; }
+                    if(fabs(t) * nrm > tol) {
+                        W->value[j][jk - 1] -= t;
+                    }
                 }
                 else {
                     t = dd * W->value[i][ik];
@@ -272,20 +284,27 @@ LIS_INT lis_precon_create_sainv_csr(LIS_SOLVER solver, LIS_PRECON precon) {
                     }
                 }
             }
-            for(k = 0; k < W->nnz[j]; k++) { ww[W->index[j][k]] = 0; }
+            for(k = 0; k < W->nnz[j]; k++) {
+                ww[W->index[j][k]] = 0;
+            }
         }
 
         /* for j>i, u_j!=0            */
         /* z_j = z_j - (u_j/d_ii)*z_i */
         for(jj = 0; jj < cu; jj++) {
             j = iu[jj];
+            if(j <= i) continue;
             dd = u[j] * d[i];
-            for(k = 0; k < Z->nnz[j]; k++) { ww[Z->index[j][k]] = k + 1; }
+            for(k = 0; k < Z->nnz[j]; k++) {
+                ww[Z->index[j][k]] = k + 1;
+            }
             for(ik = 0; ik < Z->nnz[i]; ik++) {
                 jk = ww[Z->index[i][ik]];
                 if(jk != 0) {
                     t = dd * Z->value[i][ik];
-                    if(fabs(t) * nrm > tol) { Z->value[j][jk - 1] -= t; }
+                    if(fabs(t) * nrm > tol) {
+                        Z->value[j][jk - 1] -= t;
+                    }
                 }
                 else {
                     t = dd * Z->value[i][ik];
@@ -302,7 +321,9 @@ LIS_INT lis_precon_create_sainv_csr(LIS_SOLVER solver, LIS_PRECON precon) {
                     }
                 }
             }
-            for(k = 0; k < Z->nnz[j]; k++) { ww[Z->index[j][k]] = 0; }
+            for(k = 0; k < Z->nnz[j]; k++) {
+                ww[Z->index[j][k]] = 0;
+            }
         }
     }
 
@@ -627,7 +648,6 @@ LIS_INT lis_precon_create_sainv_csr(LIS_SOLVER solver, LIS_PRECON precon) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_psolve_sainv"
-
 LIS_INT lis_psolve_sainv(LIS_SOLVER solver, LIS_VECTOR B, LIS_VECTOR X) {
     LIS_INT i, n;
     LIS_MATRIX A;
@@ -658,7 +678,9 @@ LIS_INT lis_psolve_sainv(LIS_SOLVER solver, LIS_VECTOR B, LIS_VECTOR X) {
 #ifdef _OPENMP
 #pragma omp parallel for private(i)
 #endif
-        for(i = 0; i < n; i++) { t->value[i] = X->value[i] * d->value[i]; }
+        for(i = 0; i < n; i++) {
+            t->value[i] = X->value[i] * d->value[i];
+        }
         lis_matvec_ilu(A, Z, t, X);
 #ifdef USE_QUAD_PRECISION
     }
@@ -689,7 +711,6 @@ LIS_INT lis_psolve_sainv(LIS_SOLVER solver, LIS_VECTOR B, LIS_VECTOR X) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_psolveh_sainv"
-
 LIS_INT lis_psolveh_sainv(LIS_SOLVER solver, LIS_VECTOR B, LIS_VECTOR X) {
     LIS_INT i, n;
     LIS_MATRIX A;
@@ -720,7 +741,9 @@ LIS_INT lis_psolveh_sainv(LIS_SOLVER solver, LIS_VECTOR B, LIS_VECTOR X) {
 #ifdef _OPENMP
 #pragma omp parallel for private(i)
 #endif
-        for(i = 0; i < n; i++) { t->value[i] = X->value[i] * conj(d->value[i]); }
+        for(i = 0; i < n; i++) {
+            t->value[i] = X->value[i] * conj(d->value[i]);
+        }
         lis_matvec_ilu(A, W, t, X);
 #ifdef USE_QUAD_PRECISION
     }

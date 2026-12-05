@@ -38,8 +38,8 @@
 #include <malloc.h>
 #endif
 #include <ctype.h>
-#include <stdarg.h>
 #include <string.h>
+#include <stdarg.h>
 #ifdef _OPENMP
 #include <omp.h>
 #endif
@@ -56,7 +56,6 @@
 
 #undef __FUNC__
 #define __FUNC__ "lis_input_hb"
-
 LIS_INT lis_input_hb(LIS_MATRIX A, LIS_VECTOR b, LIS_VECTOR x, FILE* file) {
     LIS_INT err;
     LIS_INT matrix_type;
@@ -99,7 +98,6 @@ LIS_INT lis_input_hb(LIS_MATRIX A, LIS_VECTOR b, LIS_VECTOR x, FILE* file) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_input_hb_get_fmt"
-
 LIS_INT lis_input_hb_get_fmt(char* buf, LIS_INT size, LIS_INT* iter, LIS_INT* width) {
     char tmp[64];
     char *p, *s, *t;
@@ -138,7 +136,6 @@ LIS_INT lis_input_hb_get_fmt(char* buf, LIS_INT size, LIS_INT* iter, LIS_INT* wi
 
 #undef __FUNC__
 #define __FUNC__ "lis_input_hb_csr"
-
 LIS_INT lis_input_hb_csr(LIS_MATRIX A, LIS_VECTOR b, LIS_VECTOR x, FILE* file) {
     char buf[BUFSIZE];
     char title[128], key[128], mtx[64], dat[128];
@@ -308,11 +305,15 @@ LIS_INT lis_input_hb_csr(LIS_MATRIX A, LIS_VECTOR b, LIS_VECTOR x, FILE* file) {
     }
 
     err = lis_matrix_set_size(A, 0, NROW);
-    if(err) { return err; }
+    if(err) {
+        return err;
+    }
     n = A->n;
     lis_matrix_get_range(A, &is, &ie);
     err = lis_matrix_malloc_csr(n, NNZERO, &ptr, &index, &value);
-    if(err) { return err; }
+    if(err) {
+        return err;
+    }
 
     /* read data */
     k = 0;
@@ -408,7 +409,9 @@ LIS_INT lis_input_hb_csr(LIS_MATRIX A, LIS_VECTOR b, LIS_VECTOR x, FILE* file) {
         */
     }
     err = lis_matrix_set_csc(NNZERO, ptr, index, value, A);
-    if(err) { return err; }
+    if(err) {
+        return err;
+    }
     err = lis_matrix_assemble(A);
     if(err) return err;
 

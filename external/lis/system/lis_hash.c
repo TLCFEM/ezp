@@ -37,9 +37,9 @@
 #ifdef HAVE_MALLOC_H
 #include <malloc.h>
 #endif
-#include <math.h>
-#include <stdarg.h>
 #include <string.h>
+#include <stdarg.h>
+#include <math.h>
 #ifdef _OPENMP
 #include <omp.h>
 #endif
@@ -61,7 +61,6 @@
 
 #undef __FUNC__
 #define __FUNC__ "lis_hashtable_create"
-
 LIS_INT lis_hashtable_create(LIS_HASHTABLE* hashtable) {
     LIS_HASHTABLE table;
 
@@ -84,7 +83,6 @@ LIS_INT lis_hashtable_create(LIS_HASHTABLE* hashtable) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_hashtable_destroy"
-
 LIS_INT lis_hashtable_destroy(LIS_HASHTABLE hashtable) {
     LIS_INT i;
     LIS_HASH p, t;
@@ -107,7 +105,6 @@ LIS_INT lis_hashtable_destroy(LIS_HASHTABLE hashtable) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_hashtable_clear"
-
 LIS_INT lis_hashtable_clear(LIS_HASHTABLE hashtable) {
     LIS_INT i;
     LIS_HASH p, t;
@@ -130,7 +127,6 @@ LIS_INT lis_hashtable_clear(LIS_HASHTABLE hashtable) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_hashtable_search"
-
 LIS_HASH lis_hashtable_search(LIS_HASHTABLE hashtable, LIS_INT index) {
     LIS_INT hash;
     LIS_HASH p;
@@ -145,7 +141,6 @@ LIS_HASH lis_hashtable_search(LIS_HASHTABLE hashtable, LIS_INT index) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_hashtable_set_value"
-
 LIS_INT lis_hashtable_set_value(LIS_HASHTABLE hashtable, LIS_INT index, LIS_INT value) {
     LIS_INT hashval;
     LIS_HASH p;
@@ -169,7 +164,6 @@ LIS_INT lis_hashtable_set_value(LIS_HASHTABLE hashtable, LIS_INT index, LIS_INT 
 
 #undef __FUNC__
 #define __FUNC__ "lis_hashtable_get_value"
-
 LIS_INT lis_hashtable_get_value(LIS_HASHTABLE hashtable, LIS_INT index) {
     LIS_INT hashval;
     LIS_HASH p;

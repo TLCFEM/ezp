@@ -37,8 +37,8 @@
 #ifdef HAVE_MALLOC_H
 #include <malloc.h>
 #endif
-#include <math.h>
 #include <string.h>
+#include <math.h>
 #ifdef _OPENMP
 #include <omp.h>
 #endif
@@ -52,6 +52,7 @@
  * lis_vector_create
  * lis_vector_duplicate
  * lis_vector_destroy
+ * lis_vector_set_external
  * lis_vector_set_value
  * lis_vector_set_values
  * lis_vector_set_values2
@@ -65,7 +66,6 @@
 
 #undef __FUNC__
 #define __FUNC__ "lis_vector_init"
-
 LIS_INT lis_vector_init(LIS_VECTOR* vec) {
     LIS_DEBUG_FUNC_IN;
 
@@ -79,7 +79,6 @@ LIS_INT lis_vector_init(LIS_VECTOR* vec) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_vector_check"
-
 LIS_INT lis_vector_check(LIS_VECTOR v, LIS_INT level) {
     LIS_DEBUG_FUNC_IN;
 
@@ -107,7 +106,6 @@ LIS_INT lis_vector_check(LIS_VECTOR v, LIS_INT level) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_vector_create"
-
 LIS_INT lis_vector_create(LIS_Comm comm, LIS_VECTOR* vec) {
     LIS_INT err;
 
@@ -122,7 +120,6 @@ LIS_INT lis_vector_create(LIS_Comm comm, LIS_VECTOR* vec) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_vector_createex"
-
 LIS_INT lis_vector_createex(LIS_INT precision, LIS_Comm comm, LIS_VECTOR* vec) {
     LIS_DEBUG_FUNC_IN;
 
@@ -145,12 +142,12 @@ LIS_INT lis_vector_createex(LIS_INT precision, LIS_Comm comm, LIS_VECTOR* vec) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_vector_set_size"
-
 LIS_INT lis_vector_set_size(LIS_VECTOR vec, LIS_INT local_n, LIS_INT global_n) {
     LIS_INT nprocs, my_rank;
     LIS_INT is, ie;
     LIS_INT i, err, precision;
-    LIS_INT* ranges;
+    LIS_INT* ranges = NULL;
+    LIS_SCALAR *value = NULL, *work = NULL;
 
     LIS_DEBUG_FUNC_IN;
 
@@ -170,32 +167,34 @@ LIS_INT lis_vector_set_size(LIS_VECTOR vec, LIS_INT local_n, LIS_INT global_n) {
     /*    }*/
 
     err = lis_ranges_create(vec->comm, &local_n, &global_n, &ranges, &is, &ie, &nprocs, &my_rank);
-    if(err) { return err; }
-    vec->ranges = ranges;
-
+    if(err) {
+        return err;
+    }
+    /* Keep temporary allocations local until the whole vector is ready. */
     precision = vec->precision;
     if(!precision) {
-        vec->value = (LIS_SCALAR*)lis_malloc(local_n * sizeof(LIS_SCALAR), "lis_vector_set_size::vec->value");
-        if(NULL == vec->value) {
+        value = (LIS_SCALAR*)lis_malloc(local_n * sizeof(LIS_SCALAR), "lis_vector_set_size::vec->value");
+        if(NULL == value) {
             LIS_SETERR_MEM(local_n * sizeof(LIS_SCALAR));
-            return LIS_OUT_OF_MEMORY;
+            goto allocation_failed;
         }
 #ifdef _OPENMP
 #pragma omp parallel for private(i)
 #endif
-        for(i = 0; i < local_n; i++) { vec->value[i] = 0.0; }
+        for(i = 0; i < local_n; i++) {
+            value[i] = 0.0;
+        }
     }
     else {
-        vec->value = (LIS_SCALAR*)lis_malloc((2 * local_n + local_n % 2) * sizeof(LIS_SCALAR), "lis_vector_set_size::vec->value");
-        if(NULL == vec->value) {
+        value = (LIS_SCALAR*)lis_malloc((2 * local_n + local_n % 2) * sizeof(LIS_SCALAR), "lis_vector_set_size::vec->value");
+        if(NULL == value) {
             LIS_SETERR_MEM((2 * local_n + local_n % 2) * sizeof(LIS_SCALAR));
-            return LIS_OUT_OF_MEMORY;
+            goto allocation_failed;
         }
-        vec->value_lo = vec->value + local_n + local_n % 2;
-        vec->work = (LIS_SCALAR*)lis_malloc(32 * sizeof(LIS_SCALAR), "lis_vector_set_size::vec->work");
-        if(NULL == vec->work) {
+        work = (LIS_SCALAR*)lis_malloc(32 * sizeof(LIS_SCALAR), "lis_vector_set_size::vec->work");
+        if(NULL == work) {
             LIS_SETERR_MEM(32 * sizeof(LIS_SCALAR));
-            return LIS_OUT_OF_MEMORY;
+            goto allocation_failed;
         }
 #ifdef USE_VEC_COMP
 #pragma cdir nodep
@@ -205,12 +204,17 @@ LIS_INT lis_vector_set_size(LIS_VECTOR vec, LIS_INT local_n, LIS_INT global_n) {
 #pragma omp parallel for private(i)
 #endif
         for(i = 0; i < local_n; i++) {
-            vec->value[i] = 0.0;
-            vec->value_lo[i] = 0.0;
+            value[i] = 0.0;
+            value[local_n + local_n % 2 + i] = 0.0;
         }
     }
 
+    vec->ranges = ranges;
+    vec->value = value;
+    vec->value_lo = precision ? value + local_n + local_n % 2 : NULL;
+    vec->work = work;
     vec->is_copy = LIS_TRUE;
+    vec->value_external = LIS_FALSE;
     vec->status = LIS_VECTOR_ASSEMBLED;
     vec->n = local_n;
     vec->gn = global_n;
@@ -222,12 +226,17 @@ LIS_INT lis_vector_set_size(LIS_VECTOR vec, LIS_INT local_n, LIS_INT global_n) {
 
     LIS_DEBUG_FUNC_OUT;
     return LIS_SUCCESS;
+
+allocation_failed:
+    lis_free(work);
+    lis_free(value);
+    lis_free(ranges);
+    return LIS_OUT_OF_MEMORY;
 }
 
 /*NEH support for extended "solve_kernel" workflow*/
 #undef __FUNC__
 #define __FUNC__ "lis_vector_psd_reset_scale"
-
 LIS_INT lis_vector_psd_reset_scale(LIS_VECTOR vec) {
     vec->is_scaled = LIS_FALSE;
     return LIS_SUCCESS;
@@ -235,9 +244,9 @@ LIS_INT lis_vector_psd_reset_scale(LIS_VECTOR vec) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_vector_reuse"
-
 LIS_INT lis_vector_reuse(LIS_VECTOR* vec) {
     LIS_INT err, np, precision;
+    LIS_SCALAR *value, *work;
 
     LIS_DEBUG_FUNC_IN;
 
@@ -246,31 +255,35 @@ LIS_INT lis_vector_reuse(LIS_VECTOR* vec) {
 
     np = (*vec)->np;
     if((*vec)->status == LIS_VECTOR_NULL) {
-        precision = ((LIS_VECTOR)*vec)->precision;
+        precision = (*vec)->precision;
+        value = NULL;
+        work = NULL;
         if(!precision) {
-            (*vec)->value = (LIS_SCALAR*)lis_malloc(np * sizeof(LIS_SCALAR), "lis_vector_reuse::vec->value");
-            if(NULL == (*vec)->value) {
+            value = (LIS_SCALAR*)lis_malloc(np * sizeof(LIS_SCALAR), "lis_vector_reuse::vec->value");
+            if(NULL == value) {
                 LIS_SETERR_MEM(np * sizeof(LIS_SCALAR));
                 return LIS_OUT_OF_MEMORY;
             }
-            (*vec)->is_copy = LIS_TRUE;
         }
         else {
-            (*vec)->value = (LIS_SCALAR*)lis_malloc((2 * np + np % 2) * sizeof(LIS_SCALAR), "lis_vector_reuse::vec->value");
-            if(NULL == (*vec)->value) {
+            value = (LIS_SCALAR*)lis_malloc((2 * np + np % 2) * sizeof(LIS_SCALAR), "lis_vector_reuse::vec->value");
+            if(NULL == value) {
                 LIS_SETERR_MEM((2 * np + np % 2) * sizeof(LIS_SCALAR));
                 return LIS_OUT_OF_MEMORY;
             }
-            (*vec)->is_copy = LIS_TRUE;
-            (*vec)->value_lo = (*vec)->value + np + np % 2;
-            (*vec)->work = (LIS_SCALAR*)lis_malloc(32 * sizeof(LIS_SCALAR), "lis_vector_reuse::vec->work");
-            if(NULL == (*vec)->work) {
+            work = (LIS_SCALAR*)lis_malloc(32 * sizeof(LIS_SCALAR), "lis_vector_reuse::vec->work");
+            if(NULL == work) {
                 LIS_SETERR_MEM(32 * sizeof(LIS_SCALAR));
-                lis_vector_destroy(*vec);
-                *vec = NULL;
+                lis_free(value);
                 return LIS_OUT_OF_MEMORY;
             }
         }
+
+        /* Commit only after all allocations succeed: failed reuse is retryable. */
+        (*vec)->value = value;
+        (*vec)->value_lo = precision ? value + np + np % 2 : NULL;
+        (*vec)->work = work;
+        (*vec)->is_copy = LIS_TRUE;
     }
 
     (*vec)->status = LIS_VECTOR_ASSEMBLED;
@@ -281,7 +294,6 @@ LIS_INT lis_vector_reuse(LIS_VECTOR* vec) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_vector_unset"
-
 LIS_INT lis_vector_unset(LIS_VECTOR vec) {
     LIS_INT err;
 
@@ -290,8 +302,13 @@ LIS_INT lis_vector_unset(LIS_VECTOR vec) {
     err = lis_vector_check(vec, LIS_VECTOR_CHECK_NULL);
     if(err) return err;
 
-    if(vec->is_copy) lis_free(vec->value);
+    if(vec->is_copy && !vec->value_external) lis_free(vec->value);
+    /* Quad work is LIS-owned and reuse allocates it again. */
+    if(vec->work) lis_free(vec->work);
+    vec->work = NULL;
     vec->value = NULL;
+    vec->value_lo = NULL;
+    vec->value_external = LIS_FALSE;
     vec->status = LIS_VECTOR_NULL;
 
     LIS_DEBUG_FUNC_OUT;
@@ -299,8 +316,61 @@ LIS_INT lis_vector_unset(LIS_VECTOR vec) {
 }
 
 #undef __FUNC__
-#define __FUNC__ "lis_vector_set"
+#define __FUNC__ "lis_vector_set_external"
+LIS_INT lis_vector_set_external(
+    LIS_VECTOR vec,
+    LIS_SCALAR* value
+) {
+    LIS_INT err;
 
+    LIS_DEBUG_FUNC_IN;
+
+    err = lis_vector_check(vec, LIS_VECTOR_CHECK_NULL);
+    if(err) return err;
+
+    if(vec->status == LIS_VECTOR_NULL) {
+        LIS_SETERR(LIS_ERR_ILL_ARG, "vector size must be set before external storage is attached\n");
+        return LIS_ERR_ILL_ARG;
+    }
+
+    if(vec->precision != LIS_PRECISION_DEFAULT) {
+        LIS_SETERR(LIS_ERR_ILL_ARG, "external vector storage requires default precision\n");
+        return LIS_ERR_ILL_ARG;
+    }
+
+    if(vec->np > 0 && value == NULL) {
+        LIS_SETERR(LIS_ERR_ILL_ARG, "external vector storage pointer is NULL\n");
+        return LIS_ERR_ILL_ARG;
+    }
+
+    if(value == vec->value && !vec->value_external) {
+        LIS_SETERR(LIS_ERR_ILL_ARG, "external storage cannot alias LIS-owned vector storage\n");
+        return LIS_ERR_ILL_ARG;
+    }
+
+    if(value == vec->value && vec->value_external) {
+        vec->status = LIS_VECTOR_ASSEMBLED;
+        LIS_DEBUG_FUNC_OUT;
+        return LIS_SUCCESS;
+    }
+
+    if(vec->value && vec->is_destroy && !vec->value_external) {
+        lis_free(vec->value);
+    }
+
+    vec->value = value;
+    vec->value_lo = NULL;
+    vec->is_copy = LIS_FALSE;
+    vec->value_external = LIS_TRUE;
+    vec->is_scaled = LIS_FALSE;
+    vec->status = LIS_VECTOR_ASSEMBLED;
+
+    LIS_DEBUG_FUNC_OUT;
+    return LIS_SUCCESS;
+}
+
+#undef __FUNC__
+#define __FUNC__ "lis_vector_set"
 LIS_INT lis_vector_set(LIS_VECTOR vec, LIS_SCALAR* value) {
     LIS_INT err;
 
@@ -309,9 +379,11 @@ LIS_INT lis_vector_set(LIS_VECTOR vec, LIS_SCALAR* value) {
     err = lis_vector_check(vec, LIS_VECTOR_CHECK_NULL);
     if(err) return err;
 
-    if(vec->is_destroy) lis_free(vec->value);
+    if(vec->value && vec->is_destroy && !vec->value_external)
+        lis_free(vec->value);
     vec->value = value;
     vec->is_copy = LIS_FALSE;
+    vec->value_external = LIS_FALSE;
 
     vec->status = LIS_VECTOR_ASSEMBLING;
 
@@ -321,11 +393,10 @@ LIS_INT lis_vector_set(LIS_VECTOR vec, LIS_SCALAR* value) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_vector_destroy"
-
 LIS_INT lis_vector_destroy(LIS_VECTOR vec) {
     LIS_DEBUG_FUNC_IN;
     if(lis_is_malloc(vec)) {
-        if(vec->value && vec->is_destroy) lis_free(vec->value);
+        if(vec->value && vec->is_destroy && !vec->value_external) lis_free(vec->value);
         if(vec->work) lis_free(vec->work);
         if(vec->ranges) lis_free(vec->ranges);
         if(vec) lis_free(vec);
@@ -336,14 +407,15 @@ LIS_INT lis_vector_destroy(LIS_VECTOR vec) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_vector_duplicate"
-
 LIS_INT lis_vector_duplicate(void* vin, LIS_VECTOR* vout) {
     LIS_INT precision, err;
 
     LIS_DEBUG_FUNC_IN;
 
     precision = LIS_PRECISION_DEFAULT;
-    if(((LIS_VECTOR)vin)->label == LIS_LABEL_VECTOR) { precision = ((LIS_VECTOR)vin)->precision; }
+    if(((LIS_VECTOR)vin)->label == LIS_LABEL_VECTOR) {
+        precision = ((LIS_VECTOR)vin)->precision;
+    }
     else if(((LIS_VECTOR)vin)->label != LIS_LABEL_MATRIX) {
         LIS_SETERR(LIS_ERR_ILL_ARG, "First argument is not LIS_VECTOR or LIS_MATRIX\n");
         return LIS_ERR_ILL_ARG;
@@ -356,7 +428,6 @@ LIS_INT lis_vector_duplicate(void* vin, LIS_VECTOR* vout) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_vector_duplicateex"
-
 LIS_INT lis_vector_duplicateex(LIS_INT precision, void* A, LIS_VECTOR* vout) {
     LIS_INT np, pad;
     LIS_INT nprocs;
@@ -395,7 +466,9 @@ LIS_INT lis_vector_duplicateex(LIS_INT precision, void* A, LIS_VECTOR* vout) {
 #ifdef _OPENMP
 #pragma omp parallel for private(i)
 #endif
-        for(i = 0; i < np + pad; i++) { (*vout)->value[i] = 0.0; }
+        for(i = 0; i < np + pad; i++) {
+            (*vout)->value[i] = 0.0;
+        }
     }
     else {
         value = (LIS_SCALAR*)lis_malloc((2 * (np + pad) + (np + pad) % 2) * sizeof(LIS_SCALAR), "lis_vector_duplicateex::value");
@@ -442,6 +515,7 @@ LIS_INT lis_vector_duplicateex(LIS_INT precision, void* A, LIS_VECTOR* vout) {
 #endif
 
     (*vout)->is_copy = LIS_TRUE;
+    (*vout)->value_external = LIS_FALSE;
     (*vout)->status = LIS_VECTOR_ASSEMBLED;
     (*vout)->precision = precision;
     (*vout)->n = ((LIS_VECTOR)A)->n;
@@ -462,7 +536,6 @@ LIS_INT lis_vector_duplicateex(LIS_INT precision, void* A, LIS_VECTOR* vout) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_vector_set_value0"
-
 LIS_INT lis_vector_set_value0(LIS_INT flag, LIS_INT i, LIS_SCALAR value, LIS_VECTOR v) {
     LIS_INT np, is, ie;
 
@@ -488,18 +561,23 @@ LIS_INT lis_vector_set_value0(LIS_INT flag, LIS_INT i, LIS_SCALAR value, LIS_VEC
             LIS_SETERR_MEM(np * sizeof(LIS_SCALAR));
             return LIS_OUT_OF_MEMORY;
         }
+        /* ADD must never read uninitialized storage after vector_unset(). */
+        memset(v->value, 0, np * sizeof(LIS_SCALAR));
         v->is_copy = LIS_TRUE;
         v->status = LIS_VECTOR_ASSEMBLING;
     }
-    if(flag == LIS_INS_VALUE) { v->value[i - is] = value; }
-    else { v->value[i - is] += value; }
+    if(flag == LIS_INS_VALUE) {
+        v->value[i - is] = value;
+    }
+    else {
+        v->value[i - is] += value;
+    }
     LIS_DEBUG_FUNC_OUT;
     return LIS_SUCCESS;
 }
 
 #undef __FUNC__
 #define __FUNC__ "lis_vector_set_value"
-
 LIS_INT lis_vector_set_value(LIS_INT flag, LIS_INT i, LIS_SCALAR value, LIS_VECTOR v) {
     LIS_INT np, is, ie;
 
@@ -525,18 +603,23 @@ LIS_INT lis_vector_set_value(LIS_INT flag, LIS_INT i, LIS_SCALAR value, LIS_VECT
             LIS_SETERR_MEM(np * sizeof(LIS_SCALAR));
             return LIS_OUT_OF_MEMORY;
         }
+        /* ADD must not use uninitialized storage after vector_unset(). */
+        memset(v->value, 0, np * sizeof(LIS_SCALAR));
         v->is_copy = LIS_TRUE;
         v->status = LIS_VECTOR_ASSEMBLING;
     }
-    if(flag == LIS_INS_VALUE) { v->value[i - is] = value; }
-    else { v->value[i - is] += value; }
+    if(flag == LIS_INS_VALUE) {
+        v->value[i - is] = value;
+    }
+    else {
+        v->value[i - is] += value;
+    }
     LIS_DEBUG_FUNC_OUT;
     return LIS_SUCCESS;
 }
 
 #undef __FUNC__
 #define __FUNC__ "lis_vector_set_values"
-
 LIS_INT lis_vector_set_values(LIS_INT flag, LIS_INT count, LIS_INT index[], LIS_SCALAR value[], LIS_VECTOR v) {
     LIS_INT np, i, ii, is, ie;
 
@@ -551,6 +634,8 @@ LIS_INT lis_vector_set_values(LIS_INT flag, LIS_INT count, LIS_INT index[], LIS_
             LIS_SETERR_MEM(np * sizeof(LIS_SCALAR));
             return LIS_OUT_OF_MEMORY;
         }
+        /* ADD must never read uninitialized storage after vector_unset(). */
+        memset(v->value, 0, np * sizeof(LIS_SCALAR));
         v->is_copy = LIS_TRUE;
         v->status = LIS_VECTOR_ASSEMBLING;
     }
@@ -574,7 +659,7 @@ LIS_INT lis_vector_set_values(LIS_INT flag, LIS_INT count, LIS_INT index[], LIS_
     else {
         for(i = 0; i < count; i++) {
             ii = index[i];
-            if(v->origin) ii++;
+            if(v->origin) ii--;
             if(ii < is || ii >= ie) {
                 if(v->origin) {
                     is++;
@@ -595,57 +680,49 @@ LIS_INT lis_vector_set_values(LIS_INT flag, LIS_INT count, LIS_INT index[], LIS_
 
 #undef __FUNC__
 #define __FUNC__ "lis_vector_set_values2"
-
 LIS_INT lis_vector_set_values2(LIS_INT flag, LIS_INT start, LIS_INT count, LIS_SCALAR value[], LIS_VECTOR v) {
-    LIS_INT np, i, is, ie;
+    LIS_INT np, i, is, ie, offset;
 
     LIS_DEBUG_FUNC_IN;
 
+    if(v == NULL) {
+        LIS_SETERR(LIS_ERR_ILL_ARG, "vector is NULL\n");
+        return LIS_ERR_ILL_ARG;
+    }
     np = v->np;
     is = v->is;
     ie = v->ie;
+
+    /* The supplied start index is global, not an offset within value[]. */
+    if(v->origin) start--;
+    if(count < 0 || start < is || start > ie || count > ie - start ||
+       (count > 0 && value == NULL)) {
+        LIS_SETERR3(LIS_ERR_ILL_ARG, "start(=%D), count(=%D) outside local vector range ending at %D\n", start, count, ie);
+        return LIS_ERR_ILL_ARG;
+    }
+    if(count == 0) {
+        LIS_DEBUG_FUNC_OUT;
+        return LIS_SUCCESS;
+    }
+
     if(v->status == LIS_VECTOR_NULL) {
-        v->value = (LIS_SCALAR*)lis_malloc(np * sizeof(LIS_SCALAR), "lis_vector_set_values::v->value");
+        v->value = (LIS_SCALAR*)lis_malloc(np * sizeof(LIS_SCALAR), "lis_vector_set_values2::v->value");
         if(NULL == v->value) {
             LIS_SETERR_MEM(np * sizeof(LIS_SCALAR));
             return LIS_OUT_OF_MEMORY;
         }
+        if(flag != LIS_INS_VALUE) {
+            memset(v->value, 0, np * sizeof(LIS_SCALAR));
+        }
         v->is_copy = LIS_TRUE;
         v->status = LIS_VECTOR_ASSEMBLING;
     }
+    offset = start - is;
     if(flag == LIS_INS_VALUE) {
-        for(i = 0; i < count; i++) {
-            start = i;
-            if(v->origin) start--;
-            if(start < is || start >= ie) {
-                if(v->origin) {
-                    is++;
-                    ie++;
-                    start++;
-                    i++;
-                }
-                LIS_SETERR3(LIS_ERR_ILL_ARG, "%D is less than %D or not less than %D\n", start, is, ie);
-                return LIS_ERR_ILL_ARG;
-            }
-            v->value[start - is] = value[i];
-        }
+        for(i = 0; i < count; i++) v->value[offset + i] = value[i];
     }
     else {
-        for(i = 0; i < count; i++) {
-            start = i;
-            if(v->origin) start++;
-            if(start < is || start >= ie) {
-                if(v->origin) {
-                    is++;
-                    ie++;
-                    start++;
-                    i++;
-                }
-                LIS_SETERR3(LIS_ERR_ILL_ARG, "%D is less than %D or not less than %D\n", start, is, ie);
-                return LIS_ERR_ILL_ARG;
-            }
-            v->value[start - is] += value[i];
-        }
+        for(i = 0; i < count; i++) v->value[offset + i] += value[i];
     }
 
     LIS_DEBUG_FUNC_OUT;
@@ -654,7 +731,6 @@ LIS_INT lis_vector_set_values2(LIS_INT flag, LIS_INT start, LIS_INT count, LIS_S
 
 #undef __FUNC__
 #define __FUNC__ "lis_vector_get_size"
-
 LIS_INT lis_vector_get_size(LIS_VECTOR v, LIS_INT* local_n, LIS_INT* global_n) {
     LIS_INT err;
 
@@ -672,7 +748,6 @@ LIS_INT lis_vector_get_size(LIS_VECTOR v, LIS_INT* local_n, LIS_INT* global_n) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_vector_get_range"
-
 LIS_INT lis_vector_get_range(LIS_VECTOR v, LIS_INT* is, LIS_INT* ie) {
     LIS_INT err;
 
@@ -690,7 +765,6 @@ LIS_INT lis_vector_get_range(LIS_VECTOR v, LIS_INT* is, LIS_INT* ie) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_vector_get_value"
-
 LIS_INT lis_vector_get_value(LIS_VECTOR v, LIS_INT i, LIS_SCALAR* value) {
     LIS_INT err, is, ie;
 
@@ -719,7 +793,6 @@ LIS_INT lis_vector_get_value(LIS_VECTOR v, LIS_INT i, LIS_SCALAR* value) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_vector_get_values"
-
 LIS_INT lis_vector_get_values(LIS_VECTOR v, LIS_INT start, LIS_INT count, LIS_SCALAR value[]) {
     LIS_INT err, n, i, is, ie;
 
@@ -745,7 +818,9 @@ LIS_INT lis_vector_get_values(LIS_VECTOR v, LIS_INT start, LIS_INT count, LIS_SC
         LIS_SETERR3(LIS_ERR_ILL_ARG, "start(=%D) + count(=%D) exceeds the range of vector v(=%D).\n", start, count, ie);
         return LIS_ERR_ILL_ARG;
     }
-    for(i = 0; i < count; i++) { value[i] = v->value[start - is + i]; }
+    for(i = 0; i < count; i++) {
+        value[i] = v->value[start - is + i];
+    }
 
     LIS_DEBUG_FUNC_OUT;
     return LIS_SUCCESS;
@@ -835,7 +910,6 @@ LIS_INT lis_vector_print(LIS_VECTOR x) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_vector_scatter"
-
 LIS_INT lis_vector_scatter(LIS_SCALAR value[], LIS_VECTOR v) {
 #ifdef USE_MPI
     LIS_INT err, i, is, n, nprocs, my_rank, *sendcounts;
@@ -888,7 +962,9 @@ LIS_INT lis_vector_scatter(LIS_SCALAR value[], LIS_VECTOR v) {
 #ifdef _OPENMP
 #pragma omp parallel for private(i)
 #endif
-    for(i = 0; i < n; i++) { v->value[i] = value[i]; }
+    for(i = 0; i < n; i++) {
+        v->value[i] = value[i];
+    }
 
     return LIS_SUCCESS;
 #endif
@@ -896,7 +972,6 @@ LIS_INT lis_vector_scatter(LIS_SCALAR value[], LIS_VECTOR v) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_vector_gather"
-
 LIS_INT lis_vector_gather(LIS_VECTOR v, LIS_SCALAR value[]) {
 #ifdef USE_MPI
     LIS_INT err, i, is, n, nprocs, *recvcounts;
@@ -940,7 +1015,9 @@ LIS_INT lis_vector_gather(LIS_VECTOR v, LIS_SCALAR value[]) {
 #ifdef _OPENMP
 #pragma omp parallel for private(i)
 #endif
-    for(i = 0; i < n; i++) { value[i] = v->value[i]; }
+    for(i = 0; i < n; i++) {
+        value[i] = v->value[i];
+    }
 
     return LIS_SUCCESS;
 #endif
@@ -948,7 +1025,6 @@ LIS_INT lis_vector_gather(LIS_VECTOR v, LIS_SCALAR value[]) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_vector_is_null"
-
 LIS_INT lis_vector_is_null(LIS_VECTOR v) {
     LIS_DEBUG_FUNC_IN;
 

@@ -37,9 +37,10 @@
 #ifdef HAVE_MALLOC_H
 #include <malloc.h>
 #endif
-#include <math.h>
-#include <stdarg.h>
 #include <string.h>
+#include <stdarg.h>
+#include <math.h>
+#include <stdint.h>
 #ifdef _OPENMP
 #include <omp.h>
 #endif
@@ -55,7 +56,6 @@
 
 #undef __FUNC__
 #define __FUNC__ "lis_matrix_create_rco"
-
 LIS_INT lis_matrix_create_rco(LIS_INT local_n, LIS_INT global_n, LIS_Comm comm, LIS_INT annz, LIS_INT* nnz, LIS_MATRIX* Amat) {
     LIS_INT nprocs, my_rank;
     LIS_INT is, ie, err;
@@ -131,21 +131,47 @@ LIS_INT lis_matrix_create_rco(LIS_INT local_n, LIS_INT global_n, LIS_Comm comm, 
     return LIS_SUCCESS;
 }
 
+/* Reject malformed or unrepresentable allocation sizes before multiplying.
+ * The check is portable across 32/64-bit LIS_INT and size_t builds.
+ */
+static LIS_INT
+lis_matrix_rco_check_size(LIS_INT count, size_t element_size) {
+    if(count < 0) return LIS_ERR_ILL_ARG;
+    if((uintmax_t)count > (uintmax_t)SIZE_MAX / element_size)
+        return LIS_OUT_OF_MEMORY;
+    return LIS_SUCCESS;
+}
+
 #undef __FUNC__
 #define __FUNC__ "lis_matrix_malloc_rco"
-
 LIS_INT lis_matrix_malloc_rco(LIS_INT n, LIS_INT nnz[], LIS_INT** row, LIS_INT*** index, LIS_SCALAR*** value) {
     LIS_INT i, j;
-    LIS_INT *w_row, **w_index;
-    LIS_SCALAR** w_value;
+    LIS_INT *w_row = NULL, **w_index = NULL;
+    LIS_SCALAR** w_value = NULL;
 
     LIS_DEBUG_FUNC_IN;
+    if(row == NULL || index == NULL || value == NULL)
+        return LIS_ERR_ILL_ARG;
+    *row = NULL;
+    *index = NULL;
+    *value = NULL;
 
-    w_row = NULL;
-    w_index = NULL;
-    w_value = NULL;
+    if(n < 0) return LIS_ERR_ILL_ARG;
+    if(lis_matrix_rco_check_size(n, sizeof(LIS_INT)) != LIS_SUCCESS ||
+       lis_matrix_rco_check_size(n, sizeof(LIS_INT*)) != LIS_SUCCESS ||
+       lis_matrix_rco_check_size(n, sizeof(LIS_SCALAR*)) != LIS_SUCCESS)
+        return LIS_OUT_OF_MEMORY;
+    if(nnz != NULL) {
+        for(i = 0; i < n; i++) {
+            LIS_INT err;
+            err = lis_matrix_rco_check_size(nnz[i], sizeof(LIS_INT));
+            if(err) return err;
+            err = lis_matrix_rco_check_size(nnz[i], sizeof(LIS_SCALAR));
+            if(err) return err;
+        }
+    }
 
-    w_row = (LIS_INT*)lis_malloc(n * sizeof(LIS_INT), "lis_matrix_malloc_rco::w_row");
+    w_row = (LIS_INT*)lis_malloc((size_t)n * sizeof(LIS_INT), "lis_matrix_malloc_rco::w_row");
     if(w_row == NULL) {
         LIS_SETERR_MEM(n * sizeof(LIS_INT));
         return LIS_OUT_OF_MEMORY;
@@ -153,38 +179,34 @@ LIS_INT lis_matrix_malloc_rco(LIS_INT n, LIS_INT nnz[], LIS_INT** row, LIS_INT**
     w_index = (LIS_INT**)lis_malloc(n * sizeof(LIS_INT*), "lis_matrix_malloc_rco::w_index");
     if(w_index == NULL) {
         LIS_SETERR_MEM(n * sizeof(LIS_INT*));
-        lis_free2(3, w_row, w_index, w_value);
+        lis_free(w_row);
         return LIS_OUT_OF_MEMORY;
     }
     w_value = (LIS_SCALAR**)lis_malloc(n * sizeof(LIS_SCALAR*), "lis_matrix_malloc_rco::w_value");
     if(w_value == NULL) {
         LIS_SETERR_MEM(n * sizeof(LIS_SCALAR*));
-        lis_free2(3, w_row, w_index, w_value);
+        lis_free2(2, w_row, w_index);
         return LIS_OUT_OF_MEMORY;
+    }
+
+    /* Initialize all rows, including the no-preallocation path. */
+    for(i = 0; i < n; i++) {
+        w_index[i] = NULL;
+        w_value[i] = NULL;
     }
     if(nnz != NULL) {
         for(i = 0; i < n; i++) {
-            w_index[i] = NULL;
-            w_value[i] = NULL;
             if(nnz[i] == 0) continue;
             w_index[i] = (LIS_INT*)lis_malloc(nnz[i] * sizeof(LIS_INT), "lis_matrix_malloc_rco::w_index[i]");
             if(w_index[i] == NULL) {
                 LIS_SETERR_MEM(nnz[i] * sizeof(LIS_INT));
-                break;
+                goto cleanup;
             }
             w_value[i] = (LIS_SCALAR*)lis_malloc(nnz[i] * sizeof(LIS_SCALAR), "lis_matrix_malloc_rco::w_value[i]");
             if(w_value[i] == NULL) {
                 LIS_SETERR_MEM(nnz[i] * sizeof(LIS_SCALAR));
-                break;
+                goto cleanup;
             }
-        }
-        if(i < n) {
-            for(j = 0; j < i; j++) {
-                if(w_index[i]) lis_free(w_index[i]);
-                if(w_value[i]) lis_free(w_value[i]);
-            }
-            lis_free2(3, w_row, w_index, w_value);
-            return LIS_OUT_OF_MEMORY;
         }
     }
 #ifdef _OPENMP
@@ -197,32 +219,52 @@ LIS_INT lis_matrix_malloc_rco(LIS_INT n, LIS_INT nnz[], LIS_INT** row, LIS_INT**
 
     LIS_DEBUG_FUNC_OUT;
     return LIS_SUCCESS;
+
+cleanup:
+    for(j = 0; j < n; j++) {
+        lis_free(w_index[j]);
+        lis_free(w_value[j]);
+    }
+    lis_free2(3, w_row, w_index, w_value);
+    return LIS_OUT_OF_MEMORY;
 }
 
 #undef __FUNC__
 #define __FUNC__ "lis_matrix_realloc_rco"
-
 LIS_INT lis_matrix_realloc_rco(LIS_INT row, LIS_INT nnz, LIS_INT*** index, LIS_SCALAR*** value) {
     LIS_INT** w_index;
     LIS_SCALAR** w_value;
+    LIS_INT* new_index;
+    LIS_SCALAR* new_value;
 
     LIS_DEBUG_FUNC_IN;
+
+    /* There is no valid zero-length row reallocation contract, and a
+     * zero-size realloc can free the old pointer on some platforms.
+     */
+    if(row < 0 || nnz <= 0 || index == NULL || value == NULL ||
+       *index == NULL || *value == NULL)
+        return LIS_ERR_ILL_ARG;
+    if(lis_matrix_rco_check_size(nnz, sizeof(LIS_INT)) != LIS_SUCCESS ||
+       lis_matrix_rco_check_size(nnz, sizeof(LIS_SCALAR)) != LIS_SUCCESS)
+        return LIS_OUT_OF_MEMORY;
 
     w_index = *index;
     w_value = *value;
 
-    w_index[row] = (LIS_INT*)lis_realloc(w_index[row], nnz * sizeof(LIS_INT));
-    if(w_index[row] == NULL) {
+    /* Keep the old row pointer accessible if resizing fails. */
+    new_index = (LIS_INT*)lis_realloc(w_index[row], nnz * sizeof(LIS_INT));
+    if(new_index == NULL) {
         LIS_SETERR_MEM(nnz * sizeof(LIS_INT));
         return LIS_OUT_OF_MEMORY;
     }
-    w_value[row] = (LIS_SCALAR*)lis_realloc(w_value[row], nnz * sizeof(LIS_SCALAR));
-    if(w_value[row] == NULL) {
+    w_index[row] = new_index;
+    new_value = (LIS_SCALAR*)lis_realloc(w_value[row], nnz * sizeof(LIS_SCALAR));
+    if(new_value == NULL) {
         LIS_SETERR_MEM(nnz * sizeof(LIS_SCALAR));
         return LIS_OUT_OF_MEMORY;
     }
-    *index = w_index;
-    *value = w_value;
+    w_value[row] = new_value;
 
     LIS_DEBUG_FUNC_OUT;
     return LIS_SUCCESS;
@@ -230,7 +272,6 @@ LIS_INT lis_matrix_realloc_rco(LIS_INT row, LIS_INT nnz, LIS_INT*** index, LIS_S
 
 #undef __FUNC__
 #define __FUNC__ "lis_matrix_convert_rco2csr"
-
 LIS_INT lis_matrix_convert_rco2csr(LIS_MATRIX Ain, LIS_MATRIX Aout) {
     LIS_INT i, j, k, n, nnz, err;
     LIS_INT *ptr, *index;
@@ -247,10 +288,14 @@ LIS_INT lis_matrix_convert_rco2csr(LIS_MATRIX Ain, LIS_MATRIX Aout) {
 #ifdef _OPENMP
 #pragma omp parallel for reduction(+ : nnz) private(i)
 #endif
-    for(i = 0; i < n; i++) { nnz += Ain->w_row[i]; }
+    for(i = 0; i < n; i++) {
+        nnz += Ain->w_row[i];
+    }
 
     err = lis_matrix_malloc_csr(n, nnz, &ptr, &index, &value);
-    if(err) { return err; }
+    if(err) {
+        return err;
+    }
 
 #ifdef _NUMA
 #pragma omp parallel for private(i)
@@ -258,7 +303,9 @@ LIS_INT lis_matrix_convert_rco2csr(LIS_MATRIX Ain, LIS_MATRIX Aout) {
 #else
     ptr[0] = 0;
 #endif
-    for(i = 0; i < n; i++) { ptr[i + 1] = ptr[i] + Ain->w_row[i]; }
+    for(i = 0; i < n; i++) {
+        ptr[i + 1] = ptr[i] + Ain->w_row[i];
+    }
 #ifdef _OPENMP
 #pragma omp parallel for private(i, j, k)
 #endif
@@ -288,7 +335,6 @@ LIS_INT lis_matrix_convert_rco2csr(LIS_MATRIX Ain, LIS_MATRIX Aout) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_matrix_convert_rco2bsr"
-
 LIS_INT lis_matrix_convert_rco2bsr(LIS_MATRIX Ain, LIS_MATRIX Aout) {
     LIS_INT i, j, k, n, gn, nnz, bnnz, nr, nc, bnr, bnc, err;
     LIS_INT ii, jj, kk, bj, jpos, ij, kv, bi;
@@ -355,7 +401,9 @@ LIS_INT lis_matrix_convert_rco2bsr(LIS_MATRIX Ain, LIS_MATRIX Aout) {
     }
 
     bptr[0] = 0;
-    for(i = 0; i < nr; i++) { bptr[i + 1] += bptr[i]; }
+    for(i = 0; i < nr; i++) {
+        bptr[i + 1] += bptr[i];
+    }
     bnnz = bptr[nr];
     nnz = bnnz * bnr * bnc;
 
@@ -372,7 +420,7 @@ LIS_INT lis_matrix_convert_rco2bsr(LIS_MATRIX Ain, LIS_MATRIX Aout) {
         return LIS_OUT_OF_MEMORY;
     }
 
-    /* convert bsr */
+/* convert bsr */
 #ifdef _OPENMP
 #pragma omp parallel private(bi, i, ii, k, j, bj, jpos, kv, kk, ij, jj, iw)
 #endif
@@ -409,7 +457,9 @@ LIS_INT lis_matrix_convert_rco2bsr(LIS_MATRIX Ain, LIS_MATRIX Aout) {
                 }
                 ii = ii + 1;
             }
-            for(j = bptr[bi]; j < bptr[bi + 1]; j++) { iw[bindex[j]] = 0; }
+            for(j = bptr[bi]; j < bptr[bi + 1]; j++) {
+                iw[bindex[j]] = 0;
+            }
         }
         lis_free(iw);
     }
@@ -430,7 +480,6 @@ LIS_INT lis_matrix_convert_rco2bsr(LIS_MATRIX Ain, LIS_MATRIX Aout) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_matrix_convert_rco2csc"
-
 LIS_INT lis_matrix_convert_rco2csc(LIS_MATRIX Ain, LIS_MATRIX Aout) {
     LIS_INT i, j, k, l, n, nnz, err;
     LIS_INT *ptr, *index, *iw;
@@ -459,7 +508,9 @@ LIS_INT lis_matrix_convert_rco2csc(LIS_MATRIX Ain, LIS_MATRIX Aout) {
 
     for(i = 0; i < n; i++) iw[i] = 0;
     for(i = 0; i < n; i++) {
-        for(j = 0; j < Ain->w_row[i]; j++) { iw[Ain->w_index[i][j]]++; }
+        for(j = 0; j < Ain->w_row[i]; j++) {
+            iw[Ain->w_index[i][j]]++;
+        }
     }
     ptr[0] = 0;
     for(i = 0; i < n; i++) {

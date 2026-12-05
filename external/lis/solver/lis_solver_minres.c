@@ -41,9 +41,9 @@
 #ifdef HAVE_MALLOC_H
 #include <malloc.h>
 #endif
-#include <math.h>
-#include <stdarg.h>
 #include <string.h>
+#include <stdarg.h>
+#include <math.h>
 
 #ifdef USE_SSE2
 #include <emmintrin.h>
@@ -64,7 +64,6 @@
  ************************************************/
 #undef __FUNC__
 #define __FUNC__ "lis_minres_check_params"
-
 LIS_INT lis_minres_check_params(LIS_SOLVER solver) {
     LIS_DEBUG_FUNC_IN;
     LIS_DEBUG_FUNC_OUT;
@@ -73,7 +72,6 @@ LIS_INT lis_minres_check_params(LIS_SOLVER solver) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_minres_malloc_work"
-
 LIS_INT lis_minres_malloc_work(LIS_SOLVER solver) {
     LIS_VECTOR* work;
     LIS_INT i, j, worklen, err;
@@ -112,13 +110,12 @@ LIS_INT lis_minres_malloc_work(LIS_SOLVER solver) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_minres"
-
 LIS_INT lis_minres(LIS_SOLVER solver) {
     LIS_Comm comm;
     LIS_MATRIX A;
     LIS_VECTOR b, x;
     LIS_VECTOR v1, v2, v3, v4, w0, w1, w2;
-    LIS_REAL nrm2, tol;
+    LIS_REAL nrm2, tol, min_nrm2;
     LIS_SCALAR alpha;
     LIS_REAL beta2, beta3;
     LIS_SCALAR gamma1, gamma2, gamma3;
@@ -126,7 +123,9 @@ LIS_INT lis_minres(LIS_SOLVER solver) {
     LIS_SCALAR sigma1, sigma2, sigma3;
     LIS_SCALAR rho1, rho2, rho3;
     LIS_REAL r0_euc, r_euc;
-    LIS_INT iter, maxiter, output;
+    LIS_INT iter, maxiter, output, maxiter_noimp, noimp_count, err;
+    LIS_INT callback_completed_iter = 0;
+    LIS_REAL callback_resid = NAN;
     double time, ptime;
 
     LIS_DEBUG_FUNC_IN;
@@ -139,6 +138,9 @@ LIS_INT lis_minres(LIS_SOLVER solver) {
     tol = solver->params[LIS_PARAMS_RESID - LIS_OPTIONS_LEN];
     maxiter = solver->options[LIS_OPTIONS_MAXITER];
     output = solver->options[LIS_OPTIONS_OUTPUT];
+    maxiter_noimp = solver->options[LIS_OPTIONS_MAXITER_NO_IMP];
+    noimp_count = 0;
+    min_nrm2 = LIS_SCALAR_MAX;
     ptime = 0.0;
 
     v1 = solver->work[0];
@@ -149,17 +151,58 @@ LIS_INT lis_minres(LIS_SOLVER solver) {
     w1 = solver->work[5];
     w2 = solver->work[6];
 
-    /* Lanczos algorithm */
-    lis_matvec(A, x, v2);
+    /* MINRES computes its initial residual itself (rather than through
+     * lis_solver_get_initial_residual). Publish the configured tolerance
+     * even if the first USER matvec fails. The residual is then unknown,
+     * not zero: callback_resid remains NaN until the norm is available. */
+    solver->tol = tol;
+    err = lis_matvec(A, x, v2);
+    if(err) goto callback_failure;
     lis_vector_xpay(b, -1.0, v2);
 
+    /* Keep the shared convergence metadata consistent with the true residual. */
+    lis_vector_nrm2(v2, &nrm2);
+
+    if(nrm2 != nrm2 || nrm2 > LIS_SCALAR_MAX) {
+        solver->retcode = LIS_BREAKDOWN;
+        solver->iter = 0;
+        solver->resid = nrm2;
+        solver->ptime = ptime;
+        LIS_DEBUG_FUNC_OUT;
+        return LIS_BREAKDOWN;
+    }
+
+    if(nrm2 == 0.0) {
+        solver->bnrm = 1.0;
+        solver->retcode = LIS_SUCCESS;
+        solver->iter = 0;
+        solver->resid = 0.0;
+        solver->ptime = ptime;
+        LIS_DEBUG_FUNC_OUT;
+        return LIS_SUCCESS;
+    }
+
+    solver->bnrm = 1.0 / nrm2;
+
+    /* An initial residual norm is now known, so its relative norm is 1. */
+    callback_resid = 1.0;
     time = lis_wtime();
-    lis_psolve(solver, v2, v3);
+    err = lis_psolve(solver, v2, v3);
     ptime += lis_wtime() - time;
+    if(err) goto callback_failure;
     lis_vector_copy(v3, v2);
 
     /* Compute elements of Hermitian tridiagonal matrix */
     lis_vector_nrm2(v2, &r_euc);
+    /* Guard a zero or non-finite initial Lanczos norm. */
+    if(r_euc == 0.0 || r_euc != r_euc || r_euc > LIS_SCALAR_MAX) {
+        solver->retcode = LIS_BREAKDOWN;
+        solver->iter = 0;
+        solver->resid = 1.0;
+        solver->ptime = ptime;
+        LIS_DEBUG_FUNC_OUT;
+        return LIS_BREAKDOWN;
+    }
     eta = beta2 = r0_euc = r_euc;
     gamma2 = gamma1 = 1.0;
     sigma2 = sigma1 = 0.0;
@@ -172,13 +215,29 @@ LIS_INT lis_minres(LIS_SOLVER solver) {
 
     for(iter = 1; iter <= maxiter; iter++) {
         /* Lanczos algorithm */
+        /* Guard the Lanczos normalization. */
+        if(beta2 == 0.0 || beta2 != beta2 || beta2 > LIS_SCALAR_MAX) {
+            solver->retcode = LIS_BREAKDOWN;
+            solver->iter = iter;
+            solver->resid = nrm2;
+            solver->ptime = ptime;
+            LIS_DEBUG_FUNC_OUT;
+            return LIS_BREAKDOWN;
+        }
         lis_vector_scale(1.0 / beta2, v2);
 
-        lis_matvec(A, v2, v3);
+        /* A failed matvec/psolve aborts this *unfinished* iteration.
+         * nrm2 is already relative (r_euc / r0_euc), as in the normal
+         * MINRES convergence and MAXITER paths. */
+        callback_completed_iter = iter - 1;
+        callback_resid = nrm2;
+        err = lis_matvec(A, v2, v3);
+        if(err) goto callback_failure;
         time = lis_wtime();
 
-        lis_psolve(solver, v3, v4);
+        err = lis_psolve(solver, v3, v4);
         ptime += lis_wtime() - time;
+        if(err) goto callback_failure;
 
         lis_vector_dot(v2, v4, &alpha);
         lis_vector_axpy(-alpha, v2, v4);
@@ -190,6 +249,17 @@ LIS_INT lis_minres(LIS_SOLVER solver) {
         rho1 = sqrt(delta * delta + beta3 * beta3);
         rho2 = sigma2 * alpha + gamma1 * gamma2 * beta2;
         rho3 = sigma1 * beta2;
+
+        /* Guard the MINRES rotation normalization. */
+        if(rho1 == 0.0 || rho1 != rho1) {
+            solver->retcode = LIS_BREAKDOWN;
+            solver->iter = iter;
+            solver->resid = nrm2;
+            solver->ptime = ptime;
+            LIS_DEBUG_FUNC_OUT;
+            return LIS_BREAKDOWN;
+        }
+
         gamma3 = delta / rho1;
         sigma3 = beta3 / rho1;
 
@@ -217,6 +287,21 @@ LIS_INT lis_minres(LIS_SOLVER solver) {
             return LIS_SUCCESS;
         }
 
+        if(maxiter_noimp) {
+            if(min_nrm2 > nrm2) {
+                min_nrm2 = nrm2;
+                noimp_count = 0;
+            }
+            else if(++noimp_count > maxiter_noimp) {
+                solver->retcode = LIS_MAXITER;
+                solver->iter = iter;
+                solver->resid = nrm2;
+                solver->ptime = ptime;
+                LIS_DEBUG_FUNC_OUT;
+                return LIS_MAXITER;
+            }
+        }
+
         eta *= -sigma3;
 
         lis_vector_copy(v2, v1);
@@ -231,17 +316,20 @@ LIS_INT lis_minres(LIS_SOLVER solver) {
         sigma2 = sigma3;
     }
 
-    lis_vector_destroy(v1);
-    lis_vector_destroy(v2);
-    lis_vector_destroy(v3);
-    lis_vector_destroy(v4);
-    lis_vector_destroy(w0);
-    lis_vector_destroy(w1);
-    lis_vector_destroy(w2);
-
     solver->retcode = LIS_MAXITER;
     solver->iter = iter;
     solver->resid = nrm2;
     LIS_DEBUG_FUNC_OUT;
     return LIS_MAXITER;
+
+callback_failure:
+    /* Single failure exit: original callback error, completed iterations
+     * (not the interrupted iteration), and last known relative residual.
+     * Before the first matvec, no residual exists, so expose NaN. */
+    solver->retcode = err;
+    solver->iter = callback_completed_iter;
+    solver->resid = callback_resid;
+    solver->ptime = ptime;
+    LIS_DEBUG_FUNC_OUT;
+    return err;
 }

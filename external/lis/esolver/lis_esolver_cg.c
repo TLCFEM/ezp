@@ -38,8 +38,8 @@
 #include <malloc.h>
 #endif
 #include <math.h>
-#include <stdarg.h>
 #include <string.h>
+#include <stdarg.h>
 #ifdef USE_SSE2
 #include <emmintrin.h>
 #endif
@@ -68,7 +68,6 @@
 #define NWORK 6
 #undef __FUNC__
 #define __FUNC__ "lis_ecg_check_params"
-
 LIS_INT lis_ecg_check_params(LIS_ESOLVER esolver) {
     LIS_DEBUG_FUNC_IN;
     LIS_DEBUG_FUNC_OUT;
@@ -77,7 +76,6 @@ LIS_INT lis_ecg_check_params(LIS_ESOLVER esolver) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_ecg_malloc_work"
-
 LIS_INT lis_ecg_malloc_work(LIS_ESOLVER esolver) {
     LIS_VECTOR* work;
     LIS_INT i, j, worklen, err;
@@ -117,7 +115,6 @@ LIS_INT lis_ecg_malloc_work(LIS_ESOLVER esolver) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_ecg"
-
 LIS_INT lis_ecg(LIS_ESOLVER esolver) {
     LIS_Comm comm;
     LIS_INT err;
@@ -127,12 +124,12 @@ LIS_INT lis_ecg(LIS_ESOLVER esolver) {
     LIS_INT emaxiter;
     LIS_REAL tol;
     LIS_INT iter, iter3, output;
-    LIS_REAL nrm2, resid, resid3;
+    LIS_REAL nrm2, resid, resid3, cert_resid;
     LIS_SCALAR oshift, ishift;
     LIS_VECTOR r, w, p, Aw, Ax, Ap;
     LIS_SCALAR *A3, *B3, *W3, *v3, *A3v3, *B3v3, *z3, *q3, *B3z3, mu3;
-    LIS_SOLVER solver;
-    LIS_PRECON precon;
+    LIS_SOLVER solver = NULL;
+    LIS_PRECON precon = NULL;
     double time, itime, ptime, p_c_time, p_i_time;
     LIS_INT nsol, precon_type;
     char solvername[128], preconname[128];
@@ -143,7 +140,9 @@ LIS_INT lis_ecg(LIS_ESOLVER esolver) {
 
     A = esolver->A;
     x = esolver->x;
-    if(esolver->options[LIS_EOPTIONS_INITGUESS_ONES]) { lis_vector_set_all(1.0, x); }
+    if(esolver->options[LIS_EOPTIONS_INITGUESS_ONES]) {
+        lis_vector_set_all(1.0, x);
+    }
 
     emaxiter = esolver->options[LIS_EOPTIONS_MAXITER];
     tol = esolver->params[LIS_EPARAMS_RESID - LIS_EOPTIONS_LEN];
@@ -184,15 +183,39 @@ LIS_INT lis_ecg(LIS_ESOLVER esolver) {
     Ap = esolver->work[5];
 
     ptime = 0;
+    iter = 0;
+    if(!A3 || !B3 || !W3 || !v3 || !z3 || !q3 || !A3v3 || !B3v3 || !B3z3) {
+        err = LIS_ERR_OUT_OF_MEMORY;
+        goto callback_failure;
+    }
 
     lis_vector_nrm2(x, &nrm2);
+    if(!lis_esolver_is_valid_norm(nrm2)) {
+        LIS_SETERR(LIS_BREAKDOWN, "invalid Conjugate Gradient initial vector norm\n");
+        esolver->retcode = LIS_BREAKDOWN;
+        if(oshift != 0.0) lis_matrix_shift_diagonal(A, -oshift);
+        lis_free(A3);
+        lis_free(B3);
+        lis_free(W3);
+        lis_free(v3);
+        lis_free(z3);
+        lis_free(q3);
+        lis_free(A3v3);
+        lis_free(B3v3);
+        lis_free(B3z3);
+        LIS_DEBUG_FUNC_OUT;
+        return LIS_BREAKDOWN;
+    }
     lis_vector_scale(1.0 / nrm2, x);
-    lis_matvec(A, x, Ax);
+    err = lis_matvec(A, x, Ax);
+    if(err) goto callback_failure;
 
-    lis_solver_create(&solver);
-    lis_solver_set_option("-i cg -p none", solver);
+    err = lis_solver_create(&solver);
+    if(err) goto callback_failure;
+    err = lis_solver_set_option("-i cg -p none", solver);
+    if(err) goto callback_failure;
     err = lis_solver_set_optionC(solver);
-    CHKERR(err);
+    if(err) goto callback_failure;
     lis_solver_get_solver(solver, &nsol);
     lis_solver_get_precon(solver, &precon_type);
     lis_solver_get_solvername(nsol, solvername);
@@ -205,18 +228,19 @@ LIS_INT lis_ecg(LIS_ESOLVER esolver) {
 
     /* p=A^-1*x */
     err = lis_solve(A, x, p, solver);
-    if(err) {
-        lis_solver_work_destroy(solver);
-        solver->retcode = err;
-        return err;
+    if(!err) {
+        lis_solver_get_status(solver, &err);
+        /* Preserve the legacy numerical-status policy for built-in operators. */
+        if(lis_callback_scope_status()) err = lis_callback_scope_status();
+        else if(A->matrix_type != LIS_MATRIX_USER && A->matrix_type != LIS_MATRIX_OPERATOR && solver->options[LIS_OPTIONS_PRECON] < LIS_PRECON_TYPE_USERDEF && (err == LIS_MAXITER || err == LIS_BREAKDOWN)) err = LIS_SUCCESS;
     }
+    if(err) goto callback_failure;
     lis_vector_copy(x, Ap);
 
     err = lis_precon_create(solver, &precon);
     if(err) {
-        lis_solver_work_destroy(solver);
-        solver->retcode = err;
-        return err;
+        precon = NULL;
+        goto callback_failure;
     }
     solver->precon = precon;
 
@@ -226,6 +250,24 @@ LIS_INT lis_ecg(LIS_ESOLVER esolver) {
 
         /* mu=<x,x>/<x,A*x>, where mu=1/lambda */
         lis_vector_dot(x, Ax, &lambda);
+        if(!lis_esolver_is_valid_denominator(lambda)) {
+            LIS_SETERR(LIS_BREAKDOWN, "invalid Conjugate Gradient Rayleigh denominator\n");
+            esolver->retcode = LIS_BREAKDOWN;
+            lis_precon_destroy(precon);
+            lis_solver_destroy(solver);
+            if(oshift != 0.0) lis_matrix_shift_diagonal(A, -oshift);
+            lis_free(A3);
+            lis_free(B3);
+            lis_free(W3);
+            lis_free(v3);
+            lis_free(z3);
+            lis_free(q3);
+            lis_free(A3v3);
+            lis_free(B3v3);
+            lis_free(B3z3);
+            LIS_DEBUG_FUNC_OUT;
+            return LIS_BREAKDOWN;
+        }
 
         /* r=x-mu*A*x */
         lis_vector_axpyz(-1.0 / lambda, Ax, x, r);
@@ -233,6 +275,28 @@ LIS_INT lis_ecg(LIS_ESOLVER esolver) {
 
         /* convergence check */
         resid = nrm2;
+
+        if(resid < tol) {
+            /*
+             * Certify the candidate against the original, unshifted
+             * eigenproblem. Aw and w are scratch here and are overwritten
+             * before they are needed by the next iteration.
+             */
+            if(oshift != 0.0)
+                lis_matrix_shift_diagonal(A, -oshift);
+
+            err = lis_esolver_standard_residual(
+                A, x, lambda + oshift,
+                Aw, w, &cert_resid
+            );
+
+            if(oshift != 0.0)
+                lis_matrix_shift_diagonal(A, oshift);
+
+            if(err) goto callback_failure;
+
+            resid = cert_resid;
+        }
         if(output) {
             if(output & LIS_EPRINT_MEM) esolver->rhistory[iter] = resid;
             if(output & LIS_EPRINT_OUT) lis_print_rhistory(comm, iter, resid);
@@ -241,11 +305,31 @@ LIS_INT lis_ecg(LIS_ESOLVER esolver) {
 
         /* w=M^-1*r */
         time = lis_wtime();
-        lis_psolve(solver, r, w);
+        err = lis_psolve(solver, r, w);
         ptime += lis_wtime() - time;
+        if(err) goto callback_failure;
         lis_vector_nrm2(w, &nrm2);
+        if(!lis_esolver_is_valid_norm(nrm2)) {
+            LIS_SETERR(LIS_BREAKDOWN, "invalid Conjugate Gradient preconditioned vector norm\n");
+            esolver->retcode = LIS_BREAKDOWN;
+            lis_precon_destroy(precon);
+            lis_solver_destroy(solver);
+            if(oshift != 0.0) lis_matrix_shift_diagonal(A, -oshift);
+            lis_free(A3);
+            lis_free(B3);
+            lis_free(W3);
+            lis_free(v3);
+            lis_free(z3);
+            lis_free(q3);
+            lis_free(A3v3);
+            lis_free(B3v3);
+            lis_free(B3z3);
+            LIS_DEBUG_FUNC_OUT;
+            return LIS_BREAKDOWN;
+        }
         lis_vector_scale(1.0 / nrm2, w);
-        lis_matvec(A, w, Aw);
+        err = lis_matvec(A, w, Aw);
+        if(err) goto callback_failure;
 
         /* Rayleigh-Ritz method for I-mu*A on span {w,x(k),x(k-1)} */
 
@@ -278,6 +362,24 @@ LIS_INT lis_ecg(LIS_ESOLVER esolver) {
         while(iter3 < emaxiter) {
             iter3 = iter3 + 1;
             lis_array_nrm2(3, v3, &nrm2);
+            if(!lis_esolver_is_valid_norm(nrm2)) {
+                LIS_SETERR(LIS_BREAKDOWN, "invalid Conjugate Gradient local Ritz vector norm\n");
+                esolver->retcode = LIS_BREAKDOWN;
+                lis_precon_destroy(precon);
+                lis_solver_destroy(solver);
+                if(oshift != 0.0) lis_matrix_shift_diagonal(A, -oshift);
+                lis_free(A3);
+                lis_free(B3);
+                lis_free(W3);
+                lis_free(v3);
+                lis_free(z3);
+                lis_free(q3);
+                lis_free(A3v3);
+                lis_free(B3v3);
+                lis_free(B3z3);
+                LIS_DEBUG_FUNC_OUT;
+                return LIS_BREAKDOWN;
+            }
             lis_array_scale(3, 1.0 / nrm2, v3);
             lis_array_matvec(3, B3, v3, B3v3, LIS_INS_VALUE);
             lis_array_solve(3, A3, B3v3, z3, W3);
@@ -302,16 +404,49 @@ LIS_INT lis_ecg(LIS_ESOLVER esolver) {
 
         /* compute Ritz vector x corresponding to the smallest Ritz value */
         lis_vector_nrm2(x, &nrm2);
+        if(!lis_esolver_is_valid_norm(nrm2)) {
+            LIS_SETERR(LIS_BREAKDOWN, "invalid Conjugate Gradient Ritz vector norm\n");
+            esolver->retcode = LIS_BREAKDOWN;
+            lis_precon_destroy(precon);
+            lis_solver_destroy(solver);
+            if(oshift != 0.0) lis_matrix_shift_diagonal(A, -oshift);
+            lis_free(A3);
+            lis_free(B3);
+            lis_free(W3);
+            lis_free(v3);
+            lis_free(z3);
+            lis_free(q3);
+            lis_free(A3v3);
+            lis_free(B3v3);
+            lis_free(B3z3);
+            LIS_DEBUG_FUNC_OUT;
+            return LIS_BREAKDOWN;
+        }
         lis_vector_scale(1.0 / nrm2, x);
         lis_vector_scale(1.0 / nrm2, Ax);
 
         lis_vector_nrm2(p, &nrm2);
+        if(!lis_esolver_is_valid_norm(nrm2)) {
+            LIS_SETERR(LIS_BREAKDOWN, "invalid Conjugate Gradient search direction norm\n");
+            esolver->retcode = LIS_BREAKDOWN;
+            lis_precon_destroy(precon);
+            lis_solver_destroy(solver);
+            if(oshift != 0.0) lis_matrix_shift_diagonal(A, -oshift);
+            lis_free(A3);
+            lis_free(B3);
+            lis_free(W3);
+            lis_free(v3);
+            lis_free(z3);
+            lis_free(q3);
+            lis_free(A3v3);
+            lis_free(B3v3);
+            lis_free(B3z3);
+            LIS_DEBUG_FUNC_OUT;
+            return LIS_BREAKDOWN;
+        }
         lis_vector_scale(1.0 / nrm2, p);
         lis_vector_scale(1.0 / nrm2, Ap);
     }
-
-    lis_precon_destroy(precon);
-    lis_solver_destroy(solver);
 
     esolver->iter[0] = iter;
     esolver->resid[0] = resid;
@@ -322,6 +457,9 @@ LIS_INT lis_ecg(LIS_ESOLVER esolver) {
     esolver->itime = solver->itime;
     esolver->p_c_time = solver->p_c_time;
     esolver->p_i_time = solver->p_i_time;
+
+    lis_precon_destroy(precon);
+    lis_solver_destroy(solver);
 
     if(oshift != 0.0) lis_matrix_shift_diagonal(A, -oshift);
 
@@ -345,6 +483,26 @@ LIS_INT lis_ecg(LIS_ESOLVER esolver) {
         LIS_DEBUG_FUNC_OUT;
         return LIS_MAXITER;
     }
+callback_failure:
+    esolver->retcode = err;
+    esolver->iter[0] = iter > 0 ? iter - 1 : 0;
+    esolver->resid[0] = NAN;
+    esolver->evalue[0] = (LIS_SCALAR)NAN;
+    esolver->ptime = ptime;
+    if(precon) lis_precon_destroy(precon);
+    if(solver) lis_solver_destroy(solver);
+    if(oshift != 0.0) lis_matrix_shift_diagonal(A, -oshift);
+    lis_free(A3);
+    lis_free(B3);
+    lis_free(W3);
+    lis_free(v3);
+    lis_free(z3);
+    lis_free(q3);
+    lis_free(A3v3);
+    lis_free(B3v3);
+    lis_free(B3z3);
+    LIS_DEBUG_FUNC_OUT;
+    return err;
 }
 
 /*****************************************
@@ -365,7 +523,6 @@ LIS_INT lis_ecg(LIS_ESOLVER esolver) {
 #define NWORK 9
 #undef __FUNC__
 #define __FUNC__ "lis_egcg_check_params"
-
 LIS_INT lis_egcg_check_params(LIS_ESOLVER esolver) {
     LIS_DEBUG_FUNC_IN;
     LIS_DEBUG_FUNC_OUT;
@@ -374,7 +531,6 @@ LIS_INT lis_egcg_check_params(LIS_ESOLVER esolver) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_egcg_malloc_work"
-
 LIS_INT lis_egcg_malloc_work(LIS_ESOLVER esolver) {
     LIS_VECTOR* work;
     LIS_INT i, j, worklen, err;
@@ -414,7 +570,6 @@ LIS_INT lis_egcg_malloc_work(LIS_ESOLVER esolver) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_egcg"
-
 LIS_INT lis_egcg(LIS_ESOLVER esolver) {
     LIS_Comm comm;
     LIS_INT err;
@@ -424,12 +579,12 @@ LIS_INT lis_egcg(LIS_ESOLVER esolver) {
     LIS_INT emaxiter;
     LIS_REAL tol;
     LIS_INT iter, iter3, output;
-    LIS_REAL nrm2, resid, resid3;
+    LIS_REAL nrm2, resid, resid3, cert_resid;
     LIS_SCALAR oshift, ishift;
     LIS_VECTOR r, w, p, Aw, Ax, Ap, Bw, Bx, Bp;
     LIS_SCALAR BxBx, *A3, *B3, *W3, *v3, *A3v3, *B3v3, *z3, *q3, *B3z3, mu3;
-    LIS_SOLVER solver;
-    LIS_PRECON precon;
+    LIS_SOLVER solver = NULL;
+    LIS_PRECON precon = NULL;
     double time, itime, ptime, p_c_time, p_i_time;
     LIS_INT nsol, precon_type;
     char solvername[128], preconname[128];
@@ -441,7 +596,9 @@ LIS_INT lis_egcg(LIS_ESOLVER esolver) {
     A = esolver->A;
     B = esolver->B;
     x = esolver->x;
-    if(esolver->options[LIS_EOPTIONS_INITGUESS_ONES]) { lis_vector_set_all(1.0, x); }
+    if(esolver->options[LIS_EOPTIONS_INITGUESS_ONES]) {
+        lis_vector_set_all(1.0, x);
+    }
 
     emaxiter = esolver->options[LIS_EOPTIONS_MAXITER];
     tol = esolver->params[LIS_EPARAMS_RESID - LIS_EOPTIONS_LEN];
@@ -485,16 +642,41 @@ LIS_INT lis_egcg(LIS_ESOLVER esolver) {
     Bp = esolver->work[8];
 
     ptime = 0;
+    iter = 0;
+    if(!A3 || !B3 || !W3 || !v3 || !z3 || !q3 || !A3v3 || !B3v3 || !B3z3) {
+        err = LIS_ERR_OUT_OF_MEMORY;
+        goto callback_failure;
+    }
 
     lis_vector_nrm2(x, &nrm2);
+    if(!lis_esolver_is_valid_norm(nrm2)) {
+        LIS_SETERR(LIS_BREAKDOWN, "invalid generalized Conjugate Gradient initial vector norm\n");
+        esolver->retcode = LIS_BREAKDOWN;
+        if(oshift != 0.0) lis_matrix_shift_matrix(A, B, -oshift);
+        lis_free(A3);
+        lis_free(B3);
+        lis_free(W3);
+        lis_free(v3);
+        lis_free(z3);
+        lis_free(q3);
+        lis_free(A3v3);
+        lis_free(B3v3);
+        lis_free(B3z3);
+        LIS_DEBUG_FUNC_OUT;
+        return LIS_BREAKDOWN;
+    }
     lis_vector_scale(1.0 / nrm2, x);
-    lis_matvec(A, x, Ax);
-    lis_matvec(B, x, Bx);
+    err = lis_matvec(A, x, Ax);
+    if(err) goto callback_failure;
+    err = lis_matvec(B, x, Bx);
+    if(err) goto callback_failure;
 
-    lis_solver_create(&solver);
-    lis_solver_set_option("-i cg -p none", solver);
+    err = lis_solver_create(&solver);
+    if(err) goto callback_failure;
+    err = lis_solver_set_option("-i cg -p none", solver);
+    if(err) goto callback_failure;
     err = lis_solver_set_optionC(solver);
-    CHKERR(err);
+    if(err) goto callback_failure;
     lis_solver_get_solver(solver, &nsol);
     lis_solver_get_precon(solver, &precon_type);
     lis_solver_get_solvername(nsol, solvername);
@@ -507,20 +689,22 @@ LIS_INT lis_egcg(LIS_ESOLVER esolver) {
 
     /* p=A^-1*x */
     err = lis_solve(A, x, p, solver);
-    if(err) {
-        lis_solver_work_destroy(solver);
-        solver->retcode = err;
-        return err;
+    if(!err) {
+        lis_solver_get_status(solver, &err);
+        /* Preserve the legacy numerical-status policy for built-in operators. */
+        if(lis_callback_scope_status()) err = lis_callback_scope_status();
+        else if(A->matrix_type != LIS_MATRIX_USER && A->matrix_type != LIS_MATRIX_OPERATOR && solver->options[LIS_OPTIONS_PRECON] < LIS_PRECON_TYPE_USERDEF && (err == LIS_MAXITER || err == LIS_BREAKDOWN)) err = LIS_SUCCESS;
     }
+    if(err) goto callback_failure;
     lis_vector_copy(x, Ap);
-    lis_matvec(B, p, Bp);
+    err = lis_matvec(B, p, Bp);
+    if(err) goto callback_failure;
 
     /* create preconditioner */
     err = lis_precon_create(solver, &precon);
     if(err) {
-        lis_solver_work_destroy(solver);
-        solver->retcode = err;
-        return err;
+        precon = NULL;
+        goto callback_failure;
     }
     solver->precon = precon;
 
@@ -531,7 +715,43 @@ LIS_INT lis_egcg(LIS_ESOLVER esolver) {
         /* mu=<B*x,B*x>/<B*x,A*x>, where mu=1/lambda */
         lis_vector_dot(Ax, Bx, &lambda);
         lis_vector_dot(Bx, Bx, &BxBx);
+        if(!lis_esolver_is_valid_denominator(BxBx)) {
+            LIS_SETERR(LIS_BREAKDOWN, "invalid generalized Conjugate Gradient metric denominator\n");
+            esolver->retcode = LIS_BREAKDOWN;
+            lis_precon_destroy(precon);
+            lis_solver_destroy(solver);
+            if(oshift != 0.0) lis_matrix_shift_matrix(A, B, -oshift);
+            lis_free(A3);
+            lis_free(B3);
+            lis_free(W3);
+            lis_free(v3);
+            lis_free(z3);
+            lis_free(q3);
+            lis_free(A3v3);
+            lis_free(B3v3);
+            lis_free(B3z3);
+            LIS_DEBUG_FUNC_OUT;
+            return LIS_BREAKDOWN;
+        }
         lambda = lambda / BxBx;
+        if(!lis_esolver_is_valid_denominator(lambda)) {
+            LIS_SETERR(LIS_BREAKDOWN, "invalid generalized Conjugate Gradient Rayleigh denominator\n");
+            esolver->retcode = LIS_BREAKDOWN;
+            lis_precon_destroy(precon);
+            lis_solver_destroy(solver);
+            if(oshift != 0.0) lis_matrix_shift_matrix(A, B, -oshift);
+            lis_free(A3);
+            lis_free(B3);
+            lis_free(W3);
+            lis_free(v3);
+            lis_free(z3);
+            lis_free(q3);
+            lis_free(A3v3);
+            lis_free(B3v3);
+            lis_free(B3z3);
+            LIS_DEBUG_FUNC_OUT;
+            return LIS_BREAKDOWN;
+        }
 
         /* r=B*x-mu*A*x */
         lis_vector_axpyz(-1.0 / lambda, Ax, Bx, r);
@@ -539,6 +759,27 @@ LIS_INT lis_egcg(LIS_ESOLVER esolver) {
 
         /* convergence check */
         resid = nrm2;
+
+        if(resid < tol) {
+            /*
+             * Restore the physical generalized problem for certification,
+             * then reapply the shift if the candidate is rejected.
+             */
+            if(oshift != 0.0)
+                lis_matrix_shift_matrix(A, B, -oshift);
+
+            err = lis_esolver_generalized_residual(
+                A, B, x, lambda + oshift,
+                Aw, Bw, w, &cert_resid
+            );
+
+            if(oshift != 0.0)
+                lis_matrix_shift_matrix(A, B, oshift);
+
+            if(err) goto callback_failure;
+
+            resid = cert_resid;
+        }
         if(output) {
             if(output & LIS_EPRINT_MEM) esolver->rhistory[iter] = resid;
             if(output & LIS_EPRINT_OUT) lis_print_rhistory(comm, iter, resid);
@@ -547,12 +788,33 @@ LIS_INT lis_egcg(LIS_ESOLVER esolver) {
 
         /* w=M^-1*r */
         time = lis_wtime();
-        lis_psolve(solver, r, w);
+        err = lis_psolve(solver, r, w);
         ptime += lis_wtime() - time;
+        if(err) goto callback_failure;
         lis_vector_nrm2(w, &nrm2);
+        if(!lis_esolver_is_valid_norm(nrm2)) {
+            LIS_SETERR(LIS_BREAKDOWN, "invalid generalized Conjugate Gradient preconditioned vector norm\n");
+            esolver->retcode = LIS_BREAKDOWN;
+            lis_precon_destroy(precon);
+            lis_solver_destroy(solver);
+            if(oshift != 0.0) lis_matrix_shift_matrix(A, B, -oshift);
+            lis_free(A3);
+            lis_free(B3);
+            lis_free(W3);
+            lis_free(v3);
+            lis_free(z3);
+            lis_free(q3);
+            lis_free(A3v3);
+            lis_free(B3v3);
+            lis_free(B3z3);
+            LIS_DEBUG_FUNC_OUT;
+            return LIS_BREAKDOWN;
+        }
         lis_vector_scale(1.0 / nrm2, w);
-        lis_matvec(A, w, Aw);
-        lis_matvec(B, w, Bw);
+        err = lis_matvec(A, w, Aw);
+        if(err) goto callback_failure;
+        err = lis_matvec(B, w, Bw);
+        if(err) goto callback_failure;
 
         /* Rayleigh-Ritz method for B-mu*A on span {w,x(k),x(k-1)} */
 
@@ -586,6 +848,24 @@ LIS_INT lis_egcg(LIS_ESOLVER esolver) {
         while(iter3 < emaxiter) {
             iter3 = iter3 + 1;
             lis_array_nrm2(3, v3, &nrm2);
+            if(!lis_esolver_is_valid_norm(nrm2)) {
+                LIS_SETERR(LIS_BREAKDOWN, "invalid generalized Conjugate Gradient local Ritz vector norm\n");
+                esolver->retcode = LIS_BREAKDOWN;
+                lis_precon_destroy(precon);
+                lis_solver_destroy(solver);
+                if(oshift != 0.0) lis_matrix_shift_matrix(A, B, -oshift);
+                lis_free(A3);
+                lis_free(B3);
+                lis_free(W3);
+                lis_free(v3);
+                lis_free(z3);
+                lis_free(q3);
+                lis_free(A3v3);
+                lis_free(B3v3);
+                lis_free(B3z3);
+                LIS_DEBUG_FUNC_OUT;
+                return LIS_BREAKDOWN;
+            }
             lis_array_scale(3, 1.0 / nrm2, v3);
             lis_array_matvec(3, B3, v3, B3v3, LIS_INS_VALUE);
             lis_array_solve(3, A3, B3v3, z3, W3);
@@ -610,18 +890,51 @@ LIS_INT lis_egcg(LIS_ESOLVER esolver) {
 
         /* compute Ritz vector x corresponding to the smallest Ritz value */
         lis_vector_nrm2(x, &nrm2);
+        if(!lis_esolver_is_valid_norm(nrm2)) {
+            LIS_SETERR(LIS_BREAKDOWN, "invalid generalized Conjugate Gradient Ritz vector norm\n");
+            esolver->retcode = LIS_BREAKDOWN;
+            lis_precon_destroy(precon);
+            lis_solver_destroy(solver);
+            if(oshift != 0.0) lis_matrix_shift_matrix(A, B, -oshift);
+            lis_free(A3);
+            lis_free(B3);
+            lis_free(W3);
+            lis_free(v3);
+            lis_free(z3);
+            lis_free(q3);
+            lis_free(A3v3);
+            lis_free(B3v3);
+            lis_free(B3z3);
+            LIS_DEBUG_FUNC_OUT;
+            return LIS_BREAKDOWN;
+        }
         lis_vector_scale(1.0 / nrm2, x);
         lis_vector_scale(1.0 / nrm2, Ax);
         lis_vector_scale(1.0 / nrm2, Bx);
 
         lis_vector_nrm2(p, &nrm2);
+        if(!lis_esolver_is_valid_norm(nrm2)) {
+            LIS_SETERR(LIS_BREAKDOWN, "invalid generalized Conjugate Gradient search direction norm\n");
+            esolver->retcode = LIS_BREAKDOWN;
+            lis_precon_destroy(precon);
+            lis_solver_destroy(solver);
+            if(oshift != 0.0) lis_matrix_shift_matrix(A, B, -oshift);
+            lis_free(A3);
+            lis_free(B3);
+            lis_free(W3);
+            lis_free(v3);
+            lis_free(z3);
+            lis_free(q3);
+            lis_free(A3v3);
+            lis_free(B3v3);
+            lis_free(B3z3);
+            LIS_DEBUG_FUNC_OUT;
+            return LIS_BREAKDOWN;
+        }
         lis_vector_scale(1.0 / nrm2, p);
         lis_vector_scale(1.0 / nrm2, Ap);
         lis_vector_scale(1.0 / nrm2, Bp);
     }
-
-    lis_precon_destroy(precon);
-    lis_solver_destroy(solver);
 
     esolver->iter[0] = iter;
     esolver->resid[0] = resid;
@@ -632,6 +945,9 @@ LIS_INT lis_egcg(LIS_ESOLVER esolver) {
     esolver->itime = solver->itime;
     esolver->p_c_time = solver->p_c_time;
     esolver->p_i_time = solver->p_i_time;
+
+    lis_precon_destroy(precon);
+    lis_solver_destroy(solver);
 
     if(oshift != 0.0) lis_matrix_shift_matrix(A, B, -oshift);
 
@@ -655,6 +971,26 @@ LIS_INT lis_egcg(LIS_ESOLVER esolver) {
         LIS_DEBUG_FUNC_OUT;
         return LIS_MAXITER;
     }
+callback_failure:
+    esolver->retcode = err;
+    esolver->iter[0] = iter > 0 ? iter - 1 : 0;
+    esolver->resid[0] = NAN;
+    esolver->evalue[0] = (LIS_SCALAR)NAN;
+    esolver->ptime = ptime;
+    if(precon) lis_precon_destroy(precon);
+    if(solver) lis_solver_destroy(solver);
+    if(oshift != 0.0) lis_matrix_shift_matrix(A, B, -oshift);
+    lis_free(A3);
+    lis_free(B3);
+    lis_free(W3);
+    lis_free(v3);
+    lis_free(z3);
+    lis_free(q3);
+    lis_free(A3v3);
+    lis_free(B3v3);
+    lis_free(B3z3);
+    LIS_DEBUG_FUNC_OUT;
+    return err;
 }
 
 /***************************************
@@ -684,7 +1020,6 @@ LIS_INT lis_egcg(LIS_ESOLVER esolver) {
 #define NWORK 6
 #undef __FUNC__
 #define __FUNC__ "lis_ecr_check_params"
-
 LIS_INT lis_ecr_check_params(LIS_ESOLVER esolver) {
     LIS_DEBUG_FUNC_IN;
     LIS_DEBUG_FUNC_OUT;
@@ -693,7 +1028,6 @@ LIS_INT lis_ecr_check_params(LIS_ESOLVER esolver) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_ecr_malloc_work"
-
 LIS_INT lis_ecr_malloc_work(LIS_ESOLVER esolver) {
     LIS_VECTOR* work;
     LIS_INT i, j, worklen, err;
@@ -733,7 +1067,6 @@ LIS_INT lis_ecr_malloc_work(LIS_ESOLVER esolver) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_ecr"
-
 LIS_INT lis_ecr(LIS_ESOLVER esolver) {
     LIS_Comm comm;
     LIS_INT err;
@@ -743,13 +1076,13 @@ LIS_INT lis_ecr(LIS_ESOLVER esolver) {
     LIS_INT emaxiter;
     LIS_REAL tol;
     LIS_INT iter, output;
-    LIS_REAL nrm2, resid;
+    LIS_REAL nrm2, resid, cert_resid;
     LIS_SCALAR oshift, ishift;
     LIS_VECTOR r, p, w, Ax, Ap, Aw;
-    LIS_SCALAR alpha, beta;
+    LIS_SCALAR alpha, beta, denom;
     LIS_SCALAR rAp, rp, ApAp, pAp, pp, AwAp, pAw, wAp, wp;
-    LIS_SOLVER solver;
-    LIS_PRECON precon;
+    LIS_SOLVER solver = NULL;
+    LIS_PRECON precon = NULL;
     double time, itime, ptime, p_c_time, p_i_time;
     LIS_INT nsol, precon_type;
     char solvername[128], preconname[128];
@@ -760,7 +1093,9 @@ LIS_INT lis_ecr(LIS_ESOLVER esolver) {
 
     A = esolver->A;
     x = esolver->x;
-    if(esolver->options[LIS_EOPTIONS_INITGUESS_ONES]) { lis_vector_set_all(1.0, x); }
+    if(esolver->options[LIS_EOPTIONS_INITGUESS_ONES]) {
+        lis_vector_set_all(1.0, x);
+    }
 
     emaxiter = esolver->options[LIS_EOPTIONS_MAXITER];
     tol = esolver->params[LIS_EPARAMS_RESID - LIS_EOPTIONS_LEN];
@@ -791,17 +1126,28 @@ LIS_INT lis_ecr(LIS_ESOLVER esolver) {
     Aw = esolver->work[5];
 
     ptime = 0;
+    iter = 0;
 
     lis_vector_nrm2(x, &nrm2);
+    if(!lis_esolver_is_valid_norm(nrm2)) {
+        LIS_SETERR(LIS_BREAKDOWN, "invalid Conjugate Residual initial vector norm\n");
+        esolver->retcode = LIS_BREAKDOWN;
+        if(oshift != 0.0) lis_matrix_shift_diagonal(A, -oshift);
+        LIS_DEBUG_FUNC_OUT;
+        return LIS_BREAKDOWN;
+    }
     lis_vector_scale(1.0 / nrm2, x);
-    lis_matvec(A, x, Ax);
+    err = lis_matvec(A, x, Ax);
+    if(err) goto callback_failure;
     lis_vector_set_all(0.0, p);
     lis_vector_set_all(0.0, Ap);
 
-    lis_solver_create(&solver);
-    lis_solver_set_option("-i bicg -p none", solver);
+    err = lis_solver_create(&solver);
+    if(err) goto callback_failure;
+    err = lis_solver_set_option("-i bicg -p none", solver);
+    if(err) goto callback_failure;
     err = lis_solver_set_optionC(solver);
-    CHKERR(err);
+    if(err) goto callback_failure;
     lis_solver_get_solver(solver, &nsol);
     lis_solver_get_precon(solver, &precon_type);
     lis_solver_get_solvername(nsol, solvername);
@@ -813,14 +1159,22 @@ LIS_INT lis_ecr(LIS_ESOLVER esolver) {
     }
 
     /* setup solver for preconditioning */
-    lis_solve_setup(A, solver);
+    err = lis_solve_setup(A, solver);
+    /* Setup may return API success while residual certification records a
+     * callback failure in the inner solver status. Do not consume its output. */
+    if(!err) {
+        lis_solver_get_status(solver, &err);
+        /* Preserve the legacy numerical-status policy for built-in operators. */
+        if(lis_callback_scope_status()) err = lis_callback_scope_status();
+        else if(A->matrix_type != LIS_MATRIX_USER && A->matrix_type != LIS_MATRIX_OPERATOR && solver->options[LIS_OPTIONS_PRECON] < LIS_PRECON_TYPE_USERDEF && (err == LIS_MAXITER || err == LIS_BREAKDOWN)) err = LIS_SUCCESS;
+    }
+    if(err) goto callback_failure;
 
     /* create preconditioner */
     err = lis_precon_create(solver, &precon);
     if(err) {
-        lis_solver_work_destroy(solver);
-        solver->retcode = err;
-        return err;
+        precon = NULL;
+        goto callback_failure;
     }
     solver->precon = precon;
 
@@ -832,7 +1186,8 @@ LIS_INT lis_ecr(LIS_ESOLVER esolver) {
     lis_vector_scale(-1.0, r);
 
     lis_vector_copy(r, p);
-    lis_matvec(A, p, Ap);
+    err = lis_matvec(A, p, Ap);
+    if(err) goto callback_failure;
 
     iter = 0;
     while(iter < emaxiter) {
@@ -845,16 +1200,45 @@ LIS_INT lis_ecr(LIS_ESOLVER esolver) {
         lis_vector_dot(Ap, Ap, &ApAp);
         lis_vector_dot(p, Ap, &pAp);
         lis_vector_dot(p, p, &pp);
-        alpha = (rAp - lambda * rp) / (ApAp - 2.0 * lambda * pAp + lambda * lambda * pp);
+        denom = ApAp - 2.0 * lambda * pAp + lambda * lambda * pp;
+        if(!lis_esolver_is_valid_denominator(denom)) {
+            LIS_SETERR(LIS_BREAKDOWN, "invalid Conjugate Residual alpha denominator\n");
+            esolver->retcode = LIS_BREAKDOWN;
+            lis_precon_destroy(precon);
+            lis_solver_destroy(solver);
+            if(oshift != 0.0) lis_matrix_shift_diagonal(A, -oshift);
+            LIS_DEBUG_FUNC_OUT;
+            return LIS_BREAKDOWN;
+        }
+        alpha = (rAp - lambda * rp) / denom;
 
         /* x=x+alpha*p */
         lis_vector_axpy(alpha, p, x);
 
         /* lambda=<A*x,x>/<x,x> */
-        lis_matvec(A, x, Ax);
+        err = lis_matvec(A, x, Ax);
+        if(err) goto callback_failure;
         lis_vector_dot(x, Ax, &lambda);
         lis_vector_nrm2(x, &nrm2);
+        if(!lis_esolver_is_valid_norm(nrm2)) {
+            LIS_SETERR(LIS_BREAKDOWN, "invalid Conjugate Residual Rayleigh vector norm\n");
+            esolver->retcode = LIS_BREAKDOWN;
+            lis_precon_destroy(precon);
+            lis_solver_destroy(solver);
+            if(oshift != 0.0) lis_matrix_shift_diagonal(A, -oshift);
+            LIS_DEBUG_FUNC_OUT;
+            return LIS_BREAKDOWN;
+        }
         lambda = lambda / (nrm2 * nrm2);
+        if(!lis_esolver_is_finite_scalar(lambda)) {
+            LIS_SETERR(LIS_BREAKDOWN, "non-finite Conjugate Residual Ritz value\n");
+            esolver->retcode = LIS_BREAKDOWN;
+            lis_precon_destroy(precon);
+            lis_solver_destroy(solver);
+            if(oshift != 0.0) lis_matrix_shift_diagonal(A, -oshift);
+            LIS_DEBUG_FUNC_OUT;
+            return LIS_BREAKDOWN;
+        }
 
         /* r=lambda*x-A*x */
         lis_vector_axpyz(-lambda, x, Ax, r);
@@ -862,9 +1246,11 @@ LIS_INT lis_ecr(LIS_ESOLVER esolver) {
 
         /* w=M^-1*r */
         time = lis_wtime();
-        lis_psolve(solver, r, w);
+        err = lis_psolve(solver, r, w);
         ptime += lis_wtime() - time;
-        lis_matvec(A, w, Aw);
+        if(err) goto callback_failure;
+        err = lis_matvec(A, w, Aw);
+        if(err) goto callback_failure;
 
         /* beta=-[<A*w,A*p>-lambda*(<A*w,p>+<A*p.w>)+lambda^2*<w,p>]
                 /[<A*p,A*p>-2*lambda*<A*p,p>+lambda^2*<p,p>] */
@@ -872,7 +1258,17 @@ LIS_INT lis_ecr(LIS_ESOLVER esolver) {
         lis_vector_dot(p, Aw, &pAw);
         lis_vector_dot(w, Ap, &wAp);
         lis_vector_dot(w, p, &wp);
-        beta = -(AwAp - lambda * (pAw + wAp) + lambda * lambda * wp) / (ApAp - 2.0 * lambda * pAp + lambda * lambda * pp);
+        denom = ApAp - 2.0 * lambda * pAp + lambda * lambda * pp;
+        if(!lis_esolver_is_valid_denominator(denom)) {
+            LIS_SETERR(LIS_BREAKDOWN, "invalid Conjugate Residual beta denominator\n");
+            esolver->retcode = LIS_BREAKDOWN;
+            lis_precon_destroy(precon);
+            lis_solver_destroy(solver);
+            if(oshift != 0.0) lis_matrix_shift_diagonal(A, -oshift);
+            LIS_DEBUG_FUNC_OUT;
+            return LIS_BREAKDOWN;
+        }
+        beta = -(AwAp - lambda * (pAw + wAp) + lambda * lambda * wp) / denom;
 
         /* p=w+beta*p */
         lis_vector_xpay(w, beta, p);
@@ -882,7 +1278,45 @@ LIS_INT lis_ecr(LIS_ESOLVER esolver) {
 
         /* convergence check */
         lis_vector_nrm2(r, &nrm2);
+        if(!lis_esolver_is_valid_denominator(lambda)) {
+            LIS_SETERR(LIS_BREAKDOWN, "invalid Conjugate Residual residual denominator\n");
+            esolver->retcode = LIS_BREAKDOWN;
+            lis_precon_destroy(precon);
+            lis_solver_destroy(solver);
+            if(oshift != 0.0) lis_matrix_shift_diagonal(A, -oshift);
+            LIS_DEBUG_FUNC_OUT;
+            return LIS_BREAKDOWN;
+        }
         resid = nrm2 / fabs(lambda);
+
+        if(resid < tol) {
+            /*
+             * Aw and w are scratch at the convergence boundary.
+             */
+            if(oshift != 0.0)
+                lis_matrix_shift_diagonal(A, -oshift);
+
+            err = lis_esolver_standard_residual(
+                A, x, lambda + oshift,
+                Aw, w, &cert_resid
+            );
+
+            if(oshift != 0.0)
+                lis_matrix_shift_diagonal(A, oshift);
+
+            if(err) goto callback_failure;
+
+            resid = cert_resid;
+        }
+        if(!isfinite((double)resid)) {
+            LIS_SETERR(LIS_BREAKDOWN, "non-finite Conjugate Residual residual\n");
+            esolver->retcode = LIS_BREAKDOWN;
+            lis_precon_destroy(precon);
+            lis_solver_destroy(solver);
+            if(oshift != 0.0) lis_matrix_shift_diagonal(A, -oshift);
+            LIS_DEBUG_FUNC_OUT;
+            return LIS_BREAKDOWN;
+        }
 
         if(output) {
             if(output & LIS_EPRINT_MEM) esolver->rhistory[iter] = resid;
@@ -892,13 +1326,17 @@ LIS_INT lis_ecr(LIS_ESOLVER esolver) {
         if(resid < tol) break;
     }
 
-    lis_precon_destroy(precon);
-    lis_solver_destroy(solver);
-
     esolver->iter[0] = iter;
     esolver->resid[0] = resid;
     esolver->evalue[0] = lambda + oshift;
     lis_vector_nrm2(x, &nrm2);
+    if(!lis_esolver_is_valid_norm(nrm2)) {
+        LIS_SETERR(LIS_BREAKDOWN, "invalid Conjugate Residual final vector norm\n");
+        esolver->retcode = LIS_BREAKDOWN;
+        if(oshift != 0.0) lis_matrix_shift_diagonal(A, -oshift);
+        LIS_DEBUG_FUNC_OUT;
+        return LIS_BREAKDOWN;
+    }
     lis_vector_scale(1.0 / nrm2, x);
 
     lis_solver_get_timeex(solver, &time, &itime, &ptime, &p_c_time, &p_i_time);
@@ -906,6 +1344,9 @@ LIS_INT lis_ecr(LIS_ESOLVER esolver) {
     esolver->itime = solver->itime;
     esolver->p_c_time = solver->p_c_time;
     esolver->p_i_time = solver->p_i_time;
+
+    lis_precon_destroy(precon);
+    lis_solver_destroy(solver);
 
     if(oshift != 0.0) lis_matrix_shift_diagonal(A, -oshift);
 
@@ -919,6 +1360,17 @@ LIS_INT lis_ecr(LIS_ESOLVER esolver) {
         LIS_DEBUG_FUNC_OUT;
         return LIS_MAXITER;
     }
+callback_failure:
+    esolver->retcode = err;
+    esolver->iter[0] = iter > 0 ? iter - 1 : 0;
+    esolver->resid[0] = NAN;
+    esolver->evalue[0] = (LIS_SCALAR)NAN;
+    esolver->ptime = ptime;
+    if(precon) lis_precon_destroy(precon);
+    if(solver) lis_solver_destroy(solver);
+    if(oshift != 0.0) lis_matrix_shift_diagonal(A, -oshift);
+    LIS_DEBUG_FUNC_OUT;
+    return err;
 }
 
 /*****************************************
@@ -948,7 +1400,6 @@ LIS_INT lis_ecr(LIS_ESOLVER esolver) {
 #define NWORK 9
 #undef __FUNC__
 #define __FUNC__ "lis_egcr_check_params"
-
 LIS_INT lis_egcr_check_params(LIS_ESOLVER esolver) {
     LIS_DEBUG_FUNC_IN;
     LIS_DEBUG_FUNC_OUT;
@@ -957,7 +1408,6 @@ LIS_INT lis_egcr_check_params(LIS_ESOLVER esolver) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_egcr_malloc_work"
-
 LIS_INT lis_egcr_malloc_work(LIS_ESOLVER esolver) {
     LIS_VECTOR* work;
     LIS_INT i, j, worklen, err;
@@ -997,23 +1447,22 @@ LIS_INT lis_egcr_malloc_work(LIS_ESOLVER esolver) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_egcr"
-
 LIS_INT lis_egcr(LIS_ESOLVER esolver) {
     LIS_Comm comm;
     LIS_INT err;
-    LIS_MATRIX A, B;
+    LIS_MATRIX A, B, Aop;
     LIS_VECTOR x;
     LIS_SCALAR lambda;
     LIS_INT emaxiter;
     LIS_REAL tol;
     LIS_INT iter, output;
-    LIS_REAL nrm2, resid;
+    LIS_REAL nrm2, resid, cert_resid;
     LIS_SCALAR oshift, ishift;
     LIS_VECTOR r, p, w, Ax, Ap, Aw, Bx, Bp, Bw;
-    LIS_SCALAR alpha, beta;
+    LIS_SCALAR alpha, beta, denom;
     LIS_SCALAR rAp, rBp, rp, BxBx, ApAp, ApBp, BpBp, AwAp, AwBp, ApBw, BwBp;
-    LIS_SOLVER solver;
-    LIS_PRECON precon;
+    LIS_SOLVER solver = NULL;
+    LIS_PRECON precon = NULL;
     double time, itime, ptime, p_c_time, p_i_time;
     LIS_INT nsol, precon_type;
     char solvername[128], preconname[128];
@@ -1025,7 +1474,10 @@ LIS_INT lis_egcr(LIS_ESOLVER esolver) {
     A = esolver->A;
     B = esolver->B;
     x = esolver->x;
-    if(esolver->options[LIS_EOPTIONS_INITGUESS_ONES]) { lis_vector_set_all(1.0, x); }
+    Aop = NULL;
+    if(esolver->options[LIS_EOPTIONS_INITGUESS_ONES]) {
+        lis_vector_set_all(1.0, x);
+    }
 
     emaxiter = esolver->options[LIS_EOPTIONS_MAXITER];
     tol = esolver->params[LIS_EPARAMS_RESID - LIS_EOPTIONS_LEN];
@@ -1038,7 +1490,11 @@ LIS_INT lis_egcr(LIS_ESOLVER esolver) {
     ishift = esolver->ishift;
 
     if(esolver->ishift != 0.0) oshift = ishift;
-    if(oshift != 0.0) lis_matrix_shift_matrix(A, B, oshift);
+    if(oshift != 0.0) {
+        err = lis_matrix_create_operator(1.0, esolver->A, -oshift, B, &Aop);
+        if(err) return err;
+        A = Aop;
+    }
 
     if(output) {
 #ifdef _COMPLEX
@@ -1059,16 +1515,28 @@ LIS_INT lis_egcr(LIS_ESOLVER esolver) {
     Bw = esolver->work[8];
 
     ptime = 0;
+    iter = 0;
 
     lis_vector_nrm2(x, &nrm2);
+    if(!lis_esolver_is_valid_norm(nrm2)) {
+        LIS_SETERR(LIS_BREAKDOWN, "invalid generalized Conjugate Residual initial vector norm\n");
+        esolver->retcode = LIS_BREAKDOWN;
+        if(Aop) lis_matrix_destroy(Aop);
+        LIS_DEBUG_FUNC_OUT;
+        return LIS_BREAKDOWN;
+    }
     lis_vector_scale(1.0 / nrm2, x);
-    lis_matvec(A, x, Ax);
-    lis_matvec(B, x, Bx);
+    err = lis_matvec(A, x, Ax);
+    if(err) goto callback_failure;
+    err = lis_matvec(B, x, Bx);
+    if(err) goto callback_failure;
 
-    lis_solver_create(&solver);
-    lis_solver_set_option("-i bicg -p none", solver);
+    err = lis_solver_create(&solver);
+    if(err) goto callback_failure;
+    err = lis_solver_set_option("-i bicg -p none", solver);
+    if(err) goto callback_failure;
     err = lis_solver_set_optionC(solver);
-    CHKERR(err);
+    if(err) goto callback_failure;
     lis_solver_get_solver(solver, &nsol);
     lis_solver_get_precon(solver, &precon_type);
     lis_solver_get_solvername(nsol, solvername);
@@ -1080,29 +1548,57 @@ LIS_INT lis_egcr(LIS_ESOLVER esolver) {
     }
 
     /* setup solver for preconditioning */
-    lis_solve_setup(A, solver);
+    err = lis_solve_setup(A, solver);
+    /* Setup may return API success while residual certification records a
+     * callback failure in the inner solver status. Do not consume its output. */
+    if(!err) {
+        lis_solver_get_status(solver, &err);
+        /* Preserve the legacy numerical-status policy for built-in operators. */
+        if(lis_callback_scope_status()) err = lis_callback_scope_status();
+        else if(A->matrix_type != LIS_MATRIX_USER && A->matrix_type != LIS_MATRIX_OPERATOR && solver->options[LIS_OPTIONS_PRECON] < LIS_PRECON_TYPE_USERDEF && (err == LIS_MAXITER || err == LIS_BREAKDOWN)) err = LIS_SUCCESS;
+    }
+    if(err) goto callback_failure;
 
     /* create preconditioner */
     err = lis_precon_create(solver, &precon);
     if(err) {
-        lis_solver_work_destroy(solver);
-        solver->retcode = err;
-        return err;
+        precon = NULL;
+        goto callback_failure;
     }
     solver->precon = precon;
 
     /* lambda=<A*x,B*x>/<B*x,B*x> */
     lis_vector_dot(Ax, Bx, &lambda);
     lis_vector_dot(Bx, Bx, &BxBx);
+    if(!lis_esolver_is_valid_denominator(BxBx)) {
+        LIS_SETERR(LIS_BREAKDOWN, "invalid generalized Conjugate Residual metric denominator\n");
+        esolver->retcode = LIS_BREAKDOWN;
+        lis_precon_destroy(precon);
+        lis_solver_destroy(solver);
+        if(Aop) lis_matrix_destroy(Aop);
+        LIS_DEBUG_FUNC_OUT;
+        return LIS_BREAKDOWN;
+    }
     lambda = lambda / BxBx;
+    if(!lis_esolver_is_finite_scalar(lambda)) {
+        LIS_SETERR(LIS_BREAKDOWN, "non-finite generalized Conjugate Residual Ritz value\n");
+        esolver->retcode = LIS_BREAKDOWN;
+        lis_precon_destroy(precon);
+        lis_solver_destroy(solver);
+        if(Aop) lis_matrix_destroy(Aop);
+        LIS_DEBUG_FUNC_OUT;
+        return LIS_BREAKDOWN;
+    }
 
     /* r=lambda*B*x-A*x */
     lis_vector_axpyz(-lambda, Bx, Ax, r);
     lis_vector_scale(-1.0, r);
 
     lis_vector_copy(r, p);
-    lis_matvec(A, p, Ap);
-    lis_matvec(B, p, Bp);
+    err = lis_matvec(A, p, Ap);
+    if(err) goto callback_failure;
+    err = lis_matvec(B, p, Bp);
+    if(err) goto callback_failure;
 
     iter = 0;
     while(iter < emaxiter) {
@@ -1115,17 +1611,47 @@ LIS_INT lis_egcr(LIS_ESOLVER esolver) {
         lis_vector_dot(Ap, Ap, &ApAp);
         lis_vector_dot(Ap, Bp, &ApBp);
         lis_vector_dot(Bp, Bp, &BpBp);
-        alpha = (rAp - lambda * rBp) / (ApAp - 2.0 * lambda * ApBp + lambda * lambda * BpBp);
+        denom = ApAp - 2.0 * lambda * ApBp + lambda * lambda * BpBp;
+        if(!lis_esolver_is_valid_denominator(denom)) {
+            LIS_SETERR(LIS_BREAKDOWN, "invalid generalized Conjugate Residual alpha denominator\n");
+            esolver->retcode = LIS_BREAKDOWN;
+            lis_precon_destroy(precon);
+            lis_solver_destroy(solver);
+            if(Aop) lis_matrix_destroy(Aop);
+            LIS_DEBUG_FUNC_OUT;
+            return LIS_BREAKDOWN;
+        }
+        alpha = (rAp - lambda * rBp) / denom;
 
         /* x=x+alpha*p */
         lis_vector_axpy(alpha, p, x);
 
         /* lambda=<A*x,B*x>/<B*x,B*x> */
-        lis_matvec(A, x, Ax);
-        lis_matvec(B, x, Bx);
+        err = lis_matvec(A, x, Ax);
+        if(err) goto callback_failure;
+        err = lis_matvec(B, x, Bx);
+        if(err) goto callback_failure;
         lis_vector_dot(Ax, Bx, &lambda);
         lis_vector_dot(Bx, Bx, &BxBx);
+        if(!lis_esolver_is_valid_denominator(BxBx)) {
+            LIS_SETERR(LIS_BREAKDOWN, "invalid generalized Conjugate Residual metric denominator\n");
+            esolver->retcode = LIS_BREAKDOWN;
+            lis_precon_destroy(precon);
+            lis_solver_destroy(solver);
+            if(Aop) lis_matrix_destroy(Aop);
+            LIS_DEBUG_FUNC_OUT;
+            return LIS_BREAKDOWN;
+        }
         lambda = lambda / BxBx;
+        if(!lis_esolver_is_finite_scalar(lambda)) {
+            LIS_SETERR(LIS_BREAKDOWN, "non-finite generalized Conjugate Residual Ritz value\n");
+            esolver->retcode = LIS_BREAKDOWN;
+            lis_precon_destroy(precon);
+            lis_solver_destroy(solver);
+            if(Aop) lis_matrix_destroy(Aop);
+            LIS_DEBUG_FUNC_OUT;
+            return LIS_BREAKDOWN;
+        }
 
         /* r=lambdaB**x-A*x */
         lis_vector_axpyz(-lambda, Bx, Ax, r);
@@ -1133,10 +1659,13 @@ LIS_INT lis_egcr(LIS_ESOLVER esolver) {
 
         /* w=M^-1*r */
         time = lis_wtime();
-        lis_psolve(solver, r, w);
+        err = lis_psolve(solver, r, w);
         ptime += lis_wtime() - time;
-        lis_matvec(A, w, Aw);
-        lis_matvec(B, w, Bw);
+        if(err) goto callback_failure;
+        err = lis_matvec(A, w, Aw);
+        if(err) goto callback_failure;
+        err = lis_matvec(B, w, Bw);
+        if(err) goto callback_failure;
 
         /* beta=-[<A*w,A*p>-lambda*(<A*w,B*p>+<A*p,B*w>)+lambda^2*<B*w,B*p>]
                 /[<A*p,A*p>-2*lambda*<A*p,B*p>+lambda^2*<B*p,B*p>] */
@@ -1144,7 +1673,17 @@ LIS_INT lis_egcr(LIS_ESOLVER esolver) {
         lis_vector_dot(Aw, Bp, &AwBp);
         lis_vector_dot(Ap, Bw, &ApBw);
         lis_vector_dot(Bw, Bp, &BwBp);
-        beta = -(AwAp - lambda * (AwBp + ApBw) + lambda * lambda * BwBp) / (ApAp - 2.0 * lambda * ApBp + lambda * lambda * BpBp);
+        denom = ApAp - 2.0 * lambda * ApBp + lambda * lambda * BpBp;
+        if(!lis_esolver_is_valid_denominator(denom)) {
+            LIS_SETERR(LIS_BREAKDOWN, "invalid generalized Conjugate Residual beta denominator\n");
+            esolver->retcode = LIS_BREAKDOWN;
+            lis_precon_destroy(precon);
+            lis_solver_destroy(solver);
+            if(Aop) lis_matrix_destroy(Aop);
+            LIS_DEBUG_FUNC_OUT;
+            return LIS_BREAKDOWN;
+        }
+        beta = -(AwAp - lambda * (AwBp + ApBw) + lambda * lambda * BwBp) / denom;
 
         /* p=w+beta*p */
         lis_vector_xpay(w, beta, p);
@@ -1157,7 +1696,40 @@ LIS_INT lis_egcr(LIS_ESOLVER esolver) {
 
         /* convergence check */
         lis_vector_nrm2(r, &nrm2);
+        if(!lis_esolver_is_valid_denominator(lambda)) {
+            LIS_SETERR(LIS_BREAKDOWN, "invalid generalized Conjugate Residual residual denominator\n");
+            esolver->retcode = LIS_BREAKDOWN;
+            lis_precon_destroy(precon);
+            lis_solver_destroy(solver);
+            if(Aop) lis_matrix_destroy(Aop);
+            LIS_DEBUG_FUNC_OUT;
+            return LIS_BREAKDOWN;
+        }
         resid = nrm2 / fabs(lambda);
+
+        if(resid < tol) {
+            /*
+             * esolver->A is the physical matrix. Aw, Bw and w are scratch
+             * at the convergence boundary.
+             */
+            err = lis_esolver_generalized_residual(
+                esolver->A, B, x, lambda + oshift,
+                Aw, Bw, w, &cert_resid
+            );
+
+            if(err) goto callback_failure;
+
+            resid = cert_resid;
+        }
+        if(!isfinite((double)resid)) {
+            LIS_SETERR(LIS_BREAKDOWN, "non-finite generalized Conjugate Residual residual\n");
+            esolver->retcode = LIS_BREAKDOWN;
+            lis_precon_destroy(precon);
+            lis_solver_destroy(solver);
+            if(Aop) lis_matrix_destroy(Aop);
+            LIS_DEBUG_FUNC_OUT;
+            return LIS_BREAKDOWN;
+        }
 
         if(output) {
             if(output & LIS_EPRINT_MEM) esolver->rhistory[iter] = resid;
@@ -1167,13 +1739,17 @@ LIS_INT lis_egcr(LIS_ESOLVER esolver) {
         if(resid < tol) break;
     }
 
-    lis_precon_destroy(precon);
-    lis_solver_destroy(solver);
-
     esolver->iter[0] = iter;
     esolver->resid[0] = resid;
     esolver->evalue[0] = lambda + oshift;
     lis_vector_nrm2(x, &nrm2);
+    if(!lis_esolver_is_valid_norm(nrm2)) {
+        LIS_SETERR(LIS_BREAKDOWN, "invalid generalized Conjugate Residual final vector norm\n");
+        esolver->retcode = LIS_BREAKDOWN;
+        if(Aop) lis_matrix_destroy(Aop);
+        LIS_DEBUG_FUNC_OUT;
+        return LIS_BREAKDOWN;
+    }
     lis_vector_scale(1.0 / nrm2, x);
 
     lis_solver_get_timeex(solver, &time, &itime, &ptime, &p_c_time, &p_i_time);
@@ -1182,7 +1758,10 @@ LIS_INT lis_egcr(LIS_ESOLVER esolver) {
     esolver->p_c_time = solver->p_c_time;
     esolver->p_i_time = solver->p_i_time;
 
-    if(oshift != 0.0) lis_matrix_shift_matrix(A, B, -oshift);
+    lis_precon_destroy(precon);
+    lis_solver_destroy(solver);
+
+    if(Aop) lis_matrix_destroy(Aop);
 
     if(resid < tol) {
         esolver->retcode = LIS_SUCCESS;
@@ -1194,4 +1773,15 @@ LIS_INT lis_egcr(LIS_ESOLVER esolver) {
         LIS_DEBUG_FUNC_OUT;
         return LIS_MAXITER;
     }
+callback_failure:
+    esolver->retcode = err;
+    esolver->iter[0] = iter > 0 ? iter - 1 : 0;
+    esolver->resid[0] = NAN;
+    esolver->evalue[0] = (LIS_SCALAR)NAN;
+    esolver->ptime = ptime;
+    if(precon) lis_precon_destroy(precon);
+    if(solver) lis_solver_destroy(solver);
+    if(Aop) lis_matrix_destroy(Aop);
+    LIS_DEBUG_FUNC_OUT;
+    return err;
 }

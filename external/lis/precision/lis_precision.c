@@ -32,9 +32,9 @@
 #endif
 #endif
 
-#include <math.h>
 #include <stdio.h>
 #include <string.h>
+#include <math.h>
 #ifdef USE_QUAD_PRECISION
 #ifdef _WIN32
 #include <float.h>

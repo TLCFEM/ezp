@@ -53,7 +53,9 @@ void lis_matvec_coo(LIS_MATRIX A, LIS_SCALAR x[], LIS_SCALAR y[]) {
     n = A->n;
     nnz = A->nnz;
     if(A->is_splited) {
-        for(i = 0; i < n; i++) { y[i] = A->D->value[i] * x[i]; }
+        for(i = 0; i < n; i++) {
+            y[i] = A->D->value[i] * x[i];
+        }
         for(k = 0; k < A->L->nnz; k++) {
             i = A->L->row[k];
             j = A->L->col[k];
@@ -66,7 +68,9 @@ void lis_matvec_coo(LIS_MATRIX A, LIS_SCALAR x[], LIS_SCALAR y[]) {
         }
     }
     else {
-        for(i = 0; i < n; i++) { y[i] = 0.0; }
+        for(i = 0; i < n; i++) {
+            y[i] = 0.0;
+        }
         for(k = 0; k < nnz; k++) {
             i = A->row[k];
             j = A->col[k];
@@ -82,7 +86,9 @@ void lis_matvech_coo(LIS_MATRIX A, LIS_SCALAR x[], LIS_SCALAR y[]) {
     n = A->n;
     nnz = A->nnz;
     if(A->is_splited) {
-        for(i = 0; i < n; i++) { y[i] = conj(A->D->value[i]) * x[i]; }
+        for(i = 0; i < n; i++) {
+            y[i] = conj(A->D->value[i]) * x[i];
+        }
         for(k = 0; k < A->L->nnz; k++) {
             i = A->L->row[k];
             j = A->L->col[k];
@@ -95,7 +101,9 @@ void lis_matvech_coo(LIS_MATRIX A, LIS_SCALAR x[], LIS_SCALAR y[]) {
         }
     }
     else {
-        for(i = 0; i < n; i++) { y[i] = 0.0; }
+        for(i = 0; i < n; i++) {
+            y[i] = 0.0;
+        }
         for(k = 0; k < nnz; k++) {
             i = A->row[k];
             j = A->col[k];

@@ -114,5 +114,7 @@ It is controlled by `EZP_ENABLE_MUMPS` and defaults to on.
 
 ### Lis
 
-`Lis` is built from the bundled source in `external/lis`.
+`Lis` is built from the bundled source in `external/lis` (Lis 2.1.26).
 It is controlled by `EZP_ENABLE_LIS` and defaults to on.
+The bundled build always enables MPI; `EZP_ENABLE_OPENMP_LIS` additionally enables OpenMP.
+When `EZP_USE_64BIT_INT` is on, Lis is compiled with 64-bit integers to match `int_t`.

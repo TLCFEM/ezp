@@ -37,8 +37,8 @@
 #ifdef HAVE_MALLOC_H
 #include <malloc.h>
 #endif
-#include <stdarg.h>
 #include <string.h>
+#include <stdarg.h>
 #ifdef _OPENMP
 #include <omp.h>
 #endif
@@ -80,7 +80,6 @@ void c_clear_matrix_ptr_bar(char* bar) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_precon_create_saamg"
-
 LIS_INT lis_precon_create_saamg(LIS_SOLVER solver, LIS_PRECON precon) {
 #if defined(USE_SAAMG)
     LIS_MATRIX A, B;
@@ -171,7 +170,6 @@ LIS_INT lis_precon_create_saamg(LIS_SOLVER solver, LIS_PRECON precon) {
 /*NEH support for extended "solve_kernel" workflow*/
 #undef __FUNC__
 #define __FUNC__ "lis_precon_psd_create_saamg"
-
 LIS_INT lis_precon_psd_create_saamg(LIS_SOLVER solver, LIS_PRECON precon) {
 #if defined(USE_SAAMG)
     LIS_MATRIX A, B;
@@ -221,7 +219,6 @@ LIS_INT lis_precon_psd_create_saamg(LIS_SOLVER solver, LIS_PRECON precon) {
 /*NEH support for extended "solve_kernel" workflow*/
 #undef __FUNC__
 #define __FUNC__ "lis_precon_psd_update_saamg"
-
 LIS_INT lis_precon_psd_update_saamg(LIS_SOLVER solver, LIS_PRECON precon) {
 #if defined(USE_SAAMG)
     LIS_MATRIX A;
@@ -275,7 +272,6 @@ LIS_INT lis_precon_psd_update_saamg(LIS_SOLVER solver, LIS_PRECON precon) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_psolve_saamg"
-
 LIS_INT lis_psolve_saamg(LIS_SOLVER solver, LIS_VECTOR b, LIS_VECTOR x) {
 #if defined(USE_SAAMG)
     LIS_INT n;
@@ -312,7 +308,6 @@ LIS_INT lis_psolve_saamg(LIS_SOLVER solver, LIS_VECTOR b, LIS_VECTOR x) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_psolveh_saamg"
-
 LIS_INT lis_psolveh_saamg(LIS_SOLVER solver, LIS_VECTOR b, LIS_VECTOR x) {
 #if defined(USE_SAAMG)
     LIS_INT n;

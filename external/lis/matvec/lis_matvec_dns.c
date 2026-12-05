@@ -69,9 +69,13 @@ void lis_matvec_dns(LIS_MATRIX A, LIS_SCALAR x[], LIS_SCALAR y[]) {
 #endif
         LIS_GET_ISIE(my_rank, nprocs, n, is, ie);
 
-        for(i = is; i < ie; i++) { y[i] = 0; }
+        for(i = is; i < ie; i++) {
+            y[i] = 0;
+        }
         for(j = 0; j < np; j++) {
-            for(i = is; i < ie; i++) { y[i] += A->value[j * n + i] * x[j]; }
+            for(i = is; i < ie; i++) {
+                y[i] += A->value[j * n + i] * x[j];
+            }
         }
     }
 }
@@ -116,7 +120,9 @@ void lis_matvech_dns(LIS_MATRIX A, LIS_SCALAR x[], LIS_SCALAR y[]) {
 #else
     for(j = 0; j < np; j++) {
         t = 0.0;
-        for(i = 0; i < n; i++) { t += conj(A->value[j * n + i]) * x[i]; }
+        for(i = 0; i < n; i++) {
+            t += conj(A->value[j * n + i]) * x[i];
+        }
         y[j] = t;
     }
 #endif

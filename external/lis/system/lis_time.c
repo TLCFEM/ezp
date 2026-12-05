@@ -37,8 +37,8 @@
 #ifdef HAVE_MALLOC_H
 #include <malloc.h>
 #endif
-#include <stdarg.h>
 #include <string.h>
+#include <stdarg.h>
 #include <time.h>
 
 #if defined(WIN32) || defined(_WIN32)
@@ -79,10 +79,10 @@ double lis_wtime(void) {
 #else
 #ifdef WIN32
 static LARGE_INTEGER t = {0, 0};
-
 double lis_wtime(void) {
     LARGE_INTEGER l;
-    if(t.QuadPart == 0) QueryPerformanceFrequency(&t);
+    if(t.QuadPart == 0)
+        QueryPerformanceFrequency(&t);
     QueryPerformanceCounter(&l);
     return (double)l.QuadPart / (double)t.QuadPart;
 }

@@ -15,6 +15,7 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  ******************************************************************************/
 
+#include <ezp/abstract/ezp.h>
 #include <mpl/mpl.hpp>
 
 int main(int argc, char** argv) {
@@ -24,7 +25,7 @@ int main(int argc, char** argv) {
     const auto worker = comm_world.spawn(0, NUM_NODE, {"solver.lis"});
     const auto all = mpl::communicator(worker, mpl::communicator::order_low);
 
-    int config[4]{};
+    int_t config[4]{};
 
     std::string option; // "-print all -p ilu -ilu_fill 1 -i fgmres" option string
     for(auto i = 1; i < argc; i++) {
@@ -41,7 +42,7 @@ int main(int argc, char** argv) {
     config[2] = N;                               // nnz
     config[3] = NRHS;                            // nrhs
 
-    std::vector<int> ia(N + 1), ja(N);
+    std::vector<int_t> ia(N + 1), ja(N);
     std::vector<double> a(N), b(N * NRHS, 1.);
 
     for(auto i = 0; i < N; i++) {

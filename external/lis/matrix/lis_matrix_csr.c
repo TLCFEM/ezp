@@ -37,9 +37,9 @@
 #ifdef HAVE_MALLOC_H
 #include <malloc.h>
 #endif
-#include <math.h>
-#include <stdarg.h>
 #include <string.h>
+#include <stdarg.h>
+#include <math.h>
 #ifdef _OPENMP
 #include <omp.h>
 #endif
@@ -75,7 +75,6 @@
 
 #undef __FUNC__
 #define __FUNC__ "lis_matrix_set_csr"
-
 LIS_INT lis_matrix_set_csr(LIS_INT nnz, LIS_INT* ptr, LIS_INT* index, LIS_SCALAR* value, LIS_MATRIX A) {
     LIS_INT err;
 
@@ -99,6 +98,7 @@ LIS_INT lis_matrix_set_csr(LIS_INT nnz, LIS_INT* ptr, LIS_INT* index, LIS_SCALAR
     A->index = index;
     A->value = value;
     A->is_copy = LIS_FALSE;
+    A->csr_external = LIS_FALSE;
     A->status = -LIS_MATRIX_CSR;
     A->nnz = nnz;
 
@@ -107,8 +107,89 @@ LIS_INT lis_matrix_set_csr(LIS_INT nnz, LIS_INT* ptr, LIS_INT* index, LIS_SCALAR
 }
 
 #undef __FUNC__
-#define __FUNC__ "lis_matrix_setDLU_csr"
+#define __FUNC__ "lis_matrix_set_csr_external"
+LIS_INT lis_matrix_set_csr_external(
+    LIS_INT nnz,
+    LIS_INT* ptr,
+    LIS_INT* index,
+    LIS_SCALAR* value,
+    LIS_MATRIX A
+) {
+    LIS_INT err;
 
+    LIS_DEBUG_FUNC_IN;
+
+    err = lis_matrix_check(A, LIS_MATRIX_CHECK_SET);
+    if(err) return err;
+
+    if(nnz < 0) {
+        LIS_SETERR1(LIS_ERR_ILL_ARG, "nnz(=%D) is less than 0\n", nnz);
+        return LIS_ERR_ILL_ARG;
+    }
+
+    if(A->n > 0 && (ptr == NULL || (nnz > 0 && (index == NULL || value == NULL)))) {
+        LIS_SETERR(LIS_ERR_ILL_ARG, "external CSR storage pointer is NULL\n");
+        return LIS_ERR_ILL_ARG;
+    }
+
+    A->ptr = ptr;
+    A->index = index;
+    A->value = value;
+    A->is_copy = LIS_FALSE;
+    A->csr_external = LIS_TRUE;
+    A->status = -LIS_MATRIX_CSR;
+    A->matrix_type = LIS_MATRIX_CSR;
+    A->nnz = nnz;
+
+    LIS_DEBUG_FUNC_OUT;
+    return LIS_SUCCESS;
+}
+
+#undef __FUNC__
+#define __FUNC__ "lis_matrix_set_csr_values_external"
+LIS_INT lis_matrix_set_csr_values_external(
+    LIS_SCALAR* value,
+    LIS_MATRIX A
+) {
+    LIS_INT err;
+
+    LIS_DEBUG_FUNC_IN;
+
+    err = lis_matrix_check(A, LIS_MATRIX_CHECK_NULL);
+    if(err) return err;
+
+    if(!A->csr_external) {
+        LIS_SETERR(LIS_ERR_ILL_ARG, "matrix does not use external CSR storage\n");
+        return LIS_ERR_ILL_ARG;
+    }
+
+    if(A->matrix_type != LIS_MATRIX_CSR ||
+       (A->status != LIS_MATRIX_CSR && A->status != -LIS_MATRIX_CSR)) {
+        LIS_SETERR(LIS_ERR_ILL_ARG, "matrix is not CSR\n");
+        return LIS_ERR_ILL_ARG;
+    }
+
+    if(A->nnz > 0 && value == NULL) {
+        LIS_SETERR(LIS_ERR_ILL_ARG, "external CSR value pointer is NULL\n");
+        return LIS_ERR_ILL_ARG;
+    }
+
+    if(A->is_splited || A->is_scaled) {
+        LIS_SETERR(LIS_ERR_ILL_ARG, "external CSR values cannot be replaced while matrix has derived split/scale state\n");
+        return LIS_ERR_ILL_ARG;
+    }
+
+    A->value = value;
+
+    err = lis_matrix_mark_values_changed(A);
+    if(err) return err;
+
+    LIS_DEBUG_FUNC_OUT;
+    return LIS_SUCCESS;
+}
+
+#undef __FUNC__
+#define __FUNC__ "lis_matrix_setDLU_csr"
 LIS_INT lis_matrix_setDLU_csr(LIS_INT nnzl, LIS_INT nnzu, LIS_SCALAR* diag, LIS_INT* lptr, LIS_INT* lindex, LIS_SCALAR* lvalue, LIS_INT* uptr, LIS_INT* uindex, LIS_SCALAR* uvalue, LIS_MATRIX A) {
     LIS_INT err;
     LIS_MATRIX_DIAG D;
@@ -164,7 +245,6 @@ LIS_INT lis_matrix_setDLU_csr(LIS_INT nnzl, LIS_INT nnzu, LIS_SCALAR* diag, LIS_
 
 #undef __FUNC__
 #define __FUNC__ "lis_matrix_malloc_csr"
-
 LIS_INT lis_matrix_malloc_csr(LIS_INT n, LIS_INT nnz, LIS_INT** ptr, LIS_INT** index, LIS_SCALAR** value) {
     LIS_DEBUG_FUNC_IN;
 
@@ -175,28 +255,33 @@ LIS_INT lis_matrix_malloc_csr(LIS_INT n, LIS_INT nnz, LIS_INT** ptr, LIS_INT** i
     *ptr = (LIS_INT*)lis_malloc((n + 1) * sizeof(LIS_INT), "lis_matrix_malloc_csr::ptr");
     if(*ptr == NULL) {
         LIS_SETERR_MEM((n + 1) * sizeof(LIS_INT));
-        lis_free2(3, *ptr, *index, *value);
-        return LIS_OUT_OF_MEMORY;
+        goto allocation_failed;
     }
     *index = (LIS_INT*)lis_malloc(nnz * sizeof(LIS_INT), "lis_matrix_malloc_csr::index");
     if(*index == NULL) {
         LIS_SETERR_MEM(nnz * sizeof(LIS_INT));
-        lis_free2(3, *ptr, *index, *value);
-        return LIS_OUT_OF_MEMORY;
+        goto allocation_failed;
     }
     *value = (LIS_SCALAR*)lis_malloc(nnz * sizeof(LIS_SCALAR), "lis_matrix_malloc_csr::value");
     if(*value == NULL) {
         LIS_SETERR_MEM(nnz * sizeof(LIS_SCALAR));
-        lis_free2(3, *ptr, *index, *value);
-        return LIS_OUT_OF_MEMORY;
+        goto allocation_failed;
     }
+
     LIS_DEBUG_FUNC_OUT;
     return LIS_SUCCESS;
+
+allocation_failed:
+    lis_free2(3, *ptr, *index, *value);
+    /* Never publish dangling output pointers after partial failure. */
+    *ptr = NULL;
+    *index = NULL;
+    *value = NULL;
+    return LIS_OUT_OF_MEMORY;
 }
 
 #undef __FUNC__
 #define __FUNC__ "lis_matrix_psd_set_value_csr"
-
 LIS_INT lis_matrix_psd_set_value_csr(LIS_INT flag, LIS_INT i, LIS_INT j, LIS_SCALAR value, LIS_MATRIX A) {
     LIS_INT n, gn, is, ie, k, k0, k1, j_global_test, j_global;
     LIS_INT err;
@@ -237,12 +322,20 @@ LIS_INT lis_matrix_psd_set_value_csr(LIS_INT flag, LIS_INT i, LIS_INT j, LIS_SCA
 
     for(k = k0; k < k1; k++) {
         j_global_test = A->index[k] + is;
-        if(j_global_test >= is && j_global_test < ie) { j_global = j_global_test; }
-        else { j_global = A->l2g_map[A->index[k] - n]; }
+        if(j_global_test >= is && j_global_test < ie) {
+            j_global = j_global_test;
+        }
+        else {
+            j_global = A->l2g_map[A->index[k] - n];
+        }
 
         if(j_global == j) {
-            if(flag == LIS_INS_VALUE) { A->value[k] = value; }
-            else { A->value[k] += value; }
+            if(flag == LIS_INS_VALUE) {
+                A->value[k] = value;
+            }
+            else {
+                A->value[k] += value;
+            }
             break;
         }
     }
@@ -253,7 +346,6 @@ LIS_INT lis_matrix_psd_set_value_csr(LIS_INT flag, LIS_INT i, LIS_INT j, LIS_SCA
 
 #undef __FUNC__
 #define __FUNC__ "lis_matrix_elements_copy_csr"
-
 LIS_INT lis_matrix_elements_copy_csr(LIS_INT n, LIS_INT* ptr, LIS_INT* index, LIS_SCALAR* value, LIS_INT* o_ptr, LIS_INT* o_index, LIS_SCALAR* o_value) {
     LIS_INT i, j;
 
@@ -266,7 +358,9 @@ LIS_INT lis_matrix_elements_copy_csr(LIS_INT n, LIS_INT* ptr, LIS_INT* index, LI
 #ifdef _OPENMP
 #pragma omp for
 #endif
-        for(i = 0; i < n + 1; i++) { o_ptr[i] = ptr[i]; }
+        for(i = 0; i < n + 1; i++) {
+            o_ptr[i] = ptr[i];
+        }
 #ifdef _OPENMP
 #pragma omp for
 #endif
@@ -284,7 +378,6 @@ LIS_INT lis_matrix_elements_copy_csr(LIS_INT n, LIS_INT* ptr, LIS_INT* index, LI
 
 #undef __FUNC__
 #define __FUNC__ "lis_matrix_copy_csr"
-
 LIS_INT lis_matrix_copy_csr(LIS_MATRIX Ain, LIS_MATRIX Aout) {
     LIS_INT err;
     LIS_INT i, n, nnz, lnnz, unnz;
@@ -307,7 +400,9 @@ LIS_INT lis_matrix_copy_csr(LIS_MATRIX Ain, LIS_MATRIX Aout) {
         diag = NULL;
 
         err = lis_matrix_malloc_csr(n, lnnz, &lptr, &lindex, &lvalue);
-        if(err) { return err; }
+        if(err) {
+            return err;
+        }
         err = lis_matrix_malloc_csr(n, unnz, &uptr, &uindex, &uvalue);
         if(err) {
             lis_free2(7, diag, uptr, lptr, uindex, lindex, uvalue, lvalue);
@@ -322,7 +417,9 @@ LIS_INT lis_matrix_copy_csr(LIS_MATRIX Ain, LIS_MATRIX Aout) {
 #ifdef _OPENMP
 #pragma omp parallel for private(i)
 #endif
-        for(i = 0; i < n; i++) { diag[i] = Ain->D->value[i]; }
+        for(i = 0; i < n; i++) {
+            diag[i] = Ain->D->value[i];
+        }
         lis_matrix_elements_copy_csr(n, Ain->L->ptr, Ain->L->index, Ain->L->value, lptr, lindex, lvalue);
         lis_matrix_elements_copy_csr(n, Ain->U->ptr, Ain->U->index, Ain->U->value, uptr, uindex, uvalue);
 
@@ -338,7 +435,9 @@ LIS_INT lis_matrix_copy_csr(LIS_MATRIX Ain, LIS_MATRIX Aout) {
         value = NULL;
         nnz = Ain->nnz;
         err = lis_matrix_malloc_csr(n, nnz, &ptr, &index, &value);
-        if(err) { return err; }
+        if(err) {
+            return err;
+        }
 
         lis_matrix_elements_copy_csr(n, Ain->ptr, Ain->index, Ain->value, ptr, index, value);
 
@@ -353,7 +452,9 @@ LIS_INT lis_matrix_copy_csr(LIS_MATRIX Ain, LIS_MATRIX Aout) {
         Aout->status = -LIS_MATRIX_CSC;
         err = lis_matrix_assemble(Aout);
     }
-    else { err = lis_matrix_assemble(Aout); }
+    else {
+        err = lis_matrix_assemble(Aout);
+    }
     if(err) {
         lis_matrix_storage_destroy(Aout);
         return err;
@@ -364,7 +465,6 @@ LIS_INT lis_matrix_copy_csr(LIS_MATRIX Ain, LIS_MATRIX Aout) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_matrix_copyDLU_csr"
-
 LIS_INT lis_matrix_copyDLU_csr(LIS_MATRIX Ain, LIS_MATRIX_DIAG* D, LIS_MATRIX* L, LIS_MATRIX* U) {
     LIS_INT err;
     LIS_INT i, n, np, lnnz, unnz;
@@ -385,7 +485,9 @@ LIS_INT lis_matrix_copyDLU_csr(LIS_MATRIX Ain, LIS_MATRIX_DIAG* D, LIS_MATRIX* L
     np = Ain->np;
 
     err = lis_matrix_duplicate(Ain, L);
-    if(err) { return err; }
+    if(err) {
+        return err;
+    }
     err = lis_matrix_duplicate(Ain, U);
     if(err) {
         lis_matrix_destroy(*L);
@@ -399,7 +501,8 @@ LIS_INT lis_matrix_copyDLU_csr(LIS_MATRIX Ain, LIS_MATRIX_DIAG* D, LIS_MATRIX* L
     }
     lis_free((*D)->value);
 
-    if(Ain->is_splited) {}
+    if(Ain->is_splited) {
+    }
     lnnz = Ain->L->nnz;
     unnz = Ain->U->nnz;
     lptr = NULL;
@@ -409,7 +512,9 @@ LIS_INT lis_matrix_copyDLU_csr(LIS_MATRIX Ain, LIS_MATRIX_DIAG* D, LIS_MATRIX* L
     diag = NULL;
 
     err = lis_matrix_malloc_csr(n, lnnz, &lptr, &lindex, &lvalue);
-    if(err) { return err; }
+    if(err) {
+        return err;
+    }
     err = lis_matrix_malloc_csr(n, unnz, &uptr, &uindex, &uvalue);
     if(err) {
         lis_free2(7, diag, uptr, lptr, uindex, lindex, uvalue, lvalue);
@@ -424,7 +529,9 @@ LIS_INT lis_matrix_copyDLU_csr(LIS_MATRIX Ain, LIS_MATRIX_DIAG* D, LIS_MATRIX* L
 #ifdef _OPENMP
 #pragma omp parallel for private(i)
 #endif
-    for(i = 0; i < n; i++) { diag[i] = Ain->D->value[i]; }
+    for(i = 0; i < n; i++) {
+        diag[i] = Ain->D->value[i];
+    }
     lis_matrix_elements_copy_csr(n, Ain->L->ptr, Ain->L->index, Ain->L->value, lptr, lindex, lvalue);
     lis_matrix_elements_copy_csr(n, Ain->U->ptr, Ain->U->index, Ain->U->value, uptr, uindex, uvalue);
 
@@ -441,16 +548,19 @@ LIS_INT lis_matrix_copyDLU_csr(LIS_MATRIX Ain, LIS_MATRIX_DIAG* D, LIS_MATRIX* L
     }
 
     err = lis_matrix_assemble(*L);
-    if(err) { return err; }
+    if(err) {
+        return err;
+    }
     err = lis_matrix_assemble(*U);
-    if(err) { return err; }
+    if(err) {
+        return err;
+    }
     LIS_DEBUG_FUNC_OUT;
     return LIS_SUCCESS;
 }
 
 #undef __FUNC__
 #define __FUNC__ "lis_matrix_get_diagonal_csr"
-
 LIS_INT lis_matrix_get_diagonal_csr(LIS_MATRIX A, LIS_SCALAR d[]) {
     LIS_INT i, j;
     LIS_INT n;
@@ -462,7 +572,9 @@ LIS_INT lis_matrix_get_diagonal_csr(LIS_MATRIX A, LIS_SCALAR d[]) {
 #ifdef _OPENMP
 #pragma omp parallel for private(i, j)
 #endif
-        for(i = 0; i < n; i++) { d[i] = A->D->value[i]; }
+        for(i = 0; i < n; i++) {
+            d[i] = A->D->value[i];
+        }
     }
     else {
 #ifdef _OPENMP
@@ -484,7 +596,6 @@ LIS_INT lis_matrix_get_diagonal_csr(LIS_MATRIX A, LIS_SCALAR d[]) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_matrix_shift_diagonal_csr"
-
 LIS_INT lis_matrix_shift_diagonal_csr(LIS_MATRIX A, LIS_SCALAR sigma) {
     LIS_INT i, j;
     LIS_INT n;
@@ -496,7 +607,9 @@ LIS_INT lis_matrix_shift_diagonal_csr(LIS_MATRIX A, LIS_SCALAR sigma) {
 #ifdef _OPENMP
 #pragma omp parallel for private(i, j)
 #endif
-        for(i = 0; i < n; i++) { A->D->value[i] -= sigma; }
+        for(i = 0; i < n; i++) {
+            A->D->value[i] -= sigma;
+        }
     }
     else {
 #ifdef _OPENMP
@@ -517,7 +630,6 @@ LIS_INT lis_matrix_shift_diagonal_csr(LIS_MATRIX A, LIS_SCALAR sigma) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_matrix_scale_csr"
-
 LIS_INT lis_matrix_scale_csr(LIS_MATRIX A, LIS_SCALAR d[]) {
     LIS_INT i, j;
     LIS_INT n;
@@ -531,8 +643,12 @@ LIS_INT lis_matrix_scale_csr(LIS_MATRIX A, LIS_SCALAR d[]) {
 #endif
         for(i = 0; i < n; i++) {
             A->D->value[i] = 1.0;
-            for(j = A->L->ptr[i]; j < A->L->ptr[i + 1]; j++) { A->L->value[j] *= d[i]; }
-            for(j = A->U->ptr[i]; j < A->U->ptr[i + 1]; j++) { A->U->value[j] *= d[i]; }
+            for(j = A->L->ptr[i]; j < A->L->ptr[i + 1]; j++) {
+                A->L->value[j] *= d[i];
+            }
+            for(j = A->U->ptr[i]; j < A->U->ptr[i + 1]; j++) {
+                A->U->value[j] *= d[i];
+            }
         }
     }
     else {
@@ -540,7 +656,9 @@ LIS_INT lis_matrix_scale_csr(LIS_MATRIX A, LIS_SCALAR d[]) {
 #pragma omp parallel for private(i, j)
 #endif
         for(i = 0; i < n; i++) {
-            for(j = A->ptr[i]; j < A->ptr[i + 1]; j++) { A->value[j] *= d[i]; }
+            for(j = A->ptr[i]; j < A->ptr[i + 1]; j++) {
+                A->value[j] *= d[i];
+            }
         }
     }
     LIS_DEBUG_FUNC_OUT;
@@ -549,7 +667,6 @@ LIS_INT lis_matrix_scale_csr(LIS_MATRIX A, LIS_SCALAR d[]) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_matrix_scale_symm_csr"
-
 LIS_INT lis_matrix_scale_symm_csr(LIS_MATRIX A, LIS_SCALAR d[]) {
     LIS_INT i, j;
     LIS_INT n;
@@ -563,8 +680,12 @@ LIS_INT lis_matrix_scale_symm_csr(LIS_MATRIX A, LIS_SCALAR d[]) {
 #endif
         for(i = 0; i < n; i++) {
             A->D->value[i] = 1.0;
-            for(j = A->L->ptr[i]; j < A->L->ptr[i + 1]; j++) { A->L->value[j] = A->L->value[j] * d[i] * d[A->L->index[j]]; }
-            for(j = A->U->ptr[i]; j < A->U->ptr[i + 1]; j++) { A->U->value[j] = A->U->value[j] * d[i] * d[A->U->index[j]]; }
+            for(j = A->L->ptr[i]; j < A->L->ptr[i + 1]; j++) {
+                A->L->value[j] = A->L->value[j] * d[i] * d[A->L->index[j]];
+            }
+            for(j = A->U->ptr[i]; j < A->U->ptr[i + 1]; j++) {
+                A->U->value[j] = A->U->value[j] * d[i] * d[A->U->index[j]];
+            }
         }
     }
     else {
@@ -572,7 +693,9 @@ LIS_INT lis_matrix_scale_symm_csr(LIS_MATRIX A, LIS_SCALAR d[]) {
 #pragma omp parallel for private(i, j)
 #endif
         for(i = 0; i < n; i++) {
-            for(j = A->ptr[i]; j < A->ptr[i + 1]; j++) { A->value[j] = A->value[j] * d[i] * d[A->index[j]]; }
+            for(j = A->ptr[i]; j < A->ptr[i + 1]; j++) {
+                A->value[j] = A->value[j] * d[i] * d[A->index[j]];
+            }
         }
     }
     LIS_DEBUG_FUNC_OUT;
@@ -581,7 +704,6 @@ LIS_INT lis_matrix_scale_symm_csr(LIS_MATRIX A, LIS_SCALAR d[]) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_matrix_normf_csr"
-
 LIS_INT lis_matrix_normf_csr(LIS_MATRIX A, LIS_SCALAR* nrm) {
     LIS_INT i, j;
     LIS_INT n;
@@ -597,8 +719,12 @@ LIS_INT lis_matrix_normf_csr(LIS_MATRIX A, LIS_SCALAR* nrm) {
 #endif
         for(i = 0; i < n; i++) {
             sum += A->D->value[i] * A->D->value[i];
-            for(j = A->L->ptr[i]; j < A->L->ptr[i + 1]; j++) { sum += A->L->value[j] * A->L->value[j]; }
-            for(j = A->U->ptr[i]; j < A->U->ptr[i + 1]; j++) { sum += A->U->value[j] * A->U->value[j]; }
+            for(j = A->L->ptr[i]; j < A->L->ptr[i + 1]; j++) {
+                sum += A->L->value[j] * A->L->value[j];
+            }
+            for(j = A->U->ptr[i]; j < A->U->ptr[i + 1]; j++) {
+                sum += A->U->value[j] * A->U->value[j];
+            }
         }
     }
     else {
@@ -606,7 +732,9 @@ LIS_INT lis_matrix_normf_csr(LIS_MATRIX A, LIS_SCALAR* nrm) {
 #pragma omp parallel for reduction(+ : sum) private(i, j)
 #endif
         for(i = 0; i < n; i++) {
-            for(j = A->ptr[i]; j < A->ptr[i + 1]; j++) { sum += A->value[j] * A->value[j]; }
+            for(j = A->ptr[i]; j < A->ptr[i + 1]; j++) {
+                sum += A->value[j] * A->value[j];
+            }
         }
     }
     *nrm = sqrt(sum);
@@ -616,14 +744,15 @@ LIS_INT lis_matrix_normf_csr(LIS_MATRIX A, LIS_SCALAR* nrm) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_matrix_transpose_csr"
-
 LIS_INT lis_matrix_transpose_csr(LIS_MATRIX Ain, LIS_MATRIX Aout) {
     LIS_INT err;
 
     LIS_DEBUG_FUNC_IN;
 
     err = lis_matrix_convert_csr2csc(Ain, Aout);
-    if(err) { return err; }
+    if(err) {
+        return err;
+    }
     Aout->matrix_type = LIS_MATRIX_CSR;
     Aout->status = LIS_MATRIX_CSR;
 
@@ -633,7 +762,6 @@ LIS_INT lis_matrix_transpose_csr(LIS_MATRIX Ain, LIS_MATRIX Aout) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_matrix_split_csr"
-
 LIS_INT lis_matrix_split_csr(LIS_MATRIX A) {
     LIS_INT i, j, n;
     LIS_INT nnzl, nnzu;
@@ -696,16 +824,24 @@ LIS_INT lis_matrix_split_csr(LIS_MATRIX A) {
 #else
     for(i = 0; i < n; i++) {
         for(j = A->ptr[i]; j < A->ptr[i + 1]; j++) {
-            if(A->index[j] < i) { nnzl++; }
-            else if(A->index[j] > i) { nnzu++; }
+            if(A->index[j] < i) {
+                nnzl++;
+            }
+            else if(A->index[j] > i) {
+                nnzu++;
+            }
         }
     }
 #endif
 
     err = lis_matrix_LU_create(A);
-    if(err) { return err; }
+    if(err) {
+        return err;
+    }
     err = lis_matrix_malloc_csr(n, nnzl, &lptr, &lindex, &lvalue);
-    if(err) { return err; }
+    if(err) {
+        return err;
+    }
     err = lis_matrix_malloc_csr(n, nnzu, &uptr, &uindex, &uvalue);
     if(err) {
         lis_free2(6, lptr, lindex, lvalue, uptr, uindex, uvalue);
@@ -761,7 +897,9 @@ LIS_INT lis_matrix_split_csr(LIS_MATRIX A) {
                 uvalue[nnzu] = A->value[j];
                 nnzu++;
             }
-            else { D->value[i] = A->value[j]; }
+            else {
+                D->value[i] = A->value[j];
+            }
         }
         lptr[i + 1] = nnzl;
         uptr[i + 1] = nnzu;
@@ -785,7 +923,6 @@ LIS_INT lis_matrix_split_csr(LIS_MATRIX A) {
 /*NEH support for extended "solve_kernel" workflow*/
 #undef __FUNC__
 #define __FUNC__ "lis_matrix_split_create_csr"
-
 LIS_INT lis_matrix_split_create_csr(LIS_MATRIX A) {
     LIS_INT i, j, n;
     LIS_INT nnzl, nnzu;
@@ -848,16 +985,24 @@ LIS_INT lis_matrix_split_create_csr(LIS_MATRIX A) {
 #else
     for(i = 0; i < n; i++) {
         for(j = A->ptr[i]; j < A->ptr[i + 1]; j++) {
-            if(A->index[j] < i) { nnzl++; }
-            else if(A->index[j] > i) { nnzu++; }
+            if(A->index[j] < i) {
+                nnzl++;
+            }
+            else if(A->index[j] > i) {
+                nnzu++;
+            }
         }
     }
 #endif
 
     err = lis_matrix_LU_create(A);
-    if(err) { return err; }
+    if(err) {
+        return err;
+    }
     err = lis_matrix_malloc_csr(n, nnzl, &lptr, &lindex, &lvalue);
-    if(err) { return err; }
+    if(err) {
+        return err;
+    }
     err = lis_matrix_malloc_csr(n, nnzu, &uptr, &uindex, &uvalue);
     if(err) {
         lis_free2(6, lptr, lindex, lvalue, uptr, uindex, uvalue);
@@ -929,7 +1074,6 @@ LIS_INT lis_matrix_split_create_csr(LIS_MATRIX A) {
 /*NEH support for extended "solve_kernel" workflow*/
 #undef __FUNC__
 #define __FUNC__ "lis_matrix_split_update_csr"
-
 LIS_INT lis_matrix_split_update_csr(LIS_MATRIX A) {
     LIS_INT i, j, n;
     LIS_INT nnzl, nnzu;
@@ -1025,7 +1169,9 @@ LIS_INT lis_matrix_split_update_csr(LIS_MATRIX A) {
                 A->U->value[nnzu] = A->value[j];
                 nnzu++;
             }
-            else { A->D->value[i] = A->value[j]; }
+            else {
+                A->D->value[i] = A->value[j];
+            }
         }
     }
 #endif
@@ -1036,7 +1182,6 @@ LIS_INT lis_matrix_split_update_csr(LIS_MATRIX A) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_matrix_merge_csr"
-
 LIS_INT lis_matrix_merge_csr(LIS_MATRIX A) {
     LIS_INT i, j, n;
     LIS_INT nnz;
@@ -1054,7 +1199,9 @@ LIS_INT lis_matrix_merge_csr(LIS_MATRIX A) {
     nnz = A->L->nnz + A->U->nnz + n;
 
     err = lis_matrix_malloc_csr(n, nnz, &ptr, &index, &value);
-    if(err) { return err; }
+    if(err) {
+        return err;
+    }
 
     nnz = 0;
     ptr[0] = 0;
@@ -1080,13 +1227,14 @@ LIS_INT lis_matrix_merge_csr(LIS_MATRIX A) {
     A->value = value;
     A->index = index;
 
+    /* merge_csr creates new LIS-owned CSR storage. */
+    A->csr_external = LIS_FALSE;
     LIS_DEBUG_FUNC_OUT;
     return LIS_SUCCESS;
 }
 
 #undef __FUNC__
 #define __FUNC__ "lis_matrix_split2_csr"
-
 LIS_INT lis_matrix_split2_csr(LIS_MATRIX A) {
     LIS_INT i, j, n;
     LIS_INT nnzl, nnzu;
@@ -1147,16 +1295,24 @@ LIS_INT lis_matrix_split2_csr(LIS_MATRIX A) {
 #else
     for(i = 0; i < n; i++) {
         for(j = A->ptr[i]; j < A->ptr[i + 1]; j++) {
-            if(A->index[j] < n) { nnzl++; }
-            else { nnzu++; }
+            if(A->index[j] < n) {
+                nnzl++;
+            }
+            else {
+                nnzu++;
+            }
         }
     }
 #endif
 
     err = lis_matrix_LU_create(A);
-    if(err) { return err; }
+    if(err) {
+        return err;
+    }
     err = lis_matrix_malloc_csr(n, nnzl, &lptr, &lindex, &lvalue);
-    if(err) { return err; }
+    if(err) {
+        return err;
+    }
     err = lis_matrix_malloc_csr(n, nnzu, &uptr, &uindex, &uvalue);
     if(err) {
         lis_free2(6, lptr, lindex, lvalue, uptr, uindex, uvalue);
@@ -1225,7 +1381,6 @@ LIS_INT lis_matrix_split2_csr(LIS_MATRIX A) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_matrix_sort_csr"
-
 LIS_INT lis_matrix_sort_csr(LIS_MATRIX A) {
     LIS_INT i, n;
 
@@ -1246,7 +1401,9 @@ LIS_INT lis_matrix_sort_csr(LIS_MATRIX A) {
 #ifdef _OPENMP
 #pragma omp parallel for private(i)
 #endif
-            for(i = 0; i < n; i++) { lis_sort_id(A->ptr[i], A->ptr[i + 1] - 1, A->index, A->value); }
+            for(i = 0; i < n; i++) {
+                lis_sort_id(A->ptr[i], A->ptr[i + 1] - 1, A->index, A->value);
+            }
         }
         A->is_sorted = LIS_TRUE;
     }
@@ -1257,7 +1414,6 @@ LIS_INT lis_matrix_sort_csr(LIS_MATRIX A) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_matrix_solve_csr"
-
 LIS_INT lis_matrix_solve_csr(LIS_MATRIX A, LIS_VECTOR B, LIS_VECTOR X, LIS_INT flag) {
     LIS_INT i, j, n, jj;
     LIS_SCALAR t;
@@ -1284,14 +1440,18 @@ LIS_INT lis_matrix_solve_csr(LIS_MATRIX A, LIS_VECTOR B, LIS_VECTOR X, LIS_INT f
     case LIS_MATRIX_LOWER:
         for(i = 0; i < n; i++) {
             t = b[i];
-            for(j = A->L->ptr[i]; j < A->L->ptr[i + 1]; j++) { t -= A->L->value[j] * x[A->L->index[j]]; }
+            for(j = A->L->ptr[i]; j < A->L->ptr[i + 1]; j++) {
+                t -= A->L->value[j] * x[A->L->index[j]];
+            }
             x[i] = t * A->WD->value[i];
         }
         break;
     case LIS_MATRIX_UPPER:
         for(i = n - 1; i >= 0; i--) {
             t = b[i];
-            for(j = A->U->ptr[i]; j < A->U->ptr[i + 1]; j++) { t -= A->U->value[j] * x[A->U->index[j]]; }
+            for(j = A->U->ptr[i]; j < A->U->ptr[i + 1]; j++) {
+                t -= A->U->value[j] * x[A->U->index[j]];
+            }
             x[i] = t * A->WD->value[i];
         }
         break;
@@ -1328,7 +1488,9 @@ LIS_INT lis_matrix_solve_csr(LIS_MATRIX A, LIS_VECTOR B, LIS_VECTOR X, LIS_INT f
 #else
         for(i = 0; i < n; i++) {
             t = b[i];
-            for(j = A->L->ptr[i]; j < A->L->ptr[i + 1]; j++) { t -= A->L->value[j] * x[A->L->index[j]]; }
+            for(j = A->L->ptr[i]; j < A->L->ptr[i + 1]; j++) {
+                t -= A->L->value[j] * x[A->L->index[j]];
+            }
             x[i] = t * A->WD->value[i];
         }
         for(i = n - 1; i >= 0; i--) {
@@ -1450,7 +1612,6 @@ LIS_INT lis_matrix_solve_csr(LIS_MATRIX A, LIS_VECTOR B, LIS_VECTOR X, LIS_INT f
 
 #undef __FUNC__
 #define __FUNC__ "lis_matrix_solveh_csr"
-
 LIS_INT lis_matrix_solveh_csr(LIS_MATRIX A, LIS_VECTOR B, LIS_VECTOR X, LIS_INT flag) {
     LIS_INT i, j, jj, n;
     LIS_SCALAR t;
@@ -1486,13 +1647,17 @@ LIS_INT lis_matrix_solveh_csr(LIS_MATRIX A, LIS_VECTOR B, LIS_VECTOR X, LIS_INT 
     case LIS_MATRIX_LOWER:
         for(i = 0; i < n; i++) {
             x[i] = x[i] * conj(A->WD->value[i]);
-            for(j = A->U->ptr[i]; j < A->U->ptr[i + 1]; j++) { x[A->U->index[j]] -= conj(A->U->value[j]) * x[i]; }
+            for(j = A->U->ptr[i]; j < A->U->ptr[i + 1]; j++) {
+                x[A->U->index[j]] -= conj(A->U->value[j]) * x[i];
+            }
         }
         break;
     case LIS_MATRIX_UPPER:
         for(i = n - 1; i >= 0; i--) {
             x[i] = x[i] * conj(A->WD->value[i]);
-            for(j = A->L->ptr[i]; j < A->L->ptr[i + 1]; j++) { x[A->L->index[j]] -= conj(A->L->value[j]) * x[i]; }
+            for(j = A->L->ptr[i]; j < A->L->ptr[i + 1]; j++) {
+                x[A->L->index[j]] -= conj(A->L->value[j]) * x[i];
+            }
         }
         break;
     case LIS_MATRIX_SSOR:
@@ -1526,12 +1691,16 @@ LIS_INT lis_matrix_solveh_csr(LIS_MATRIX A, LIS_VECTOR B, LIS_VECTOR X, LIS_INT 
 #else
         for(i = 0; i < n; i++) {
             t = x[i] * conj(A->WD->value[i]);
-            for(j = A->U->ptr[i]; j < A->U->ptr[i + 1]; j++) { x[A->U->index[j]] -= conj(A->U->value[j]) * t; }
+            for(j = A->U->ptr[i]; j < A->U->ptr[i + 1]; j++) {
+                x[A->U->index[j]] -= conj(A->U->value[j]) * t;
+            }
         }
         for(i = n - 1; i >= 0; i--) {
             t = x[i] * conj(A->WD->value[i]);
             x[i] = t;
-            for(j = A->L->ptr[i]; j < A->L->ptr[i + 1]; j++) { x[A->L->index[j]] -= conj(A->L->value[j]) * t; }
+            for(j = A->L->ptr[i]; j < A->L->ptr[i + 1]; j++) {
+                x[A->L->index[j]] -= conj(A->L->value[j]) * t;
+            }
         }
 #endif
 #ifdef USE_QUAD_PRECISION
@@ -1717,10 +1886,14 @@ LIS_INT lis_matrix_ordering_mc21(LIS_MATRIX A, LIS_INT* iperm) {
     }
 
     if(numnz != n) {
-        for(i = 0; i < n; i++) { arp[i] = 0; }
+        for(i = 0; i < n; i++) {
+            arp[i] = 0;
+        }
         k = 0;
         for(i = 0; i < n; i++) {
-            if(iperm[i] != 0) { arp[j] = 1; }
+            if(iperm[i] != 0) {
+                arp[j] = 1;
+            }
             else {
                 k = k + 1;
                 out[k] = 1;

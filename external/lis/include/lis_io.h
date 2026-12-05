@@ -81,7 +81,8 @@
 #define LIS_INPUT_UINDEX 16
 #define LIS_INPUT_UVALUE 17
 
-typedef struct {
+typedef struct
+{
     char filename[1024];
     LIS_INT fileformat;
     LIS_INT matrix_type_in;
@@ -99,12 +100,14 @@ typedef struct {
     LIS_INT array_order[9];
 } LIS_MATRIX_INPUT_OPTION;
 
-typedef struct {
+typedef struct
+{
     LIS_INT i;
     LIS_SCALAR value;
 } LIS_MM_VECFMT;
 
-typedef struct {
+typedef struct
+{
     LIS_INT i;
     LIS_INT j;
     LIS_SCALAR value;

@@ -63,7 +63,6 @@
 /********************/
 #undef __FUNC__
 #define __FUNC__ "lis_vector_swap"
-
 LIS_INT lis_vector_swap(LIS_VECTOR vx, LIS_VECTOR vy) {
     LIS_INT i, n;
     LIS_SCALAR *x, *y, t;
@@ -102,7 +101,6 @@ LIS_INT lis_vector_swap(LIS_VECTOR vx, LIS_VECTOR vy) {
 /********************/
 #undef __FUNC__
 #define __FUNC__ "lis_vector_copy"
-
 LIS_INT lis_vector_copy(LIS_VECTOR vx, LIS_VECTOR vy) {
     LIS_INT i, n;
     LIS_SCALAR *x, *y;
@@ -126,7 +124,9 @@ LIS_INT lis_vector_copy(LIS_VECTOR vx, LIS_VECTOR vy) {
 #ifdef _OPENMP
 #pragma omp parallel for private(i)
 #endif
-    for(i = 0; i < n; i++) { y[i] = x[i]; }
+    for(i = 0; i < n; i++) {
+        y[i] = x[i];
+    }
 
     LIS_DEBUG_FUNC_OUT;
     return LIS_SUCCESS;
@@ -137,7 +137,6 @@ LIS_INT lis_vector_copy(LIS_VECTOR vx, LIS_VECTOR vy) {
 /**********************/
 #undef __FUNC__
 #define __FUNC__ "lis_vector_axpy"
-
 LIS_INT lis_vector_axpy(LIS_SCALAR alpha, LIS_VECTOR vx, LIS_VECTOR vy) {
     LIS_INT i, n;
     LIS_SCALAR *x, *y;
@@ -161,7 +160,9 @@ LIS_INT lis_vector_axpy(LIS_SCALAR alpha, LIS_VECTOR vx, LIS_VECTOR vy) {
 #ifdef _OPENMP
 #pragma omp parallel for private(i)
 #endif
-    for(i = 0; i < n; i++) { y[i] += alpha * x[i]; }
+    for(i = 0; i < n; i++) {
+        y[i] += alpha * x[i];
+    }
 
     LIS_DEBUG_FUNC_OUT;
     return LIS_SUCCESS;
@@ -172,7 +173,6 @@ LIS_INT lis_vector_axpy(LIS_SCALAR alpha, LIS_VECTOR vx, LIS_VECTOR vy) {
 /**********************/
 #undef __FUNC__
 #define __FUNC__ "lis_vector_xpay"
-
 LIS_INT lis_vector_xpay(LIS_VECTOR vx, LIS_SCALAR alpha, LIS_VECTOR vy) {
     LIS_INT i, n;
     LIS_SCALAR *x, *y;
@@ -196,7 +196,9 @@ LIS_INT lis_vector_xpay(LIS_VECTOR vx, LIS_SCALAR alpha, LIS_VECTOR vy) {
 #pragma cdir nodep
 #pragma _NEC ivdep
 #endif
-    for(i = 0; i < n; i++) { y[i] = x[i] + alpha * y[i]; }
+    for(i = 0; i < n; i++) {
+        y[i] = x[i] + alpha * y[i];
+    }
     LIS_DEBUG_FUNC_OUT;
     return LIS_SUCCESS;
 }
@@ -206,7 +208,6 @@ LIS_INT lis_vector_xpay(LIS_VECTOR vx, LIS_SCALAR alpha, LIS_VECTOR vy) {
 /**********************/
 #undef __FUNC__
 #define __FUNC__ "lis_vector_axpyz"
-
 LIS_INT lis_vector_axpyz(LIS_SCALAR alpha, LIS_VECTOR vx, LIS_VECTOR vy, LIS_VECTOR vz) {
     LIS_INT i, n;
     LIS_SCALAR *x, *y, *z;
@@ -231,7 +232,9 @@ LIS_INT lis_vector_axpyz(LIS_SCALAR alpha, LIS_VECTOR vx, LIS_VECTOR vy, LIS_VEC
 #ifdef _OPENMP
 #pragma omp parallel for private(i)
 #endif
-    for(i = 0; i < n; i++) { z[i] = alpha * x[i] + y[i]; }
+    for(i = 0; i < n; i++) {
+        z[i] = alpha * x[i] + y[i];
+    }
     LIS_DEBUG_FUNC_OUT;
     return LIS_SUCCESS;
 }
@@ -241,7 +244,6 @@ LIS_INT lis_vector_axpyz(LIS_SCALAR alpha, LIS_VECTOR vx, LIS_VECTOR vy, LIS_VEC
 /********************/
 #undef __FUNC__
 #define __FUNC__ "lis_vector_scale"
-
 LIS_INT lis_vector_scale(LIS_SCALAR alpha, LIS_VECTOR vx) {
     LIS_INT i, n;
     LIS_SCALAR* x;
@@ -258,7 +260,9 @@ LIS_INT lis_vector_scale(LIS_SCALAR alpha, LIS_VECTOR vx) {
 #ifdef _OPENMP
 #pragma omp parallel for private(i)
 #endif
-    for(i = 0; i < n; i++) { x[i] = alpha * x[i]; }
+    for(i = 0; i < n; i++) {
+        x[i] = alpha * x[i];
+    }
 
     LIS_DEBUG_FUNC_OUT;
     return LIS_SUCCESS;
@@ -269,7 +273,6 @@ LIS_INT lis_vector_scale(LIS_SCALAR alpha, LIS_VECTOR vx) {
 /********************/
 #undef __FUNC__
 #define __FUNC__ "lis_vector_pmul"
-
 LIS_INT lis_vector_pmul(LIS_VECTOR vx, LIS_VECTOR vy, LIS_VECTOR vz) {
     LIS_INT i, n;
     LIS_SCALAR *x, *y, *z;
@@ -294,7 +297,9 @@ LIS_INT lis_vector_pmul(LIS_VECTOR vx, LIS_VECTOR vy, LIS_VECTOR vz) {
 #ifdef _OPENMP
 #pragma omp parallel for private(i)
 #endif
-    for(i = 0; i < n; i++) { z[i] = x[i] * y[i]; }
+    for(i = 0; i < n; i++) {
+        z[i] = x[i] * y[i];
+    }
     LIS_DEBUG_FUNC_OUT;
     return LIS_SUCCESS;
 }
@@ -304,7 +309,6 @@ LIS_INT lis_vector_pmul(LIS_VECTOR vx, LIS_VECTOR vy, LIS_VECTOR vz) {
 /********************/
 #undef __FUNC__
 #define __FUNC__ "lis_vector_pdiv"
-
 LIS_INT lis_vector_pdiv(LIS_VECTOR vx, LIS_VECTOR vy, LIS_VECTOR vz) {
     LIS_INT i, n;
     LIS_SCALAR *x, *y, *z;
@@ -329,7 +333,9 @@ LIS_INT lis_vector_pdiv(LIS_VECTOR vx, LIS_VECTOR vy, LIS_VECTOR vz) {
 #ifdef _OPENMP
 #pragma omp parallel for private(i)
 #endif
-    for(i = 0; i < n; i++) { z[i] = x[i] / y[i]; }
+    for(i = 0; i < n; i++) {
+        z[i] = x[i] / y[i];
+    }
     LIS_DEBUG_FUNC_OUT;
     return LIS_SUCCESS;
 }
@@ -339,7 +345,6 @@ LIS_INT lis_vector_pdiv(LIS_VECTOR vx, LIS_VECTOR vy, LIS_VECTOR vz) {
 /********************/
 #undef __FUNC__
 #define __FUNC__ "lis_vector_set_all"
-
 LIS_INT lis_vector_set_all(LIS_SCALAR alpha, LIS_VECTOR vx) {
     LIS_INT i, n;
     LIS_SCALAR* x;
@@ -356,7 +361,9 @@ LIS_INT lis_vector_set_all(LIS_SCALAR alpha, LIS_VECTOR vx) {
 #ifdef _OPENMP
 #pragma omp parallel for private(i)
 #endif
-    for(i = 0; i < n; i++) { x[i] = alpha; }
+    for(i = 0; i < n; i++) {
+        x[i] = alpha;
+    }
 
     LIS_DEBUG_FUNC_OUT;
     return LIS_SUCCESS;
@@ -367,7 +374,6 @@ LIS_INT lis_vector_set_all(LIS_SCALAR alpha, LIS_VECTOR vx) {
 /********************/
 #undef __FUNC__
 #define __FUNC__ "lis_vector_abs"
-
 LIS_INT lis_vector_abs(LIS_VECTOR vx) {
     LIS_INT i, n;
     LIS_SCALAR* x;
@@ -383,7 +389,9 @@ LIS_INT lis_vector_abs(LIS_VECTOR vx) {
 #ifdef _OPENMP
 #pragma omp parallel for private(i)
 #endif
-    for(i = 0; i < n; i++) { x[i] = fabs(x[i]); }
+    for(i = 0; i < n; i++) {
+        x[i] = fabs(x[i]);
+    }
     LIS_DEBUG_FUNC_OUT;
     return LIS_SUCCESS;
 }
@@ -393,7 +401,6 @@ LIS_INT lis_vector_abs(LIS_VECTOR vx) {
 /********************/
 #undef __FUNC__
 #define __FUNC__ "lis_vector_reciprocal"
-
 LIS_INT lis_vector_reciprocal(LIS_VECTOR vx) {
     LIS_INT i, n;
     LIS_SCALAR* x;
@@ -409,7 +416,9 @@ LIS_INT lis_vector_reciprocal(LIS_VECTOR vx) {
 #ifdef _OPENMP
 #pragma omp parallel for private(i)
 #endif
-    for(i = 0; i < n; i++) { x[i] = 1.0 / x[i]; }
+    for(i = 0; i < n; i++) {
+        x[i] = 1.0 / x[i];
+    }
     LIS_DEBUG_FUNC_OUT;
     return LIS_SUCCESS;
 }
@@ -419,7 +428,6 @@ LIS_INT lis_vector_reciprocal(LIS_VECTOR vx) {
 /********************/
 #undef __FUNC__
 #define __FUNC__ "lis_vector_conjugate"
-
 LIS_INT lis_vector_conjugate(LIS_VECTOR vx) {
     LIS_INT i, n;
     LIS_SCALAR* x;
@@ -449,7 +457,6 @@ LIS_INT lis_vector_conjugate(LIS_VECTOR vx) {
 /************************/
 #undef __FUNC__
 #define __FUNC__ "lis_vector_shift"
-
 LIS_INT lis_vector_shift(LIS_SCALAR sigma, LIS_VECTOR vx) {
     LIS_INT i, n;
     LIS_SCALAR* x;
@@ -465,7 +472,9 @@ LIS_INT lis_vector_shift(LIS_SCALAR sigma, LIS_VECTOR vx) {
 #ifdef _OPENMP
 #pragma omp parallel for private(i)
 #endif
-    for(i = 0; i < n; i++) { x[i] = x[i] - sigma; }
+    for(i = 0; i < n; i++) {
+        x[i] = x[i] - sigma;
+    }
     LIS_DEBUG_FUNC_OUT;
     return LIS_SUCCESS;
 }
@@ -475,7 +484,6 @@ LIS_INT lis_vector_shift(LIS_SCALAR sigma, LIS_VECTOR vx) {
 /*************************************/
 #undef __FUNC__
 #define __FUNC__ "lis_vector_cgs"
-
 LIS_INT lis_vector_cgs(LIS_INT n, LIS_VECTOR* x, LIS_VECTOR* q, LIS_VECTOR* r) {
     LIS_INT i, j, k;
     LIS_VECTOR x_k;
@@ -495,12 +503,18 @@ LIS_INT lis_vector_cgs(LIS_INT n, LIS_VECTOR* x, LIS_VECTOR* q, LIS_VECTOR* r) {
         lis_vector_copy(x[k], x_k);
         for(j = 0; j < k; j++) {
             r[k]->value[j] = 0;
-            for(i = 0; i < n; i++) { r[k]->value[j] += q[j]->value[i] * x[k]->value[i]; }
-            for(i = 0; i < n; i++) { x_k->value[i] += q[j]->value[i] * x[k]->value[i]; }
+            for(i = 0; i < n; i++) {
+                r[k]->value[j] += q[j]->value[i] * x[k]->value[i];
+            }
+            for(i = 0; i < n; i++) {
+                x_k->value[i] += q[j]->value[i] * x[k]->value[i];
+            }
         }
         lis_vector_nrm2(x_k, &nrm2);
         if(nrm2 < tol) break;
-        for(i = 0; i < n; i++) { q[k]->value[i] = x_k->value[i] / nrm2; }
+        for(i = 0; i < n; i++) {
+            q[k]->value[i] = x_k->value[i] / nrm2;
+        }
     }
 
     lis_vector_destroy(x_k);

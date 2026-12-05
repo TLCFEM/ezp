@@ -37,9 +37,9 @@
 #ifdef HAVE_MALLOC_H
 #include <malloc.h>
 #endif
-#include <ctype.h>
-#include <stdarg.h>
 #include <string.h>
+#include <stdarg.h>
+#include <ctype.h>
 #ifdef _OPENMP
 #include <omp.h>
 #endif
@@ -64,7 +64,6 @@ LIS_INT lis_input_option(LIS_MATRIX_INPUT_OPTION* option, char* path);
 
 #undef __FUNC__
 #define __FUNC__ "lis_input"
-
 LIS_INT lis_input(LIS_MATRIX A, LIS_VECTOR b, LIS_VECTOR x, char* filename) {
     LIS_INT err;
     LIS_INT fileformat;
@@ -98,7 +97,9 @@ LIS_INT lis_input(LIS_MATRIX A, LIS_VECTOR b, LIS_VECTOR x, char* filename) {
         return LIS_ERR_FILE_IO;
     }
     sscanf(buf, "%s", banner);
-    if(strncmp(banner, MM_BANNER, strlen(MM_BANNER)) == 0) { fileformat = LIS_FMT_MM; }
+    if(strncmp(banner, MM_BANNER, strlen(MM_BANNER)) == 0) {
+        fileformat = LIS_FMT_MM;
+    }
     /*	else if( strncmp(banner, LISBanner, strlen(LISBanner)) == 0)
         {
             fileformat = LIS_FMT_LIS;
@@ -108,7 +109,9 @@ LIS_INT lis_input(LIS_MATRIX A, LIS_VECTOR b, LIS_VECTOR x, char* filename) {
             fileformat = LIS_FMT_ITBL;
         }
     */
-    else { fileformat = LIS_FMT_HB; }
+    else {
+        fileformat = LIS_FMT_HB;
+    }
     rewind(file);
 
     /*
@@ -133,17 +136,17 @@ LIS_INT lis_input(LIS_MATRIX A, LIS_VECTOR b, LIS_VECTOR x, char* filename) {
     case LIS_FMT_HB:
         err = lis_input_hb(A, b, x, file);
         break;
-    /*
-        case LIS_FMT_ITBL:
-            err = lis_input_mmm(A,b,x,file,comm,matrix_type,bnr,bnc,row,col);
-            break;
-        case LIS_FMT_LIS:
-            err = lis_input_lis(A,b,x,filename,file,comm,matrix_type,bnr,bnc,row,col);
-            break;
-        case LIS_FMT_FREE:
-            err = lis_input_free(A,b,x,option,file,comm,matrix_type,bnr,bnc,row,col);
-            break;
-    */
+        /*
+            case LIS_FMT_ITBL:
+                err = lis_input_mmm(A,b,x,file,comm,matrix_type,bnr,bnc,row,col);
+                break;
+            case LIS_FMT_LIS:
+                err = lis_input_lis(A,b,x,filename,file,comm,matrix_type,bnr,bnc,row,col);
+                break;
+            case LIS_FMT_FREE:
+                err = lis_input_free(A,b,x,option,file,comm,matrix_type,bnr,bnc,row,col);
+                break;
+        */
     default:
         fclose(file);
         return err;
@@ -159,7 +162,6 @@ LIS_INT lis_input(LIS_MATRIX A, LIS_VECTOR b, LIS_VECTOR x, char* filename) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_input_matrix"
-
 LIS_INT lis_input_matrix(LIS_MATRIX A, char* filename) {
     LIS_INT err;
 
@@ -174,7 +176,6 @@ LIS_INT lis_input_matrix(LIS_MATRIX A, char* filename) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_input_vector"
-
 LIS_INT lis_input_vector(LIS_VECTOR v, char* filename) {
     LIS_INT fileformat;
     char buf[256], banner[128];
@@ -198,9 +199,15 @@ LIS_INT lis_input_vector(LIS_VECTOR v, char* filename) {
         return LIS_ERR_FILE_IO;
     }
     sscanf(buf, "%s", banner);
-    if(strncmp(banner, MM_BANNER, strlen(MM_BANNER)) == 0) { fileformat = LIS_FMT_MM; }
-    else if(strncmp(banner, LISBanner, strlen(LISBanner)) == 0) { fileformat = LIS_FMT_LIS; }
-    else { fileformat = LIS_FMT_PLAIN; }
+    if(strncmp(banner, MM_BANNER, strlen(MM_BANNER)) == 0) {
+        fileformat = LIS_FMT_MM;
+    }
+    else if(strncmp(banner, LISBanner, strlen(LISBanner)) == 0) {
+        fileformat = LIS_FMT_LIS;
+    }
+    else {
+        fileformat = LIS_FMT_PLAIN;
+    }
     rewind(file);
 
     switch(fileformat) {
@@ -223,7 +230,6 @@ LIS_INT lis_input_vector(LIS_VECTOR v, char* filename) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_input_vector_mm"
-
 LIS_INT lis_input_vector_mm(LIS_VECTOR v, FILE* file) {
     char buf[BUFSIZE];
     char banner[64], mtx[64], fmt[64], dtype[64], dstruct[64];
@@ -256,7 +262,9 @@ LIS_INT lis_input_vector_mm(LIS_VECTOR v, FILE* file) {
         LIS_SETERR(LIS_ERR_FILE_IO, "Not Matrix Market format\n");
         return LIS_ERR_FILE_IO;
     }
-    if(strncmp(dtype, MM_TYPE_REAL, strlen(MM_TYPE_REAL)) == 0) { mmtype = MM_REAL; }
+    if(strncmp(dtype, MM_TYPE_REAL, strlen(MM_TYPE_REAL)) == 0) {
+        mmtype = MM_REAL;
+    }
 #ifdef _COMPLEX
     else if(strncmp(dtype, MM_TYPE_COMPLEX, strlen(MM_TYPE_COMPLEX)) == 0) {
         mmtype = MM_COMPLEX;
@@ -296,7 +304,9 @@ LIS_INT lis_input_vector_mm(LIS_VECTOR v, FILE* file) {
 
     /* read data */
     err = lis_vector_set_size(v, 0, n);
-    if(err) { return err; }
+    if(err) {
+        return err;
+    }
     lis_vector_get_range(v, &is, &ie);
 
     for(i = 0; i < n; i++) {
@@ -352,7 +362,6 @@ LIS_INT lis_input_vector_mm(LIS_VECTOR v, FILE* file) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_input_vector_plain"
-
 LIS_INT lis_input_vector_plain(LIS_VECTOR v, FILE* file) {
     char buf[BUFSIZE];
     LIS_INT i;
@@ -370,7 +379,9 @@ LIS_INT lis_input_vector_plain(LIS_VECTOR v, FILE* file) {
 
     /* read data */
     err = lis_vector_set_size(v, 0, n);
-    if(err) { return err; }
+    if(err) {
+        return err;
+    }
     lis_vector_get_range(v, &is, &ie);
 
     for(i = 0; i < n; i++) {
@@ -391,7 +402,6 @@ LIS_INT lis_input_vector_plain(LIS_VECTOR v, FILE* file) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_input_vector_lis"
-
 LIS_INT lis_input_vector_lis(LIS_VECTOR v, char* filename, FILE* file) {
     LIS_INT err;
     char buf[BUFSIZE], banner[128], mode[128], mattype[128];
@@ -417,15 +427,23 @@ LIS_INT lis_input_vector_lis(LIS_VECTOR v, char* filename, FILE* file) {
             return LIS_ERR_FILE_IO;
         }
         err = fread(buf, sizeof(char), 10, file);
-        if(err) { return err; }
+        if(err) {
+            return err;
+        }
         in_mode = 1;
         in_mode = *(char*)&in_mode;
-        if((in_mode == LIS_BINARY_BIG && mode[0] == 'L') || (in_mode == LIS_BINARY_LITTLE && mode[0] == 'B')) { in_mode = LIS_TRUE; }
-        else { in_mode = LIS_FALSE; }
+        if((in_mode == LIS_BINARY_BIG && mode[0] == 'L') || (in_mode == LIS_BINARY_LITTLE && mode[0] == 'B')) {
+            in_mode = LIS_TRUE;
+        }
+        else {
+            in_mode = LIS_FALSE;
+        }
     }
 
     if(strncmp(mattype, "vec", 3) == 0) {
-        if(in_mode == LIS_FMT_LIS_ASCII) { lis_input_vector_lis_ascii(v, file); }
+        if(in_mode == LIS_FMT_LIS_ASCII) {
+            lis_input_vector_lis_ascii(v, file);
+        }
         else {
             LIS_SETERR_IMP;
             return LIS_ERR_NOT_IMPLEMENTED;
@@ -441,7 +459,6 @@ LIS_INT lis_input_vector_lis(LIS_VECTOR v, char* filename, FILE* file) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_input_vector_lis_ascii"
-
 LIS_INT lis_input_vector_lis_ascii(LIS_VECTOR v, FILE* file) {
     LIS_INT nprocs, my_rank, pe, n;
     int int_nprocs, int_my_rank;
@@ -501,7 +518,9 @@ LIS_INT lis_input_vector_lis_ascii(LIS_VECTOR v, FILE* file) {
 
     n = ibuf[1];
     err = lis_vector_set_size(v, 0, n);
-    if(err) { return err; }
+    if(err) {
+        return err;
+    }
 
     err = lis_fscan_scalar(n, file, v->value);
     if(err) {
@@ -514,7 +533,6 @@ LIS_INT lis_input_vector_lis_ascii(LIS_VECTOR v, FILE* file) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_fscan_scalar"
-
 LIS_INT lis_fscan_scalar(LIS_INT n, FILE* file, LIS_SCALAR val[]) {
     LIS_INT err;
     LIS_INT i;
@@ -524,7 +542,9 @@ LIS_INT lis_fscan_scalar(LIS_INT n, FILE* file, LIS_SCALAR val[]) {
     while(i < n) {
         err = fscanf(file, "%lg", &double_value);
         val[i++] = double_value;
-        if(err) { return err; }
+        if(err) {
+            return err;
+        }
     }
     return LIS_SUCCESS;
 }

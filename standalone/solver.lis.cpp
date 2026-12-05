@@ -64,11 +64,11 @@ int main(int, char**) {
 
     const auto all = mpl::communicator(parent, mpl::communicator::order_high);
 
-    LIS_INT config[4]{};
+    int_t config[4]{};
     all.bcast(0, config);
 
-    std::string opt(config[0], 'x');
-    all.bcast(0, opt.data(), mpl::contiguous_layout<char>(config[0]));
+    std::string opt(static_cast<std::size_t>(config[0]), 'x');
+    all.bcast(0, opt.data(), mpl::contiguous_layout<char>(static_cast<std::size_t>(config[0])));
 
     const auto n = config[1];
     const auto nnz = config[2];
@@ -76,7 +76,7 @@ int main(int, char**) {
 
     auto solver = ezp::lis(opt);
 
-    std::vector<LIS_INT> ia, ja;
+    std::vector<int_t> ia, ja;
     std::vector<LIS_SCALAR> a, b;
 
     if(0 == comm_world.rank()) {

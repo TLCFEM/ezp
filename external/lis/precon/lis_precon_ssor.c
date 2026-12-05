@@ -37,8 +37,8 @@
 #ifdef HAVE_MALLOC_H
 #include <malloc.h>
 #endif
-#include <stdarg.h>
 #include <string.h>
+#include <stdarg.h>
 #ifdef _OPENMP
 #include <omp.h>
 #endif
@@ -55,7 +55,6 @@
 
 #undef __FUNC__
 #define __FUNC__ "lis_precon_create_ssor"
-
 LIS_INT lis_precon_create_ssor(LIS_SOLVER solver, LIS_PRECON precon) {
     LIS_INT err;
     LIS_SCALAR w;
@@ -70,7 +69,9 @@ LIS_INT lis_precon_create_ssor(LIS_SOLVER solver, LIS_PRECON precon) {
     if(err) return err;
 
     err = lis_matrix_split(A);
-    if(err) { return err; }
+    if(err) {
+        return err;
+    }
     if(A->use_wd != LIS_SOLVER_SOR) {
         if(!A->WD) {
             err = lis_matrix_diag_duplicate(A->D, &A->WD);
@@ -91,7 +92,6 @@ LIS_INT lis_precon_create_ssor(LIS_SOLVER solver, LIS_PRECON precon) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_psolve_ssor"
-
 LIS_INT lis_psolve_ssor(LIS_SOLVER solver, LIS_VECTOR B, LIS_VECTOR X) {
     LIS_MATRIX A;
 
@@ -112,7 +112,6 @@ LIS_INT lis_psolve_ssor(LIS_SOLVER solver, LIS_VECTOR B, LIS_VECTOR X) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_psolveh_ssor"
-
 LIS_INT lis_psolveh_ssor(LIS_SOLVER solver, LIS_VECTOR B, LIS_VECTOR X) {
     LIS_MATRIX A;
 

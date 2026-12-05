@@ -55,7 +55,6 @@
 /**********************/
 #undef __FUNC__
 #define __FUNC__ "lis_vector_dot"
-
 LIS_INT lis_vector_dot(LIS_VECTOR vx, LIS_VECTOR vy, LIS_SCALAR* value) {
     LIS_INT i, n;
     LIS_SCALAR dot;
@@ -107,7 +106,9 @@ LIS_INT lis_vector_dot(LIS_VECTOR vx, LIS_VECTOR vy, LIS_SCALAR* value) {
 #ifdef USE_VEC_COMP
 #pragma cdir nodep
 #endif
-    for(i = 0; i < n; i++) { dot += conj(x[i]) * y[i]; }
+    for(i = 0; i < n; i++) {
+        dot += conj(x[i]) * y[i];
+    }
 #endif
 #ifdef USE_MPI
     MPI_Allreduce(&dot, &tmp, 1, LIS_MPI_SCALAR, MPI_SUM, comm);
@@ -125,7 +126,6 @@ LIS_INT lis_vector_dot(LIS_VECTOR vx, LIS_VECTOR vy, LIS_SCALAR* value) {
 /**********************/
 #undef __FUNC__
 #define __FUNC__ "lis_vector_nhdot"
-
 LIS_INT lis_vector_nhdot(LIS_VECTOR vx, LIS_VECTOR vy, LIS_SCALAR* value) {
     LIS_INT i, n;
     LIS_SCALAR dot;
@@ -177,7 +177,9 @@ LIS_INT lis_vector_nhdot(LIS_VECTOR vx, LIS_VECTOR vy, LIS_SCALAR* value) {
 #ifdef USE_VEC_COMP
 #pragma cdir nodep
 #endif
-    for(i = 0; i < n; i++) { dot += x[i] * y[i]; }
+    for(i = 0; i < n; i++) {
+        dot += x[i] * y[i];
+    }
 #endif
 #ifdef USE_MPI
     MPI_Allreduce(&dot, &tmp, 1, LIS_MPI_SCALAR, MPI_SUM, comm);
@@ -195,12 +197,11 @@ LIS_INT lis_vector_nhdot(LIS_VECTOR vx, LIS_VECTOR vy, LIS_SCALAR* value) {
 /**********************/
 #undef __FUNC__
 #define __FUNC__ "lis_vector_nrm2"
-
 LIS_INT lis_vector_nrm2(LIS_VECTOR vx, LIS_REAL* value) {
     LIS_INT i, n;
-    LIS_SCALAR dot;
+    LIS_REAL dot;
     LIS_SCALAR* x;
-    LIS_SCALAR tmp;
+    LIS_REAL tmp;
 #ifdef _OPENMP
     LIS_INT nprocs, my_rank;
 #endif
@@ -227,20 +228,22 @@ LIS_INT lis_vector_nrm2(LIS_VECTOR vx, LIS_REAL* value) {
 #endif
 #pragma omp for
         for(i = 0; i < n; i++) {
-            tmp += conj(x[i]) * x[i];
+            tmp += fabs(x[i]) * fabs(x[i]);
         }
         lis_vec_tmp[my_rank * LIS_VEC_TMP_PADD] = tmp;
     }
     dot = 0.0;
     for(i = 0; i < nprocs; i++) {
-        dot += lis_vec_tmp[i * LIS_VEC_TMP_PADD];
+        dot += fabs(lis_vec_tmp[i * LIS_VEC_TMP_PADD]);
     }
 #else
     dot = 0.0;
 #ifdef USE_VEC_COMP
 #pragma cdir nodep
 #endif
-    for(i = 0; i < n; i++) { dot += conj(x[i]) * x[i]; }
+    for(i = 0; i < n; i++) {
+        dot += fabs(x[i]) * fabs(x[i]);
+    }
 #endif
 #ifdef USE_MPI
     MPI_Allreduce(&dot, &tmp, 1, LIS_MPI_REAL, MPI_SUM, comm);
@@ -252,13 +255,11 @@ LIS_INT lis_vector_nrm2(LIS_VECTOR vx, LIS_REAL* value) {
     LIS_DEBUG_FUNC_OUT;
     return LIS_SUCCESS;
 }
-
 /**********************/
 /* v <- ||x||_1       */
 /**********************/
 #undef __FUNC__
 #define __FUNC__ "lis_vector_nrm1"
-
 LIS_INT lis_vector_nrm1(LIS_VECTOR vx, LIS_REAL* value) {
     LIS_INT i, n;
     LIS_SCALAR sum;
@@ -302,7 +303,9 @@ LIS_INT lis_vector_nrm1(LIS_VECTOR vx, LIS_REAL* value) {
 #ifdef USE_VEC_COMP
 #pragma cdir nodep
 #endif
-    for(i = 0; i < n; i++) { sum += fabs(x[i]); }
+    for(i = 0; i < n; i++) {
+        sum += fabs(x[i]);
+    }
 #endif
 #ifdef USE_MPI
     MPI_Allreduce(&sum, value, 1, LIS_MPI_REAL, MPI_SUM, comm);
@@ -319,11 +322,10 @@ LIS_INT lis_vector_nrm1(LIS_VECTOR vx, LIS_REAL* value) {
 /***********************/
 #undef __FUNC__
 #define __FUNC__ "lis_vector_nrmi"
-
 LIS_INT lis_vector_nrmi(LIS_VECTOR vx, LIS_REAL* value) {
     LIS_INT i, n;
     LIS_SCALAR* x;
-    LIS_REAL tmp = 0;
+    LIS_REAL tmp;
 
 #ifdef _OPENMP
     LIS_INT nprocs, my_rank;
@@ -340,12 +342,12 @@ LIS_INT lis_vector_nrmi(LIS_VECTOR vx, LIS_REAL* value) {
 #ifdef USE_MPI
     comm = vx->comm;
 #endif
+    tmp = 0.0;
 #ifdef _OPENMP
     nprocs = omp_get_max_threads();
 #pragma omp parallel private(i, tmp, my_rank)
     {
         my_rank = omp_get_thread_num();
-        tmp = 0.0;
 #ifdef USE_VEC_COMP
 #pragma cdir nodep
 #endif
@@ -367,7 +369,9 @@ LIS_INT lis_vector_nrmi(LIS_VECTOR vx, LIS_REAL* value) {
 #pragma cdir nodep
 #endif
     for(i = 0; i < n; i++) {
-        if(fabs(x[i]) > tmp) { tmp = fabs(x[i]); }
+        if(fabs(x[i]) > tmp) {
+            tmp = fabs(x[i]);
+        }
     }
 #endif
 #ifdef USE_MPI
@@ -385,7 +389,6 @@ LIS_INT lis_vector_nrmi(LIS_VECTOR vx, LIS_REAL* value) {
 /**********************/
 #undef __FUNC__
 #define __FUNC__ "lis_vector_sum"
-
 LIS_INT lis_vector_sum(LIS_VECTOR vx, LIS_SCALAR* value) {
     LIS_INT i, n;
     LIS_SCALAR sum;
@@ -429,7 +432,9 @@ LIS_INT lis_vector_sum(LIS_VECTOR vx, LIS_SCALAR* value) {
 #ifdef USE_VEC_COMP
 #pragma cdir nodep
 #endif
-    for(i = 0; i < n; i++) { sum += x[i]; }
+    for(i = 0; i < n; i++) {
+        sum += x[i];
+    }
 #endif
 #ifdef USE_MPI
     MPI_Allreduce(&sum, value, 1, LIS_MPI_SCALAR, MPI_SUM, comm);

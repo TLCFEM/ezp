@@ -37,8 +37,8 @@
 #ifdef HAVE_MALLOC_H
 #include <malloc.h>
 #endif
-#include <stdarg.h>
 #include <string.h>
+#include <stdarg.h>
 #ifdef _OPENMP
 #include <omp.h>
 #endif
@@ -112,7 +112,9 @@ void lis_matvec_bsc(LIS_MATRIX A, LIS_SCALAR x[], LIS_SCALAR y[]) {
 #ifdef _OPENMP
 #pragma omp parallel for private(i)
 #endif
-        for(i = 0; i < n; i++) { y[i] = 0.0; }
+        for(i = 0; i < n; i++) {
+            y[i] = 0.0;
+        }
 #ifdef _OPENMP
 #pragma omp parallel for private(i, j, k, bi, bj, bc)
 #endif
@@ -665,11 +667,15 @@ void lis_matvech_bsc(LIS_MATRIX A, LIS_SCALAR x[], LIS_SCALAR y[]) {
     bnc = A->bnc;
     bs = bnr * bnc;
     if(A->is_splited) {
-        for(i = 0; i < n; i++) { y[i] = 0.0; }
+        for(i = 0; i < n; i++) {
+            y[i] = 0.0;
+        }
         for(bi = 0; bi < nr; bi++) {
             k = bi * bs;
             for(j = 0; j < bnc; j++) {
-                for(i = 0; i < bnr; i++) { y[bi * bnr + j] += conj(A->D->value[k++]) * x[bi * bnr + i]; }
+                for(i = 0; i < bnr; i++) {
+                    y[bi * bnr + j] += conj(A->D->value[k++]) * x[bi * bnr + i];
+                }
             }
         }
         for(bi = 0; bi < nc; bi++) {
@@ -731,7 +737,9 @@ void lis_matvech_bsc(LIS_MATRIX A, LIS_SCALAR x[], LIS_SCALAR y[]) {
         }
         lis_free(w);
 #else
-        for(i = 0; i < n; i++) { y[i] = 0.0; }
+        for(i = 0; i < n; i++) {
+            y[i] = 0.0;
+        }
         for(bi = 0; bi < nc; bi++) {
             for(bc = A->bptr[bi]; bc < A->bptr[bi + 1]; bc++) {
                 bj = A->bindex[bc] * bnr;

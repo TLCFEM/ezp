@@ -105,7 +105,9 @@ void lis_matvech_msr(LIS_MATRIX A, LIS_SCALAR x[], LIS_SCALAR y[]) {
     np = A->np;
 
     if(A->is_splited) {
-        for(i = 0; i < n; i++) { y[i] = conj(A->D->value[i]) * x[i]; }
+        for(i = 0; i < n; i++) {
+            y[i] = conj(A->D->value[i]) * x[i];
+        }
         for(i = 0; i < n; i++) {
             t = x[i];
             js = A->L->index[i];
@@ -155,7 +157,9 @@ void lis_matvech_msr(LIS_MATRIX A, LIS_SCALAR x[], LIS_SCALAR y[]) {
         }
         lis_free(w);
 #else
-        for(i = 0; i < n; i++) { y[i] = conj(A->value[i]) * x[i]; }
+        for(i = 0; i < n; i++) {
+            y[i] = conj(A->value[i]) * x[i];
+        }
         for(i = 0; i < n; i++) {
             t = x[i];
             js = A->index[i];

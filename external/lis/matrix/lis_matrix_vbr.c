@@ -37,9 +37,9 @@
 #ifdef HAVE_MALLOC_H
 #include <malloc.h>
 #endif
-#include <math.h>
-#include <stdarg.h>
 #include <string.h>
+#include <stdarg.h>
+#include <math.h>
 #ifdef _OPENMP
 #include <omp.h>
 #endif
@@ -63,7 +63,6 @@
 
 #undef __FUNC__
 #define __FUNC__ "lis_matrix_set_vbr"
-
 LIS_INT lis_matrix_set_vbr(LIS_INT nnz, LIS_INT nr, LIS_INT nc, LIS_INT bnnz, LIS_INT* row, LIS_INT* col, LIS_INT* ptr, LIS_INT* bptr, LIS_INT* bindex, LIS_SCALAR* value, LIS_MATRIX A) {
     LIS_INT err;
 
@@ -103,7 +102,6 @@ LIS_INT lis_matrix_set_vbr(LIS_INT nnz, LIS_INT nr, LIS_INT nc, LIS_INT bnnz, LI
 
 #undef __FUNC__
 #define __FUNC__ "lis_matrix_malloc_vbr"
-
 LIS_INT lis_matrix_malloc_vbr(LIS_INT n, LIS_INT nnz, LIS_INT nr, LIS_INT nc, LIS_INT bnnz, LIS_INT** row, LIS_INT** col, LIS_INT** ptr, LIS_INT** bptr, LIS_INT** bindex, LIS_SCALAR** value) {
     LIS_DEBUG_FUNC_IN;
 
@@ -117,46 +115,49 @@ LIS_INT lis_matrix_malloc_vbr(LIS_INT n, LIS_INT nnz, LIS_INT nr, LIS_INT nc, LI
     *row = (LIS_INT*)lis_malloc((nr + 1) * sizeof(LIS_INT), "lis_matrix_malloc_vbr::row");
     if(*row == NULL) {
         LIS_SETERR_MEM((nr + 1) * sizeof(LIS_INT));
-        lis_free2(6, *row, *col, *ptr, *bptr, *bindex, *value);
-        return LIS_FAILS;
+        goto allocation_failed;
     }
     *col = (LIS_INT*)lis_malloc((nc + 1) * sizeof(LIS_INT), "lis_matrix_malloc_vbr::col");
     if(*col == NULL) {
         LIS_SETERR_MEM((nc + 1) * sizeof(LIS_INT));
-        lis_free2(6, *row, *col, *ptr, *bptr, *bindex, *value);
-        return LIS_FAILS;
+        goto allocation_failed;
     }
     *ptr = (LIS_INT*)lis_malloc((bnnz + 1) * sizeof(LIS_INT), "lis_matrix_malloc_vbr::ptr");
     if(*ptr == NULL) {
         LIS_SETERR_MEM((bnnz + 1) * sizeof(LIS_INT));
-        lis_free2(6, *row, *col, *ptr, *bptr, *bindex, *value);
-        return LIS_FAILS;
+        goto allocation_failed;
     }
     *bptr = (LIS_INT*)lis_malloc((nr + 1) * sizeof(LIS_INT), "lis_matrix_malloc_vbr::bptr");
     if(*bptr == NULL) {
         LIS_SETERR_MEM((nr + 1) * sizeof(LIS_INT));
-        lis_free2(6, *row, *col, *ptr, *bptr, *bindex, *value);
-        return LIS_FAILS;
+        goto allocation_failed;
     }
     *bindex = (LIS_INT*)lis_malloc(bnnz * sizeof(LIS_INT), "lis_matrix_malloc_vbr::bindex");
     if(*bindex == NULL) {
         LIS_SETERR_MEM(bnnz * sizeof(LIS_INT));
-        lis_free2(6, *row, *col, *ptr, *bptr, *bindex, *value);
-        return LIS_OUT_OF_MEMORY;
+        goto allocation_failed;
     }
     *value = (LIS_SCALAR*)lis_malloc(nnz * sizeof(LIS_SCALAR), "lis_matrix_malloc_vbr::value");
     if(*value == NULL) {
         LIS_SETERR_MEM(nnz * sizeof(LIS_SCALAR));
-        lis_free2(6, *row, *col, *ptr, *bptr, *bindex, *value);
-        return LIS_OUT_OF_MEMORY;
+        goto allocation_failed;
     }
     LIS_DEBUG_FUNC_OUT;
     return LIS_SUCCESS;
+
+allocation_failed:
+    lis_free2(6, *row, *col, *ptr, *bptr, *bindex, *value);
+    *row = NULL;
+    *col = NULL;
+    *ptr = NULL;
+    *bptr = NULL;
+    *bindex = NULL;
+    *value = NULL;
+    return LIS_OUT_OF_MEMORY;
 }
 
 #undef __FUNC__
 #define __FUNC__ "lis_matrix_elements_copy_vbr"
-
 LIS_INT lis_matrix_elements_copy_vbr(LIS_INT n, LIS_INT nr, LIS_INT nc, LIS_INT bnnz, LIS_INT* row, LIS_INT* col, LIS_INT* ptr, LIS_INT* bptr, LIS_INT* bindex, LIS_SCALAR* value, LIS_INT* o_row, LIS_INT* o_col, LIS_INT* o_ptr, LIS_INT* o_bptr, LIS_INT* o_bindex, LIS_SCALAR* o_value) {
     LIS_INT bi, bj, i, j, k;
 
@@ -176,7 +177,9 @@ LIS_INT lis_matrix_elements_copy_vbr(LIS_INT n, LIS_INT nr, LIS_INT nc, LIS_INT 
 #ifdef _OPENMP
 #pragma omp for
 #endif
-        for(i = 0; i < nc + 1; i++) { o_col[i] = col[i]; }
+        for(i = 0; i < nc + 1; i++) {
+            o_col[i] = col[i];
+        }
 
 #ifdef _OPENMP
 #pragma omp for
@@ -203,7 +206,6 @@ LIS_INT lis_matrix_elements_copy_vbr(LIS_INT n, LIS_INT nr, LIS_INT nc, LIS_INT 
 
 #undef __FUNC__
 #define __FUNC__ "lis_matrix_copy_vbr"
-
 LIS_INT lis_matrix_copy_vbr(LIS_MATRIX Ain, LIS_MATRIX Aout) {
     LIS_INT err;
     LIS_INT n, nnz, bnnz, nr, nc;
@@ -219,7 +221,9 @@ LIS_INT lis_matrix_copy_vbr(LIS_MATRIX Ain, LIS_MATRIX Aout) {
     nc = Ain->nc;
 
     err = lis_matrix_malloc_vbr(n, nnz, nr, nc, bnnz, &row, &col, &ptr, &bptr, &bindex, &value);
-    if(err) { return err; }
+    if(err) {
+        return err;
+    }
 
     lis_matrix_elements_copy_vbr(n, nr, nc, bnnz, Ain->row, Ain->col, Ain->ptr, Ain->bptr, Ain->bindex, Ain->value, row, col, ptr, bptr, bindex, value);
 
@@ -239,7 +243,6 @@ LIS_INT lis_matrix_copy_vbr(LIS_MATRIX Ain, LIS_MATRIX Aout) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_matrix_get_vbr_rowcol"
-
 LIS_INT lis_matrix_get_vbr_rowcol(LIS_MATRIX Ain, LIS_INT* nr, LIS_INT* nc, LIS_INT** row, LIS_INT** col) {
     LIS_INT i, j, k, jj, kk, n;
     LIS_INT* iw;
@@ -468,7 +471,6 @@ LIS_INT lis_matrix_get_vbr_rowcol(LIS_MATRIX Ain, LIS_INT *nr, LIS_INT *nc, LIS_
 
 #undef __FUNC__
 #define __FUNC__ "lis_matrix_convert_csr2vbr"
-
 LIS_INT lis_matrix_convert_csr2vbr(LIS_MATRIX Ain, LIS_MATRIX Aout) {
     LIS_INT i, j, k, n;
     LIS_INT ii, jj, kk, ret;
@@ -528,7 +530,9 @@ LIS_INT lis_matrix_convert_csr2vbr(LIS_MATRIX Ain, LIS_MATRIX Aout) {
 #pragma omp parallel for private(i, j)
 #endif
     for(i = 0; i < nc; i++) {
-        for(j = col[i]; j < col[i + 1]; j++) { p2bindex[j] = i; }
+        for(j = col[i]; j < col[i + 1]; j++) {
+            p2bindex[j] = i;
+        }
     }
 #ifdef _OPENMP
 #pragma omp parallel private(i, bnr, k, ii, j, bj, kk, ij, jj, iw, iw2, kv, jpos)
@@ -578,9 +582,13 @@ LIS_INT lis_matrix_convert_csr2vbr(LIS_MATRIX Ain, LIS_MATRIX Aout) {
     }
 
     bptr[0] = 0;
-    for(i = 0; i < nr; i++) { bptr[i + 1] += bptr[i]; }
+    for(i = 0; i < nr; i++) {
+        bptr[i + 1] += bptr[i];
+    }
     bnnz = bptr[nr];
-    for(i = 0; i < nr; i++) { count[i + 1] += count[i]; }
+    for(i = 0; i < nr; i++) {
+        count[i + 1] += count[i];
+    }
     nnz = count[nr];
 
     ptr = (LIS_INT*)lis_malloc((bnnz + 1) * sizeof(LIS_INT), "lis_matrix_convert_csr2vbr::ptr");
@@ -602,7 +610,7 @@ LIS_INT lis_matrix_convert_csr2vbr(LIS_MATRIX Ain, LIS_MATRIX Aout) {
         return LIS_OUT_OF_MEMORY;
     }
 
-    /* convert vbr */
+/* convert vbr */
 #ifdef _OPENMP
 #pragma omp parallel private(bi, i, ii, k, j, bj, jpos, kv, kk, ij, jj, iw, bnr, ret)
 #endif
@@ -649,7 +657,9 @@ LIS_INT lis_matrix_convert_csr2vbr(LIS_MATRIX Ain, LIS_MATRIX Aout) {
                 }
                 ii = ii + 1;
             }
-            for(j = bptr[bi]; j < bptr[bi + 1]; j++) { iw[bindex[j]] = 0; }
+            for(j = bptr[bi]; j < bptr[bi + 1]; j++) {
+                iw[bindex[j]] = 0;
+            }
         }
 #ifdef _OPENMP
 #pragma omp critical
@@ -679,7 +689,6 @@ LIS_INT lis_matrix_convert_csr2vbr(LIS_MATRIX Ain, LIS_MATRIX Aout) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_matrix_convert_vbr2csr"
-
 LIS_INT lis_matrix_convert_vbr2csr(LIS_MATRIX Ain, LIS_MATRIX Aout) {
     LIS_INT i, j, k, l;
     LIS_INT nr, bnr, bnc, bi, bj;
@@ -711,7 +720,9 @@ LIS_INT lis_matrix_convert_vbr2csr(LIS_MATRIX Ain, LIS_MATRIX Aout) {
         for(bi = 0; bi < nr; bi++) {
             k = Ain->row[bi];
             bnr = Ain->row[bi + 1] - Ain->row[bi];
-            for(i = 0; i < bnr; i++) { ptr[k + i + 1] = 0; }
+            for(i = 0; i < bnr; i++) {
+                ptr[k + i + 1] = 0;
+            }
         }
 #ifdef _OPENMP
 #pragma omp for
@@ -723,7 +734,9 @@ LIS_INT lis_matrix_convert_vbr2csr(LIS_MATRIX Ain, LIS_MATRIX Aout) {
                 bnc = Ain->col[Ain->bindex[bj] + 1] - Ain->col[Ain->bindex[bj]];
                 for(j = 0; j < bnc; j++) {
                     for(i = 0; i < bnr; i++) {
-                        if(Ain->value[Ain->ptr[bj] + j * bnr + i] != (LIS_SCALAR)0.0) { ptr[k + i + 1]++; }
+                        if(Ain->value[Ain->ptr[bj] + j * bnr + i] != (LIS_SCALAR)0.0) {
+                            ptr[k + i + 1]++;
+                        }
                     }
                 }
             }
@@ -731,7 +744,9 @@ LIS_INT lis_matrix_convert_vbr2csr(LIS_MATRIX Ain, LIS_MATRIX Aout) {
     }
 
     ptr[0] = 0;
-    for(i = 0; i < n; i++) { ptr[i + 1] += ptr[i]; }
+    for(i = 0; i < n; i++) {
+        ptr[i + 1] += ptr[i];
+    }
     nnz = ptr[n];
 
     index = (LIS_INT*)lis_malloc(nnz * sizeof(LIS_INT), "lis_matrix_convert_vbr2csr::index");
@@ -747,7 +762,7 @@ LIS_INT lis_matrix_convert_vbr2csr(LIS_MATRIX Ain, LIS_MATRIX Aout) {
         return LIS_OUT_OF_MEMORY;
     }
 
-    /* convert csr */
+/* convert csr */
 #ifdef _OPENMP
 #pragma omp parallel for private(i, j, k, l, bi, bj, bnr, bnc)
 #endif
@@ -784,7 +799,6 @@ LIS_INT lis_matrix_convert_vbr2csr(LIS_MATRIX Ain, LIS_MATRIX Aout) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_matrix_get_diagonal_vbr"
-
 LIS_INT lis_matrix_get_diagonal_vbr(LIS_MATRIX A, LIS_SCALAR d[]) {
     LIS_INT i, j, k, bi, bj, bjj, nr;
     LIS_INT bnr, bnc;
@@ -801,7 +815,9 @@ LIS_INT lis_matrix_get_diagonal_vbr(LIS_MATRIX A, LIS_SCALAR d[]) {
 #endif
         for(i = 0; i < nr; i++) {
             bnr = A->D->bns[i];
-            for(j = 0; j < bnr; j++) { d[A->L->row[i] + j] = A->D->v_value[i][j * bnr + j]; }
+            for(j = 0; j < bnr; j++) {
+                d[A->L->row[i] + j] = A->D->v_value[i][j * bnr + j];
+            }
         }
     }
     else {
@@ -833,7 +849,6 @@ LIS_INT lis_matrix_get_diagonal_vbr(LIS_MATRIX A, LIS_SCALAR d[]) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_matrix_shift_diagonal_vbr"
-
 LIS_INT lis_matrix_shift_diagonal_vbr(LIS_MATRIX A, LIS_SCALAR sigma) {
     LIS_INT i, j, k, bi, bj, bjj, nr;
     LIS_INT bnr, bnc;
@@ -850,7 +865,9 @@ LIS_INT lis_matrix_shift_diagonal_vbr(LIS_MATRIX A, LIS_SCALAR sigma) {
 #endif
         for(i = 0; i < nr; i++) {
             bnr = A->D->bns[i];
-            for(j = 0; j < bnr; j++) { A->D->v_value[i][j * bnr + j] -= sigma; }
+            for(j = 0; j < bnr; j++) {
+                A->D->v_value[i][j * bnr + j] -= sigma;
+            }
         }
     }
     else {
@@ -882,7 +899,6 @@ LIS_INT lis_matrix_shift_diagonal_vbr(LIS_MATRIX A, LIS_SCALAR sigma) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_matrix_scale_vbr"
-
 LIS_INT lis_matrix_scale_vbr(LIS_MATRIX A, LIS_SCALAR d[]) {
     LIS_INT i, j, k;
     LIS_INT bi, bj;
@@ -946,7 +962,6 @@ LIS_INT lis_matrix_scale_vbr(LIS_MATRIX A, LIS_SCALAR d[]) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_matrix_scale_symm_vbr"
-
 LIS_INT lis_matrix_scale_symm_vbr(LIS_MATRIX A, LIS_SCALAR d[]) {
     LIS_INT i, j, k;
     LIS_INT bi, bj;
@@ -982,7 +997,6 @@ LIS_INT lis_matrix_scale_symm_vbr(LIS_MATRIX A, LIS_SCALAR d[]) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_matrix_split_vbr"
-
 LIS_INT lis_matrix_split_vbr(LIS_MATRIX A) {
     LIS_INT i, j, jj, n;
     LIS_INT nr, nc, bs;
@@ -1090,9 +1104,13 @@ LIS_INT lis_matrix_split_vbr(LIS_MATRIX A) {
 #endif
 
     err = lis_matrix_LU_create(A);
-    if(err) { return err; }
+    if(err) {
+        return err;
+    }
     err = lis_matrix_malloc_vbr(n, nnzl, nr, nc, bnnzl, &lrow, &lcol, &lptr, &lbptr, &lbindex, &lvalue);
-    if(err) { return err; }
+    if(err) {
+        return err;
+    }
     err = lis_matrix_malloc_vbr(n, nnzu, nr, nc, bnnzu, &urow, &ucol, &uptr, &ubptr, &ubindex, &uvalue);
     if(err) {
         lis_free2(6, lptr, lbindex, lvalue, uptr, ubindex, uvalue);
@@ -1236,7 +1254,6 @@ LIS_INT lis_matrix_split_vbr(LIS_MATRIX A) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_matrix_merge_vbr"
-
 LIS_INT lis_matrix_merge_vbr(LIS_MATRIX A) {
     LIS_INT i, j, jj, n, nnz;
     LIS_INT bnnz, nr, nc, bs;
@@ -1259,14 +1276,20 @@ LIS_INT lis_matrix_merge_vbr(LIS_MATRIX A) {
     bnnz = A->L->bnnz + A->U->bnnz + nr;
 
     err = lis_matrix_malloc_vbr(n, nnz, nr, nc, bnnz, &row, &col, &ptr, &bptr, &bindex, &value);
-    if(err) { return err; }
+    if(err) {
+        return err;
+    }
 
     bnnz = 0;
     nnz = 0;
     bptr[0] = 0;
     ptr[0] = 0;
-    for(i = 0; i < nr + 1; i++) { row[i] = A->L->row[i]; }
-    for(i = 0; i < nc + 1; i++) { col[i] = A->L->col[i]; }
+    for(i = 0; i < nr + 1; i++) {
+        row[i] = A->L->row[i];
+    }
+    for(i = 0; i < nc + 1; i++) {
+        col[i] = A->L->col[i];
+    }
     for(i = 0; i < nr; i++) {
         for(j = A->L->bptr[i]; j < A->L->bptr[i + 1]; j++) {
             jj = A->L->bindex[j];
@@ -1309,7 +1332,6 @@ LIS_INT lis_matrix_merge_vbr(LIS_MATRIX A) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_matrix_solve_vbr"
-
 LIS_INT lis_matrix_solve_vbr(LIS_MATRIX A, LIS_VECTOR B, LIS_VECTOR X, LIS_INT flag) {
     LIS_INT i, j, jj, nr, bnr, dim, sz;
     LIS_SCALAR *x, w[1024];
@@ -1381,7 +1403,6 @@ LIS_INT lis_matrix_solve_vbr(LIS_MATRIX A, LIS_VECTOR B, LIS_VECTOR X, LIS_INT f
 
 #undef __FUNC__
 #define __FUNC__ "lis_matrix_solveh_vbr"
-
 LIS_INT lis_matrix_solveh_vbr(LIS_MATRIX A, LIS_VECTOR B, LIS_VECTOR X, LIS_INT flag) {
     LIS_INT i, j, jj, nr, bnr, dim, sz;
     LIS_SCALAR *x, w[1024];

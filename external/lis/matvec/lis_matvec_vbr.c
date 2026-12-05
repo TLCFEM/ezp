@@ -37,8 +37,8 @@
 #ifdef HAVE_MALLOC_H
 #include <malloc.h>
 #endif
-#include <stdarg.h>
 #include <string.h>
+#include <stdarg.h>
 #ifdef _OPENMP
 #include <omp.h>
 #endif
@@ -49,7 +49,6 @@
 
 #undef __FUNC__
 #define __FUNC__ "lis_matvec_vbr"
-
 void lis_matvec_vbr(LIS_MATRIX A, LIS_SCALAR x[], LIS_SCALAR y[]) {
     LIS_INT i, j, k;
     LIS_INT bi, bj, bc, bn;
@@ -68,7 +67,9 @@ void lis_matvec_vbr(LIS_MATRIX A, LIS_SCALAR x[], LIS_SCALAR y[]) {
             k = A->L->row[bi];
             for(i = 0; i < bn; i++) {
                 t = 0.0;
-                for(j = 0; j < bn; j++) { t += A->D->v_value[bi][i * bn + j] * x[k + j]; }
+                for(j = 0; j < bn; j++) {
+                    t += A->D->v_value[bi][i * bn + j] * x[k + j];
+                }
                 y[k + i] = t;
             }
             /*			lis_array_matvec(bn,A->D->v_value[i],&x[k],&y[k],LIS_INS_VALUE);*/
@@ -103,7 +104,9 @@ void lis_matvec_vbr(LIS_MATRIX A, LIS_SCALAR x[], LIS_SCALAR y[]) {
 #ifdef _OPENMP
 #pragma omp parallel for private(i)
 #endif
-        for(i = 0; i < n; i++) { y[i] = 0.0; }
+        for(i = 0; i < n; i++) {
+            y[i] = 0.0;
+        }
 #ifdef _OPENMP
 #pragma omp parallel for private(i, j, k, bi, bj, bc)
 #endif
@@ -124,7 +127,6 @@ void lis_matvec_vbr(LIS_MATRIX A, LIS_SCALAR x[], LIS_SCALAR y[]) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_matvech_vbr"
-
 void lis_matvech_vbr(LIS_MATRIX A, LIS_SCALAR x[], LIS_SCALAR y[]) {
     LIS_INT i, j, k;
     LIS_INT bi, bj, bc, bn;
@@ -262,7 +264,9 @@ void lis_matvech_vbr(LIS_MATRIX A, LIS_SCALAR x[], LIS_SCALAR y[]) {
         }
         lis_free(w);
 #else
-        for(i = 0; i < n; i++) { y[i] = 0.0; }
+        for(i = 0; i < n; i++) {
+            y[i] = 0.0;
+        }
         for(bi = 0; bi < nr; bi++) {
             for(bc = A->bptr[bi]; bc < A->bptr[bi + 1]; bc++) {
                 bj = A->bindex[bc];

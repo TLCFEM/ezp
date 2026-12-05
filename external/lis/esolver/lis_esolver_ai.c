@@ -38,8 +38,8 @@
 #include <malloc.h>
 #endif
 #include <math.h>
-#include <stdarg.h>
 #include <string.h>
+#include <stdarg.h>
 #ifdef USE_SSE2
 #include <emmintrin.h>
 #endif
@@ -80,9 +80,9 @@
  ***************************************/
 
 #define NWORK 2
+#define LIS_EAI_REORTH_THRESHOLD 0.717
 #undef __FUNC__
 #define __FUNC__ "lis_eai_check_params"
-
 LIS_INT lis_eai_check_params(LIS_ESOLVER esolver) {
     LIS_INT ss;
 
@@ -100,7 +100,6 @@ LIS_INT lis_eai_check_params(LIS_ESOLVER esolver) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_eai_malloc_work"
-
 LIS_INT lis_eai_malloc_work(LIS_ESOLVER esolver) {
     LIS_VECTOR* work;
     LIS_INT i, j, worklen, err, ss;
@@ -141,7 +140,6 @@ LIS_INT lis_eai_malloc_work(LIS_ESOLVER esolver) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_eai"
-
 LIS_INT lis_eai(LIS_ESOLVER esolver) {
     LIS_Comm comm;
     LIS_MATRIX A;
@@ -152,14 +150,15 @@ LIS_INT lis_eai(LIS_ESOLVER esolver) {
     double time, time0;
     LIS_INT i, j;
     LIS_INT output, niesolver;
-    LIS_REAL nrm2, resid0;
+    LIS_REAL nrm2, resid0, cert_resid, nrm_before, nrm_after;
     LIS_VECTOR *v, w;
+    LIS_SCALAR correction;
     LIS_SCALAR *h, *hq, *hr, evalue, evalue0;
-    LIS_SOLVER solver;
+    LIS_SOLVER solver = NULL;
     LIS_ESOLVER esolver2;
     char esolvername[128], solvername[128], preconname[128];
     LIS_INT nsol, precon_type;
-    LIS_INT rval;
+    LIS_INT rval, final_status;
 
     LIS_DEBUG_FUNC_IN;
 
@@ -175,18 +174,35 @@ LIS_INT lis_eai(LIS_ESOLVER esolver) {
     h = (LIS_SCALAR*)lis_malloc(ss * ss * sizeof(LIS_SCALAR), "lis_eai::h");
     hq = (LIS_SCALAR*)lis_malloc(ss * ss * sizeof(LIS_SCALAR), "lis_eai::hq");
     hr = (LIS_SCALAR*)lis_malloc(ss * ss * sizeof(LIS_SCALAR), "lis_eai::hr");
+    if(!h || !hq || !hr) {
+        err = LIS_OUT_OF_MEMORY;
+        goto callback_failure;
+    }
 
     A = esolver->A;
     w = esolver->work[0];
     v = &esolver->work[1];
     lis_vector_set_all(1.0, v[0]);
     lis_vector_nrm2(v[0], &nrm2);
+
+    if(!lis_esolver_is_valid_norm(nrm2)) {
+        LIS_SETERR(LIS_BREAKDOWN, "invalid Arnoldi initial vector norm\n");
+        esolver->retcode = LIS_BREAKDOWN;
+        lis_free(h);
+        lis_free(hq);
+        lis_free(hr);
+        LIS_DEBUG_FUNC_OUT;
+        return LIS_BREAKDOWN;
+    }
+
     lis_vector_scale(1.0 / nrm2, v[0]);
 
-    lis_solver_create(&solver);
-    lis_solver_set_option("-i bicg -p none", solver);
+    err = lis_solver_create(&solver);
+    if(err) goto callback_failure;
+    err = lis_solver_set_option("-i bicg -p none", solver);
+    if(err) goto callback_failure;
     err = lis_solver_set_optionC(solver);
-    CHKERR(err);
+    if(err) goto callback_failure;
     lis_solver_get_solver(solver, &nsol);
     lis_solver_get_precon(solver, &precon_type);
     lis_solver_get_solvername(nsol, solvername);
@@ -205,23 +221,68 @@ LIS_INT lis_eai(LIS_ESOLVER esolver) {
         j = j + 1;
 
         /* w = A * v(j) */
-        lis_matvec(A, v[j], w);
+        err = lis_matvec(A, v[j], w);
+        if(err) goto callback_failure;
 
-        /* reorthogonalization */
+        /*
+         * Modified Gram-Schmidt orthogonalization.
+         * A second pass is used only when the first pass loses a
+         * substantial fraction of the candidate-vector norm.
+         */
+        lis_vector_nrm2(w, &nrm_before);
         for(i = 0; i <= j; i++) {
             /* h(i,j) = <v(i), w> */
             lis_vector_dot(v[i], w, &h[i + j * ss]);
             /* w = w - h(i,j) * v(i) */
             lis_vector_axpy(-h[i + j * ss], v[i], w);
         }
+        lis_vector_nrm2(w, &nrm_after);
 
-        /* h(j+1,j) = ||w||_2 */
-        lis_vector_nrm2(w, (LIS_REAL*)&h[j + 1 + j * ss]);
+        if(nrm_after > 0.0 &&
+           nrm_after < LIS_EAI_REORTH_THRESHOLD * nrm_before) {
+            for(i = 0; i <= j; i++) {
+                lis_vector_dot(v[i], w, &correction);
+                h[i + j * ss] += correction;
+                lis_vector_axpy(-correction, v[i], w);
+            }
+            lis_vector_nrm2(w, &nrm_after);
+        }
 
-        /* convergence check */
+        if(!lis_esolver_is_finite_scalar((LIS_SCALAR)nrm_after)) {
+            LIS_SETERR(LIS_BREAKDOWN, "non-finite Arnoldi Hessenberg norm\n");
+            esolver->retcode = LIS_BREAKDOWN;
+            lis_solver_destroy(solver);
+            lis_free(h);
+            lis_free(hq);
+            lis_free(hr);
+            LIS_DEBUG_FUNC_OUT;
+            return LIS_BREAKDOWN;
+        }
+
+        /*
+         * H is ss-by-ss.  The final subdiagonal entry h(ss,ss-1)
+         * lies outside that matrix and no next Arnoldi vector is
+         * required after the final column.
+         */
+        if(j == ss - 1) break;
+
+        h[j + 1 + j * ss] = nrm_after;
+
+        /* convergence check / happy breakdown */
         if(fabs(h[j + 1 + j * ss]) < tol) break;
 
-        /* v(j+1) = w / h(j,j-1) */
+        if(!lis_esolver_is_valid_denominator(h[j + 1 + j * ss])) {
+            LIS_SETERR(LIS_BREAKDOWN, "invalid Arnoldi Hessenberg denominator\n");
+            esolver->retcode = LIS_BREAKDOWN;
+            lis_solver_destroy(solver);
+            lis_free(h);
+            lis_free(hq);
+            lis_free(hr);
+            LIS_DEBUG_FUNC_OUT;
+            return LIS_BREAKDOWN;
+        }
+
+        /* v(j+1) = w / h(j+1,j) */
         lis_vector_scale(1 / h[j + 1 + j * ss], w);
         lis_vector_copy(w, v[j + 1]);
     }
@@ -242,7 +303,7 @@ LIS_INT lis_eai(LIS_ESOLVER esolver) {
         i = i + 1;
 
         /* eigenvalues on the diagonal of H */
-        if(i == ss || fabs(h[i + (i - 1) * ss]) < tol) {
+        if(ss == i || fabs(h[i + (i - 1) * ss]) < tol) {
             if(output) {
                 lis_printf(comm, "Arnoldi: mode number          = %D\n", i - 1);
 #ifdef _COMPLEX
@@ -297,32 +358,68 @@ LIS_INT lis_eai(LIS_ESOLVER esolver) {
         return LIS_SUCCESS;
     }
 
-    if(output) { lis_printf(comm, "computing refined eigenpairs using inner eigensolver:\n\n"); }
+    if(output) {
+        lis_printf(comm, "computing refined eigenpairs using inner eigensolver:\n\n");
+    }
 
     /* compute refined (real) eigenpairs */
 
+    final_status = LIS_SUCCESS;
     for(i = 0; i < ss; i++) {
-        lis_esolver_create(&esolver2);
+        err = lis_esolver_create(&esolver2);
+        if(err) goto callback_failure;
         esolver2->options[LIS_EOPTIONS_ESOLVER] = niesolver;
         esolver2->options[LIS_EOPTIONS_SUBSPACE] = 1;
         esolver2->options[LIS_EOPTIONS_MAXITER] = emaxiter;
         esolver2->options[LIS_EOPTIONS_OUTPUT] = esolver->options[LIS_EOPTIONS_OUTPUT];
         esolver2->params[LIS_EPARAMS_RESID - LIS_EOPTIONS_LEN] = tol;
 
-        lis_vector_duplicate(A, &esolver->evector[i]);
+        err = lis_vector_duplicate(A, &esolver->evector[i]);
+        if(err) {
+            lis_esolver_destroy(esolver2);
+            goto callback_failure;
+        }
         esolver2->ishift = esolver->evalue[i];
-        lis_esolve(A, esolver->evector[i], &evalue, esolver2);
+        err = lis_esolve(A, esolver->evector[i], &evalue, esolver2);
+        if(!err && lis_callback_scope_status()) err = lis_callback_scope_status();
+        if(!err && esolver2->retcode != LIS_SUCCESS &&
+           esolver2->retcode != LIS_MAXITER && esolver2->retcode != LIS_BREAKDOWN)
+            err = esolver2->retcode;
+        if(err) {
+            lis_esolver_destroy(esolver2);
+            goto callback_failure;
+        }
         lis_esolver_work_destroy(esolver2);
         esolver->evalue[i] = evalue;
         esolver->iter[i] = esolver2->iter[0];
-        esolver->resid[i] = esolver2->resid[0];
+
+        err = lis_esolver_standard_residual(
+            A, esolver->evector[i], esolver->evalue[i],
+            w, v[0], &cert_resid
+        );
+        if(err) {
+            esolver->retcode = err;
+            lis_esolver_destroy(esolver2);
+            lis_free(h);
+            lis_free(hq);
+            lis_free(hr);
+            lis_solver_destroy(solver);
+            LIS_DEBUG_FUNC_OUT;
+            return err;
+        }
+
+        esolver->resid[i] = cert_resid;
+        if(cert_resid > tol && final_status == LIS_SUCCESS)
+            final_status = LIS_MAXITER;
 
         if(i == 0) {
             evalue0 = esolver->evalue[0];
             iter0 = esolver2->iter[0];
-            resid0 = esolver2->resid[0];
+            resid0 = esolver->resid[0];
             if(output & LIS_EPRINT_MEM) {
-                for(ic = 0; ic < iter0 + 1; ic++) { esolver->rhistory[ic] = esolver2->rhistory[ic]; }
+                for(ic = 0; ic < iter0 + 1; ic++) {
+                    esolver->rhistory[ic] = esolver2->rhistory[ic];
+                }
             }
             esolver->time = esolver2->time;
             esolver->ptime += esolver2->ptime;
@@ -340,7 +437,7 @@ LIS_INT lis_eai(LIS_ESOLVER esolver) {
 #endif
             lis_printf(comm, "Arnoldi: elapsed time         = %e sec.\n", esolver2->time);
             lis_printf(comm, "Arnoldi: number of iterations = %D\n", esolver2->iter[0]);
-            lis_printf(comm, "Arnoldi: relative residual    = %e\n\n", (double)esolver2->resid[0]);
+            lis_printf(comm, "Arnoldi: relative residual    = %e\n\n", (double)esolver->resid[i]);
         }
 
         lis_esolver_destroy(esolver2);
@@ -355,7 +452,19 @@ LIS_INT lis_eai(LIS_ESOLVER esolver) {
     lis_solver_destroy(solver);
 
     LIS_DEBUG_FUNC_OUT;
-    return LIS_SUCCESS;
+    esolver->retcode = final_status;
+    return final_status;
+callback_failure:
+    esolver->retcode = err;
+    esolver->iter[0] = 0;
+    esolver->resid[0] = NAN;
+    esolver->evalue[0] = (LIS_SCALAR)NAN;
+    if(solver) lis_solver_destroy(solver);
+    if(h) lis_free(h);
+    if(hq) lis_free(hq);
+    if(hr) lis_free(hr);
+    LIS_DEBUG_FUNC_OUT;
+    return err;
 }
 
 /***************************************
@@ -390,7 +499,6 @@ LIS_INT lis_eai(LIS_ESOLVER esolver) {
 #define NWORK 3
 #undef __FUNC__
 #define __FUNC__ "lis_egai_check_params"
-
 LIS_INT lis_egai_check_params(LIS_ESOLVER esolver) {
     LIS_INT ss;
 
@@ -408,7 +516,6 @@ LIS_INT lis_egai_check_params(LIS_ESOLVER esolver) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_egai_malloc_work"
-
 LIS_INT lis_egai_malloc_work(LIS_ESOLVER esolver) {
     LIS_VECTOR* work;
     LIS_INT i, j, worklen, err, ss;
@@ -449,7 +556,6 @@ LIS_INT lis_egai_malloc_work(LIS_ESOLVER esolver) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_egai"
-
 LIS_INT lis_egai(LIS_ESOLVER esolver) {
     LIS_Comm comm;
     LIS_INT err;
@@ -460,15 +566,16 @@ LIS_INT lis_egai(LIS_ESOLVER esolver) {
     double time, time0;
     LIS_INT i, j;
     LIS_INT output, nigesolver;
-    LIS_REAL nrm2, resid0;
+    LIS_REAL nrm2, resid0, cert_resid, nrm_before, nrm_after;
     LIS_VECTOR *v, w, y;
+    LIS_SCALAR correction;
     LIS_SCALAR *h, *hq, *hr, evalue, evalue0;
-    LIS_SOLVER solver;
-    LIS_PRECON precon;
+    LIS_SOLVER solver = NULL;
+    LIS_PRECON precon = NULL;
     LIS_ESOLVER esolver2;
     char esolvername[128], solvername[128], preconname[128];
     LIS_INT nsol, precon_type;
-    LIS_INT rval;
+    LIS_INT rval, final_status;
 
     LIS_DEBUG_FUNC_IN;
 
@@ -484,6 +591,10 @@ LIS_INT lis_egai(LIS_ESOLVER esolver) {
     h = (LIS_SCALAR*)lis_malloc(ss * ss * sizeof(LIS_SCALAR), "lis_egai::h");
     hq = (LIS_SCALAR*)lis_malloc(ss * ss * sizeof(LIS_SCALAR), "lis_egai::hq");
     hr = (LIS_SCALAR*)lis_malloc(ss * ss * sizeof(LIS_SCALAR), "lis_egai::hr");
+    if(!h || !hq || !hr) {
+        err = LIS_OUT_OF_MEMORY;
+        goto callback_failure;
+    }
 
     A = esolver->A;
     B = esolver->B;
@@ -492,12 +603,25 @@ LIS_INT lis_egai(LIS_ESOLVER esolver) {
     v = &esolver->work[2];
     lis_vector_set_all(1.0, v[0]);
     lis_vector_nrm2(v[0], &nrm2);
+
+    if(!lis_esolver_is_valid_norm(nrm2)) {
+        LIS_SETERR(LIS_BREAKDOWN, "invalid generalized Arnoldi initial vector norm\n");
+        esolver->retcode = LIS_BREAKDOWN;
+        lis_free(h);
+        lis_free(hq);
+        lis_free(hr);
+        LIS_DEBUG_FUNC_OUT;
+        return LIS_BREAKDOWN;
+    }
+
     lis_vector_scale(1.0 / nrm2, v[0]);
 
-    lis_solver_create(&solver);
-    lis_solver_set_option("-i bicg -p none", solver);
+    err = lis_solver_create(&solver);
+    if(err) goto callback_failure;
+    err = lis_solver_set_option("-i bicg -p none", solver);
+    if(err) goto callback_failure;
     err = lis_solver_set_optionC(solver);
-    CHKERR(err);
+    if(err) goto callback_failure;
     lis_solver_get_solver(solver, &nsol);
     lis_solver_get_precon(solver, &precon_type);
     lis_solver_get_solvername(nsol, solvername);
@@ -513,9 +637,8 @@ LIS_INT lis_egai(LIS_ESOLVER esolver) {
     solver->A = B;
     err = lis_precon_create(solver, &precon);
     if(err) {
-        lis_solver_work_destroy(solver);
-        solver->retcode = err;
-        return err;
+        precon = NULL;
+        goto callback_failure;
     }
 
     for(i = 0; i < ss * ss; i++) h[i] = 0.0;
@@ -525,33 +648,81 @@ LIS_INT lis_egai(LIS_ESOLVER esolver) {
         j = j + 1;
 
         /* w = A * v(j) */
-        lis_matvec(A, v[j], w);
+        err = lis_matvec(A, v[j], w);
+        if(err) goto callback_failure;
 
         /* w = B^-1 * w */
         err = lis_solve_kernel(B, w, y, solver, precon);
-        if(err) {
-            lis_solver_work_destroy(solver);
-            solver->retcode = err;
-            return err;
+        if(!err) {
+            lis_solver_get_status(solver, &err);
+            /* Preserve the legacy numerical-status policy for built-in operators. */
+            if(lis_callback_scope_status()) err = lis_callback_scope_status();
+            else if(B->matrix_type != LIS_MATRIX_USER && B->matrix_type != LIS_MATRIX_OPERATOR && solver->options[LIS_OPTIONS_PRECON] < LIS_PRECON_TYPE_USERDEF && (err == LIS_MAXITER || err == LIS_BREAKDOWN)) err = LIS_SUCCESS;
         }
+        if(err) goto callback_failure;
         lis_solver_get_iter(solver, &iter2);
         lis_vector_copy(y, w);
 
-        /* reorthogonalization */
+        /*
+         * Modified Gram-Schmidt orthogonalization of B^-1*A*v(j).
+         * Apply one selective refinement pass when the first pass
+         * suffers substantial norm loss.
+         */
+        lis_vector_nrm2(w, &nrm_before);
         for(i = 0; i <= j; i++) {
             /* h(i,j) = <v(i), w> */
             lis_vector_dot(v[i], w, &h[i + j * ss]);
             /* w = w - h(i,j) * v(i) */
             lis_vector_axpy(-h[i + j * ss], v[i], w);
         }
+        lis_vector_nrm2(w, &nrm_after);
 
-        /* h(j+1,j) = ||w||_2 */
-        lis_vector_nrm2(w, (LIS_REAL*)&h[j + 1 + j * ss]);
+        if(nrm_after > 0.0 &&
+           nrm_after < LIS_EAI_REORTH_THRESHOLD * nrm_before) {
+            for(i = 0; i <= j; i++) {
+                lis_vector_dot(v[i], w, &correction);
+                h[i + j * ss] += correction;
+                lis_vector_axpy(-correction, v[i], w);
+            }
+            lis_vector_nrm2(w, &nrm_after);
+        }
 
-        /* convergence check */
+        if(!lis_esolver_is_finite_scalar((LIS_SCALAR)nrm_after)) {
+            LIS_SETERR(LIS_BREAKDOWN, "non-finite generalized Arnoldi Hessenberg norm\n");
+            esolver->retcode = LIS_BREAKDOWN;
+            lis_precon_destroy(precon);
+            lis_solver_destroy(solver);
+            lis_free(h);
+            lis_free(hq);
+            lis_free(hr);
+            LIS_DEBUG_FUNC_OUT;
+            return LIS_BREAKDOWN;
+        }
+
+        /*
+         * The final subdiagonal entry is outside the ss-by-ss
+         * Hessenberg matrix and no v(ss) is required.
+         */
+        if(j == ss - 1) break;
+
+        h[j + 1 + j * ss] = nrm_after;
+
+        /* convergence check / happy breakdown */
         if(fabs(h[j + 1 + j * ss]) < tol) break;
 
-        /* v(j+1) = w / h(j,j-1) */
+        if(!lis_esolver_is_valid_denominator(h[j + 1 + j * ss])) {
+            LIS_SETERR(LIS_BREAKDOWN, "invalid generalized Arnoldi Hessenberg denominator\n");
+            esolver->retcode = LIS_BREAKDOWN;
+            lis_precon_destroy(precon);
+            lis_solver_destroy(solver);
+            lis_free(h);
+            lis_free(hq);
+            lis_free(hr);
+            LIS_DEBUG_FUNC_OUT;
+            return LIS_BREAKDOWN;
+        }
+
+        /* v(j+1) = w / h(j+1,j) */
         lis_vector_scale(1 / h[j + 1 + j * ss], w);
         lis_vector_copy(w, v[j + 1]);
     }
@@ -572,7 +743,7 @@ LIS_INT lis_egai(LIS_ESOLVER esolver) {
         i = i + 1;
 
         /* eigenvalues on the diagonal of H */
-        if(fabs(h[i + (i - 1) * ss]) < tol) {
+        if(i == ss || fabs(h[i + (i - 1) * ss]) < tol) {
             if(output) {
                 lis_printf(comm, "Generalized Arnoldi: mode number              = %D\n", i - 1);
 #ifdef _COMPLEX
@@ -619,11 +790,22 @@ LIS_INT lis_egai(LIS_ESOLVER esolver) {
     }
     lis_printf(comm, "Generalized Arnoldi: elapsed time         = %e sec.\n\n", time);
 
-    if(rval) return LIS_SUCCESS;
+    if(rval) {
+        lis_free(h);
+        lis_free(hq);
+        lis_free(hr);
+        lis_precon_destroy(precon);
+        lis_solver_destroy(solver);
+        LIS_DEBUG_FUNC_OUT;
+        return LIS_SUCCESS;
+    }
 
-    if(output) { lis_printf(comm, "computing refined eigenpairs using inner eigensolver:\n\n"); }
+    if(output) {
+        lis_printf(comm, "computing refined eigenpairs using inner eigensolver:\n\n");
+    }
 
-    lis_esolver_create(&esolver2);
+    err = lis_esolver_create(&esolver2);
+    if(err) goto callback_failure;
     esolver2->options[LIS_EOPTIONS_ESOLVER] = nigesolver;
     esolver2->options[LIS_EOPTIONS_SUBSPACE] = 1;
     esolver2->options[LIS_EOPTIONS_MAXITER] = emaxiter;
@@ -632,21 +814,55 @@ LIS_INT lis_egai(LIS_ESOLVER esolver) {
 
     /* compute refined (real) eigenpairs */
 
+    final_status = LIS_SUCCESS;
     for(i = 0; i < ss; i++) {
-        lis_vector_duplicate(A, &esolver->evector[i]);
+        err = lis_vector_duplicate(A, &esolver->evector[i]);
+        if(err) {
+            lis_esolver_destroy(esolver2);
+            goto callback_failure;
+        }
         esolver2->ishift = esolver->evalue[i];
-        lis_gesolve(A, B, esolver->evector[i], &evalue, esolver2);
+        err = lis_gesolve(A, B, esolver->evector[i], &evalue, esolver2);
+        if(!err && lis_callback_scope_status()) err = lis_callback_scope_status();
+        if(!err && esolver2->retcode != LIS_SUCCESS &&
+           esolver2->retcode != LIS_MAXITER && esolver2->retcode != LIS_BREAKDOWN)
+            err = esolver2->retcode;
+        if(err) {
+            lis_esolver_destroy(esolver2);
+            goto callback_failure;
+        }
         lis_esolver_work_destroy(esolver2);
         esolver->evalue[i] = evalue;
         esolver->iter[i] = esolver2->iter[0];
-        esolver->resid[i] = esolver2->resid[0];
+
+        err = lis_esolver_generalized_residual(
+            A, B, esolver->evector[i], esolver->evalue[i],
+            w, y, v[0], &cert_resid
+        );
+        if(err) {
+            esolver->retcode = err;
+            lis_esolver_destroy(esolver2);
+            lis_free(h);
+            lis_free(hq);
+            lis_free(hr);
+            lis_precon_destroy(precon);
+            lis_solver_destroy(solver);
+            LIS_DEBUG_FUNC_OUT;
+            return err;
+        }
+
+        esolver->resid[i] = cert_resid;
+        if(cert_resid > tol && final_status == LIS_SUCCESS)
+            final_status = LIS_MAXITER;
 
         if(i == 0) {
             evalue0 = esolver->evalue[0];
             iter0 = esolver2->iter[0];
-            resid0 = esolver2->resid[0];
+            resid0 = esolver->resid[0];
             if(output & LIS_EPRINT_MEM) {
-                for(ic = 0; ic < iter0 + 1; ic++) { esolver->rhistory[ic] = esolver2->rhistory[ic]; }
+                for(ic = 0; ic < iter0 + 1; ic++) {
+                    esolver->rhistory[ic] = esolver2->rhistory[ic];
+                }
             }
             esolver->time = esolver2->time;
             esolver->ptime += esolver2->ptime;
@@ -664,7 +880,7 @@ LIS_INT lis_egai(LIS_ESOLVER esolver) {
 #endif
             lis_printf(comm, "Generalized Arnoldi: elapsed time         = %e sec.\n", esolver2->time);
             lis_printf(comm, "Generalized Arnoldi: number of iterations = %D\n", esolver2->iter[0]);
-            lis_printf(comm, "Generalized Arnoldi: relative residual    = %e\n\n", (double)esolver2->resid[0]);
+            lis_printf(comm, "Generalized Arnoldi: relative residual    = %e\n\n", (double)esolver->resid[i]);
         }
     }
 
@@ -680,5 +896,18 @@ LIS_INT lis_egai(LIS_ESOLVER esolver) {
     lis_solver_destroy(solver);
 
     LIS_DEBUG_FUNC_OUT;
-    return LIS_SUCCESS;
+    esolver->retcode = final_status;
+    return final_status;
+callback_failure:
+    esolver->retcode = err;
+    esolver->iter[0] = 0;
+    esolver->resid[0] = NAN;
+    esolver->evalue[0] = (LIS_SCALAR)NAN;
+    if(precon) lis_precon_destroy(precon);
+    if(solver) lis_solver_destroy(solver);
+    if(h) lis_free(h);
+    if(hq) lis_free(hq);
+    if(hr) lis_free(hr);
+    LIS_DEBUG_FUNC_OUT;
+    return err;
 }

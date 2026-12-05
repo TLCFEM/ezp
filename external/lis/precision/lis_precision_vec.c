@@ -32,8 +32,8 @@
 #endif
 #endif
 
-#include <math.h>
 #include <stdio.h>
+#include <math.h>
 #ifdef USE_SSE2
 #include <emmintrin.h>
 #endif
@@ -826,7 +826,7 @@ LIS_INT lis_reduce_mp(LIS_COMMTABLE commtable, LIS_VECTOR X) {
         is = commtable->export_ptr[neib];
         inum = commtable->export_ptr[neib + 1] - is;
         for(i = 0; i < inum; i++) {
-            /*x[commtable->export_index[i]] += ws[i];*/
+/*x[commtable->export_index[i]] += ws[i];*/
 #ifndef USE_SSE2
             LIS_QUAD_ADD(x[commtable->export_index[is + i]], xl[commtable->export_index[is + i]], x[commtable->export_index[is + i]], xl[commtable->export_index[is + i]], ws[is * 2 + i], ws[is * 2 + inum + i]);
 #else

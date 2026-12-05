@@ -37,8 +37,8 @@
 #ifdef HAVE_MALLOC_H
 #include <malloc.h>
 #endif
-#include <stdarg.h>
 #include <string.h>
+#include <stdarg.h>
 #ifdef _OPENMP
 #include <omp.h>
 #endif
@@ -55,7 +55,6 @@
 
 #undef __FUNC__
 #define __FUNC__ "lis_precon_create_is"
-
 LIS_INT lis_precon_create_is(LIS_SOLVER solver, LIS_PRECON precon) {
     LIS_INT err;
     LIS_INT k, nsol;
@@ -88,7 +87,9 @@ LIS_INT lis_precon_create_is(LIS_SOLVER solver, LIS_PRECON precon) {
             lis_free(B);
         }
         err = lis_matrix_split(solver->A);
-        if(err) { return err; }
+        if(err) {
+            return err;
+        }
         LIS_DEBUG_FUNC_OUT;
         return LIS_SUCCESS;
     }
@@ -100,7 +101,9 @@ LIS_INT lis_precon_create_is(LIS_SOLVER solver, LIS_PRECON precon) {
     switch(solver->A->matrix_type) {
     case LIS_MATRIX_CSR:
         err = lis_matrix_split(solver->A);
-        if(err) { return err; }
+        if(err) {
+            return err;
+        }
         err = lis_precon_create_is_csr(solver, precon);
         break;
     default:
@@ -120,7 +123,9 @@ LIS_INT lis_precon_create_is(LIS_SOLVER solver, LIS_PRECON precon) {
         if(err) return err;
         lis_free(B);
         err = lis_matrix_split(solver->A);
-        if(err) { return err; }
+        if(err) {
+            return err;
+        }
         err = lis_precon_create_is_csr(solver, precon);
         break;
     }
@@ -135,7 +140,6 @@ LIS_INT lis_precon_create_is(LIS_SOLVER solver, LIS_PRECON precon) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_precon_create_is_csr"
-
 LIS_INT lis_precon_create_is_csr(LIS_SOLVER solver, LIS_PRECON precon) {
     LIS_INT i, j, k, m;
     LIS_INT n, gn, ja, jj, jb, jcol, jpos, err;
@@ -212,8 +216,12 @@ LIS_INT lis_precon_create_is_csr(LIS_SOLVER solver, LIS_PRECON precon) {
                 if(jpos == 0) {
                     iw2[k++] = jcol;
                     iw[jcol] = k;
-                    if(jcol < i) { nnzl++; }
-                    else if(jcol > i) { nnzu++; }
+                    if(jcol < i) {
+                        nnzl++;
+                    }
+                    else if(jcol > i) {
+                        nnzu++;
+                    }
                 }
             }
             jpos = iw[jj];
@@ -234,7 +242,9 @@ LIS_INT lis_precon_create_is_csr(LIS_SOLVER solver, LIS_PRECON precon) {
         }
         lptr[i + 1] = nnzl;
         uptr[i + 1] = nnzu;
-        for(j = 0; j < k; j++) { iw[iw2[j]] = 0; }
+        for(j = 0; j < k; j++) {
+            iw[iw2[j]] = 0;
+        }
     }
 
     lptr[0] = 0;
@@ -296,7 +306,9 @@ LIS_INT lis_precon_create_is_csr(LIS_SOLVER solver, LIS_PRECON precon) {
                         lvalue[kl++] = val * A->L->value[jb];
                         iw[jcol] = kl;
                     }
-                    else { lvalue[jpos - 1] += val * A->L->value[jb]; }
+                    else {
+                        lvalue[jpos - 1] += val * A->L->value[jb];
+                    }
                 }
                 else if(jcol > i) {
                     jpos = iw[jcol];
@@ -305,9 +317,13 @@ LIS_INT lis_precon_create_is_csr(LIS_SOLVER solver, LIS_PRECON precon) {
                         uvalue[ku++] = val * A->L->value[jb];
                         iw[jcol] = ku;
                     }
-                    else { uvalue[jpos - 1] += val * A->L->value[jb]; }
+                    else {
+                        uvalue[jpos - 1] += val * A->L->value[jb];
+                    }
                 }
-                else { diag[i] += val * A->L->value[jb]; }
+                else {
+                    diag[i] += val * A->L->value[jb];
+                }
             }
             jpos = iw[jj];
             if(jpos == 0) {
@@ -315,7 +331,9 @@ LIS_INT lis_precon_create_is_csr(LIS_SOLVER solver, LIS_PRECON precon) {
                 uvalue[ku++] = val * A->D->value[jj];
                 iw[jj] = ku;
             }
-            else { uvalue[jpos - 1] += val * A->D->value[jj]; }
+            else {
+                uvalue[jpos - 1] += val * A->D->value[jj];
+            }
             for(jb = A->U->ptr[jj]; jb < A->U->ptr[jj + 1]; jb++) {
                 jcol = A->U->index[jb];
                 jpos = iw[jcol];
@@ -324,11 +342,17 @@ LIS_INT lis_precon_create_is_csr(LIS_SOLVER solver, LIS_PRECON precon) {
                     uvalue[ku++] = val * A->U->value[jb];
                     iw[jcol] = ku;
                 }
-                else { uvalue[jpos - 1] += val * A->U->value[jb]; }
+                else {
+                    uvalue[jpos - 1] += val * A->U->value[jb];
+                }
             }
         }
-        for(j = lptr[i]; j < kl; j++) { iw[lindex[j]] = 0; }
-        for(j = uptr[i]; j < ku; j++) { iw[uindex[j]] = 0; }
+        for(j = lptr[i]; j < kl; j++) {
+            iw[lindex[j]] = 0;
+        }
+        for(j = uptr[i]; j < ku; j++) {
+            iw[uindex[j]] = 0;
+        }
         pb->value[i] = t;
     }
     lis_matrix_setDLU_csr(lptr[n], uptr[n], diag, lptr, lindex, lvalue, uptr, uindex, uvalue, P);
@@ -347,7 +371,6 @@ LIS_INT lis_precon_create_is_csr(LIS_SOLVER solver, LIS_PRECON precon) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_psolve_is"
-
 LIS_INT lis_psolve_is(LIS_SOLVER solver, LIS_VECTOR X, LIS_VECTOR Y) {
     LIS_MATRIX A;
     LIS_INT i, j, jj, n, m;
@@ -395,7 +418,6 @@ LIS_INT lis_psolve_is(LIS_SOLVER solver, LIS_VECTOR X, LIS_VECTOR Y) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_psolveh_is"
-
 LIS_INT lis_psolveh_is(LIS_SOLVER solver, LIS_VECTOR X, LIS_VECTOR Y) {
     LIS_MATRIX A;
     LIS_INT i, j, jj, n, m, np;
@@ -451,7 +473,9 @@ LIS_INT lis_psolveh_is(LIS_SOLVER solver, LIS_VECTOR X, LIS_VECTOR Y) {
     }
     lis_free(tmp);
 #else
-    for(i = 0; i < np; i++) { y[i] = x[i]; }
+    for(i = 0; i < np; i++) {
+        y[i] = x[i];
+    }
     for(i = 0; i < n; i++) {
         t = x[i];
         for(j = A->U->ptr[i]; j < _min(A->U->ptr[i] + m, A->U->ptr[i + 1]); j++) {
