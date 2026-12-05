@@ -37,8 +37,8 @@
 #ifdef HAVE_MALLOC_H
 #include <malloc.h>
 #endif
-#include <stdarg.h>
 #include <string.h>
+#include <stdarg.h>
 #ifdef _OPENMP
 #include <omp.h>
 #endif
@@ -49,7 +49,6 @@
 
 #undef __FUNC__
 #define __FUNC__ "lis_matrix_ilu_create"
-
 LIS_INT lis_matrix_ilu_create(LIS_INT n, LIS_INT bs, LIS_MATRIX_ILU* A) {
     LIS_INT i;
     LIS_INT* nnz;
@@ -71,11 +70,16 @@ LIS_INT lis_matrix_ilu_create(LIS_INT n, LIS_INT bs, LIS_MATRIX_ILU* A) {
     nnz = (LIS_INT*)lis_malloc(n * sizeof(LIS_INT), "lis_matrix_ilu_create::nnz");
     if(nnz == NULL) {
         LIS_SETERR_MEM(n * sizeof(LIS_INT));
+        lis_free(*A);
+        *A = NULL;
         return LIS_OUT_OF_MEMORY;
     }
     index = (LIS_INT**)lis_malloc(n * sizeof(LIS_INT*), "lis_matrix_ilu_create::index");
     if(index == NULL) {
         LIS_SETERR_MEM(n * sizeof(LIS_INT*));
+        lis_free(nnz);
+        lis_free(*A);
+        *A = NULL;
         return LIS_OUT_OF_MEMORY;
     }
 
@@ -102,7 +106,6 @@ LIS_INT lis_matrix_ilu_create(LIS_INT n, LIS_INT bs, LIS_MATRIX_ILU* A) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_matrix_ilu_setCR"
-
 LIS_INT lis_matrix_ilu_setCR(LIS_MATRIX_ILU A) {
     LIS_INT n;
     LIS_SCALAR** value;
@@ -124,7 +127,6 @@ LIS_INT lis_matrix_ilu_setCR(LIS_MATRIX_ILU A) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_matrix_ilu_setVR"
-
 LIS_INT lis_matrix_ilu_setVR(LIS_MATRIX_ILU A) {
     LIS_INT n;
     LIS_INT* bsz;
@@ -141,6 +143,7 @@ LIS_INT lis_matrix_ilu_setVR(LIS_MATRIX_ILU A) {
     values = (LIS_SCALAR***)lis_malloc(n * sizeof(LIS_SCALAR**), "lis_matrix_ilu_setVR::values");
     if(values == NULL) {
         LIS_SETERR_MEM(n * sizeof(LIS_SCALAR*));
+        lis_free(bsz);
         return LIS_OUT_OF_MEMORY;
     }
 
@@ -153,7 +156,6 @@ LIS_INT lis_matrix_ilu_setVR(LIS_MATRIX_ILU A) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_matrix_ilu_destroy"
-
 LIS_INT lis_matrix_ilu_destroy(LIS_MATRIX_ILU A) {
     LIS_INT i, j;
 
@@ -163,7 +165,9 @@ LIS_INT lis_matrix_ilu_destroy(LIS_MATRIX_ILU A) {
         if(A->bsz) {
             for(i = 0; i < A->n; i++) {
                 free(A->index[i]);
-                for(j = 0; j < A->nnz[i]; j++) { free(A->values[i][j]); }
+                for(j = 0; j < A->nnz[i]; j++) {
+                    free(A->values[i][j]);
+                }
                 if(A->nnz[i] > 0) free(A->values[i]);
             }
             lis_free2(5, A->bsz, A->nnz, A->index, A->values, A->nnz_ma);
@@ -186,7 +190,6 @@ LIS_INT lis_matrix_ilu_destroy(LIS_MATRIX_ILU A) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_matrix_ilu_create"
-
 LIS_INT lis_matrix_ilu_premalloc(LIS_INT nnzrow, LIS_MATRIX_ILU A) {
     LIS_INT i, n;
     LIS_INT* nnz_ma;
@@ -228,7 +231,6 @@ LIS_INT lis_matrix_ilu_premalloc(LIS_INT nnzrow, LIS_MATRIX_ILU A) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_matrix_ilu_realloc"
-
 LIS_INT lis_matrix_ilu_realloc(LIS_INT row, LIS_INT nnz, LIS_MATRIX_ILU A) {
     LIS_DEBUG_FUNC_IN;
 
@@ -249,7 +251,6 @@ LIS_INT lis_matrix_ilu_realloc(LIS_INT row, LIS_INT nnz, LIS_MATRIX_ILU A) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_matvech_ilu"
-
 LIS_INT lis_matvech_ilu(LIS_MATRIX A, LIS_MATRIX_ILU LU, LIS_VECTOR X, LIS_VECTOR Y) {
     LIS_INT i, j, jj, n;
     LIS_SCALAR t, *x;
@@ -342,7 +343,6 @@ LIS_INT lis_matvech_ilu(LIS_MATRIX A, LIS_MATRIX_ILU LU, LIS_VECTOR X, LIS_VECTO
 
 #undef __FUNC__
 #define __FUNC__ "lis_matvec_ilu"
-
 LIS_INT lis_matvec_ilu(LIS_MATRIX A, LIS_MATRIX_ILU LU, LIS_VECTOR X, LIS_VECTOR Y) {
     LIS_INT i, j, jj, n, np;
     LIS_SCALAR* x;
@@ -399,7 +399,9 @@ LIS_INT lis_matvec_ilu(LIS_MATRIX A, LIS_MATRIX_ILU LU, LIS_VECTOR X, LIS_VECTOR
         }
         lis_free(w);
 #else
-        for(i = 0; i < np; i++) { Y->value[i] = 0.0; }
+        for(i = 0; i < np; i++) {
+            Y->value[i] = 0.0;
+        }
         for(i = 0; i < n; i++) {
             for(j = 0; j < LU->nnz[i]; j++) {
                 jj = LU->index[i][j];

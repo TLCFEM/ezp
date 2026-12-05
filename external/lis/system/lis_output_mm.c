@@ -37,8 +37,8 @@
 #ifdef HAVE_MALLOC_H
 #include <malloc.h>
 #endif
-#include <stdarg.h>
 #include <string.h>
+#include <stdarg.h>
 #ifdef _OPENMP
 #include <omp.h>
 #endif
@@ -359,8 +359,12 @@ LIS_INT lis_output_mm_header(LIS_MATRIX A, LIS_VECTOR b, LIS_VECTOR x, LIS_INT f
     endian = 1;
     endian = *(char*)&endian;
 
-    if(format == LIS_FMT_MM) { *file = fopen(path, "w"); }
-    else { *file = fopen(path, "wb"); }
+    if(format == LIS_FMT_MM) {
+        *file = fopen(path, "w");
+    }
+    else {
+        *file = fopen(path, "wb");
+    }
     if(file == NULL) {
         LIS_SETERR1(LIS_ERR_FILE_IO, "cannot open file %s\n", path);
         return LIS_ERR_FILE_IO;
@@ -615,7 +619,6 @@ LIS_INT lis_output_mm_csr(LIS_MATRIX A, LIS_VECTOR b, LIS_VECTOR x, LIS_INT form
 
 #undef __FUNC__
 #define __FUNC__ "lis_output_mm_csc"
-
 LIS_INT lis_output_mm_csc(LIS_MATRIX A, LIS_VECTOR b, LIS_VECTOR x, LIS_INT format, char* path) {
     LIS_INT err;
 

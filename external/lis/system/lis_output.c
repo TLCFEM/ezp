@@ -37,8 +37,8 @@
 #ifdef HAVE_MALLOC_H
 #include <malloc.h>
 #endif
-#include <stdarg.h>
 #include <string.h>
+#include <stdarg.h>
 #ifdef _OPENMP
 #include <omp.h>
 #endif
@@ -60,7 +60,6 @@
 
 #undef __FUNC__
 #define __FUNC__ "lis_output"
-
 LIS_INT lis_output(LIS_MATRIX A, LIS_VECTOR b, LIS_VECTOR x, LIS_INT format, char* path) {
     LIS_INT err;
     LIS_MATRIX B;
@@ -96,7 +95,6 @@ LIS_INT lis_output(LIS_MATRIX A, LIS_VECTOR b, LIS_VECTOR x, LIS_INT format, cha
 
 #undef __FUNC__
 #define __FUNC__ "lis_output"
-
 LIS_INT lis_output_matrix(LIS_MATRIX A, LIS_INT format, char* path) {
     LIS_INT err;
     LIS_MATRIX B;
@@ -139,7 +137,6 @@ LIS_INT lis_output_matrix(LIS_MATRIX A, LIS_INT format, char* path) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_output_vector"
-
 LIS_INT lis_output_vector(LIS_VECTOR v, LIS_INT format, char* filename) {
     LIS_INT err;
 
@@ -173,7 +170,6 @@ LIS_INT lis_output_vector(LIS_VECTOR v, LIS_INT format, char* filename) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_output_vector_plain"
-
 LIS_INT lis_output_vector_plain(LIS_VECTOR v, char* path) {
     LIS_INT n, i;
 #ifdef USE_MPI
@@ -259,7 +255,6 @@ LIS_INT lis_output_vector_plain(LIS_VECTOR v, char* path) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_output_vector_mm"
-
 LIS_INT lis_output_vector_mm(LIS_VECTOR v, char* path) {
     LIS_INT i, n, is;
 #ifdef USE_MPI
@@ -358,7 +353,9 @@ LIS_INT lis_output_vector_mm(LIS_VECTOR v, char* path) {
         return LIS_ERR_FILE_IO;
     }
 
-    if(v->intvalue) { fprintf(file, "%%%%MatrixMarket vector coordinate integer general\n"); }
+    if(v->intvalue) {
+        fprintf(file, "%%%%MatrixMarket vector coordinate integer general\n");
+    }
     else {
 #ifdef _COMPLEX
         fprintf(file, "%%%%MatrixMarket vector coordinate complex general\n");
@@ -406,7 +403,6 @@ LIS_INT lis_output_vector_mm(LIS_VECTOR v, char* path) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_output_vector_lis_ascii"
-
 LIS_INT lis_output_vector_lis_ascii(LIS_VECTOR v, char* path) {
     LIS_INT i, n;
 #ifdef USE_MPI
@@ -528,7 +524,6 @@ LIS_INT lis_output_vector_lis_ascii(LIS_VECTOR v, char* path) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_solver_output_rhistory"
-
 LIS_INT lis_solver_output_rhistory(LIS_SOLVER solver, char* filename) {
     LIS_INT i, maxiter;
 #ifdef USE_MPI
@@ -539,7 +534,9 @@ LIS_INT lis_solver_output_rhistory(LIS_SOLVER solver, char* filename) {
     LIS_DEBUG_FUNC_IN;
 
     maxiter = solver->iter + 1;
-    if(solver->retcode != LIS_SUCCESS) { maxiter--; }
+    if(solver->retcode != LIS_SUCCESS) {
+        maxiter--;
+    }
 #ifdef USE_MPI
     if(solver->rhistory == NULL) {
         LIS_SETERR(LIS_FAILS, "residual history is empty\n");
@@ -578,7 +575,9 @@ LIS_INT lis_solver_output_rhistory(LIS_SOLVER solver, char* filename) {
         LIS_SETERR1(LIS_ERR_FILE_IO, "cannot open file %s\n", filename);
         return LIS_ERR_FILE_IO;
     }
-    for(i = 0; i < maxiter; i++) { fprintf(file, "%e\n", (double)solver->rhistory[i]); }
+    for(i = 0; i < maxiter; i++) {
+        fprintf(file, "%e\n", (double)solver->rhistory[i]);
+    }
     fclose(file);
     LIS_DEBUG_FUNC_OUT;
     return LIS_SUCCESS;
@@ -587,7 +586,6 @@ LIS_INT lis_solver_output_rhistory(LIS_SOLVER solver, char* filename) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_esolver_output_rhistory"
-
 LIS_INT lis_esolver_output_rhistory(LIS_ESOLVER esolver, char* filename) {
     LIS_INT i, maxiter;
 #ifdef USE_MPI
@@ -598,7 +596,9 @@ LIS_INT lis_esolver_output_rhistory(LIS_ESOLVER esolver, char* filename) {
     LIS_DEBUG_FUNC_IN;
 
     maxiter = esolver->iter[0] + 1;
-    if(esolver->retcode != LIS_SUCCESS) { maxiter--; }
+    if(esolver->retcode != LIS_SUCCESS) {
+        maxiter--;
+    }
 #ifdef USE_MPI
     if(esolver->rhistory == NULL) {
         LIS_SETERR(LIS_FAILS, "eigensolver's residual history is empty\n");
@@ -637,7 +637,9 @@ LIS_INT lis_esolver_output_rhistory(LIS_ESOLVER esolver, char* filename) {
         LIS_SETERR1(LIS_ERR_FILE_IO, "cannot open file %s\n", filename);
         return LIS_ERR_FILE_IO;
     }
-    for(i = 0; i < maxiter; i++) { fprintf(file, "%e\n", (double)esolver->rhistory[i]); }
+    for(i = 0; i < maxiter; i++) {
+        fprintf(file, "%e\n", (double)esolver->rhistory[i]);
+    }
     fclose(file);
     LIS_DEBUG_FUNC_OUT;
     return LIS_SUCCESS;

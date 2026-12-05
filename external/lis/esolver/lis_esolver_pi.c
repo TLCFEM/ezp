@@ -38,8 +38,8 @@
 #include <malloc.h>
 #endif
 #include <math.h>
-#include <stdarg.h>
 #include <string.h>
+#include <stdarg.h>
 #ifdef USE_SSE2
 #include <emmintrin.h>
 #endif
@@ -70,7 +70,6 @@
 #define NWORK 2
 #undef __FUNC__
 #define __FUNC__ "lis_epi_check_params"
-
 LIS_INT lis_epi_check_params(LIS_ESOLVER esolver) {
     LIS_DEBUG_FUNC_IN;
     LIS_DEBUG_FUNC_OUT;
@@ -79,7 +78,6 @@ LIS_INT lis_epi_check_params(LIS_ESOLVER esolver) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_epi_malloc_work"
-
 LIS_INT lis_epi_malloc_work(LIS_ESOLVER esolver) {
     LIS_VECTOR* work;
     LIS_INT i, j, worklen, err;
@@ -118,7 +116,6 @@ LIS_INT lis_epi_malloc_work(LIS_ESOLVER esolver) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_epi"
-
 LIS_INT lis_epi(LIS_ESOLVER esolver) {
     LIS_Comm comm;
     LIS_MATRIX A;
@@ -128,7 +125,8 @@ LIS_INT lis_epi(LIS_ESOLVER esolver) {
     LIS_REAL tol;
     LIS_INT iter, output;
     LIS_SCALAR oshift, ishift;
-    LIS_REAL nrm2, resid;
+    LIS_REAL nrm2, resid, cert_resid;
+    LIS_INT err;
 
     LIS_DEBUG_FUNC_IN;
 
@@ -145,7 +143,9 @@ LIS_INT lis_epi(LIS_ESOLVER esolver) {
 
     A = esolver->A;
     v = esolver->x;
-    if(esolver->options[LIS_EOPTIONS_INITGUESS_ONES]) { lis_vector_set_all(1.0, v); }
+    if(esolver->options[LIS_EOPTIONS_INITGUESS_ONES]) {
+        lis_vector_set_all(1.0, v);
+    }
     y = esolver->work[0];
     q = esolver->work[1];
 
@@ -166,23 +166,91 @@ LIS_INT lis_epi(LIS_ESOLVER esolver) {
 
         /* v = v / ||v||_2 */
         lis_vector_nrm2(v, &nrm2);
+        if(!lis_esolver_is_valid_norm(nrm2)) {
+            LIS_SETERR(LIS_BREAKDOWN, "invalid Power iteration vector norm\n");
+            esolver->retcode = LIS_BREAKDOWN;
+            if(oshift != 0.0)
+                lis_matrix_shift_diagonal(A, -oshift);
+            LIS_DEBUG_FUNC_OUT;
+            return LIS_BREAKDOWN;
+        }
         lis_vector_scale(1.0 / nrm2, v);
 
         /* y = A * v */
-        lis_matvec(A, v, y);
+        err = lis_matvec(A, v, y);
+        if(err) {
+            esolver->retcode = err;
+            esolver->iter[0] = iter - 1;
+            esolver->resid[0] = NAN;
+            esolver->evalue[0] = (LIS_SCALAR)NAN;
+            if(oshift != 0.0) lis_matrix_shift_diagonal(A, -oshift);
+            LIS_DEBUG_FUNC_OUT;
+            return err;
+        }
 
         /* theta = <v,y> */
         lis_vector_dot(v, y, &theta);
+
+        if(!lis_esolver_is_valid_denominator(theta)) {
+            LIS_SETERR(LIS_BREAKDOWN, "invalid Power iteration Rayleigh denominator\n");
+            esolver->retcode = LIS_BREAKDOWN;
+
+            if(oshift != 0.0)
+                lis_matrix_shift_diagonal(A, -oshift);
+
+            LIS_DEBUG_FUNC_OUT;
+            return LIS_BREAKDOWN;
+        }
 
         /* resid = ||y - theta * v||_2 / |theta| */
         lis_vector_axpyz(-theta, v, y, q);
         lis_vector_nrm2(q, &resid);
         resid = resid / fabs(theta);
 
+        if(!isfinite((double)resid)) {
+            LIS_SETERR(LIS_BREAKDOWN, "non-finite Power iteration residual\n");
+            esolver->retcode = LIS_BREAKDOWN;
+
+            if(oshift != 0.0)
+                lis_matrix_shift_diagonal(A, -oshift);
+
+            LIS_DEBUG_FUNC_OUT;
+            return LIS_BREAKDOWN;
+        }
+
         /* v = y */
         lis_vector_copy(y, v);
 
         /* convergence check */
+        if(tol >= resid) {
+            /*
+             * Restore the original problem for physical certification.
+             * Reapply the shift if another iteration is required.
+             */
+            if(oshift != 0.0)
+                lis_matrix_shift_diagonal(A, -oshift);
+
+            err = lis_esolver_standard_residual(
+                A, v, theta + oshift, y, q, &cert_resid
+            );
+
+            if(oshift != 0.0)
+                lis_matrix_shift_diagonal(A, oshift);
+
+            if(err) {
+                esolver->retcode = err;
+                esolver->iter[0] = iter - 1;
+                esolver->resid[0] = NAN;
+                esolver->evalue[0] = (LIS_SCALAR)NAN;
+                if(oshift != 0.0)
+                    lis_matrix_shift_diagonal(A, -oshift);
+                LIS_DEBUG_FUNC_OUT;
+                return err;
+            }
+
+            resid = cert_resid;
+        }
+
         if(output) {
             if(output & LIS_EPRINT_MEM) esolver->rhistory[iter] = resid;
             if(output & LIS_EPRINT_OUT) lis_print_rhistory(comm, iter, resid);
@@ -194,6 +262,14 @@ LIS_INT lis_epi(LIS_ESOLVER esolver) {
             esolver->resid[0] = resid;
             esolver->evalue[0] = theta + oshift;
             lis_vector_nrm2(v, &nrm2);
+            if(!lis_esolver_is_valid_norm(nrm2)) {
+                LIS_SETERR(LIS_BREAKDOWN, "invalid Power iteration vector norm\n");
+                esolver->retcode = LIS_BREAKDOWN;
+                if(oshift != 0.0)
+                    lis_matrix_shift_diagonal(A, -oshift);
+                LIS_DEBUG_FUNC_OUT;
+                return LIS_BREAKDOWN;
+            }
             lis_vector_scale(1.0 / nrm2, v);
             if(oshift != 0.0) lis_matrix_shift_diagonal(A, -oshift);
             LIS_DEBUG_FUNC_OUT;
@@ -206,6 +282,14 @@ LIS_INT lis_epi(LIS_ESOLVER esolver) {
     esolver->resid[0] = resid;
     esolver->evalue[0] = theta + oshift;
     lis_vector_nrm2(v, &nrm2);
+    if(!lis_esolver_is_valid_norm(nrm2)) {
+        LIS_SETERR(LIS_BREAKDOWN, "invalid Power iteration vector norm\n");
+        esolver->retcode = LIS_BREAKDOWN;
+        if(oshift != 0.0)
+            lis_matrix_shift_diagonal(A, -oshift);
+        LIS_DEBUG_FUNC_OUT;
+        return LIS_BREAKDOWN;
+    }
     lis_vector_scale(1.0 / nrm2, v);
     if(oshift != 0.0) lis_matrix_shift_diagonal(A, -oshift);
     LIS_DEBUG_FUNC_OUT;
@@ -235,7 +319,6 @@ LIS_INT lis_epi(LIS_ESOLVER esolver) {
 #define NWORK 3
 #undef __FUNC__
 #define __FUNC__ "lis_egpi_check_params"
-
 LIS_INT lis_egpi_check_params(LIS_ESOLVER esolver) {
     LIS_DEBUG_FUNC_IN;
     LIS_DEBUG_FUNC_OUT;
@@ -244,7 +327,6 @@ LIS_INT lis_egpi_check_params(LIS_ESOLVER esolver) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_egpi_malloc_work"
-
 LIS_INT lis_egpi_malloc_work(LIS_ESOLVER esolver) {
     LIS_VECTOR* work;
     LIS_INT i, j, worklen, err;
@@ -283,22 +365,21 @@ LIS_INT lis_egpi_malloc_work(LIS_ESOLVER esolver) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_egpi"
-
 LIS_INT lis_egpi(LIS_ESOLVER esolver) {
     LIS_Comm comm;
-    LIS_MATRIX A, B;
+    LIS_MATRIX A, B, Aop;
     LIS_VECTOR w, v, y, q;
     LIS_SCALAR eta, theta;
     LIS_INT emaxiter;
     LIS_REAL tol;
     LIS_INT iter, iter2, output;
     LIS_SCALAR oshift, ishift;
-    LIS_REAL nrm2, resid;
-    LIS_SOLVER solver;
+    LIS_REAL nrm2, resid, cert_resid;
+    LIS_SOLVER solver = NULL;
     double time, itime, ptime, p_c_time, p_i_time;
 
     LIS_INT err;
-    LIS_PRECON precon;
+    LIS_PRECON precon = NULL;
     LIS_INT nsol, precon_type;
     char solvername[128], preconname[128];
 
@@ -315,16 +396,18 @@ LIS_INT lis_egpi(LIS_ESOLVER esolver) {
     oshift = esolver->params[LIS_EPARAMS_SHIFT - LIS_EOPTIONS_LEN];
 #endif
 
+    Aop = NULL;
     A = esolver->A;
     B = esolver->B;
     v = esolver->x;
-    if(esolver->options[LIS_EOPTIONS_INITGUESS_ONES]) { lis_vector_set_all(1.0, v); }
+    if(esolver->options[LIS_EOPTIONS_INITGUESS_ONES]) {
+        lis_vector_set_all(1.0, v);
+    }
     w = esolver->work[0];
     y = esolver->work[1];
     q = esolver->work[2];
 
     if(esolver->ishift != 0.0) oshift = esolver->ishift;
-    if(oshift != 0.0) lis_matrix_shift_matrix(A, B, oshift);
 
     if(output) {
 #ifdef _COMPLEX
@@ -334,14 +417,40 @@ LIS_INT lis_egpi(LIS_ESOLVER esolver) {
 #endif
     }
 
-    lis_solver_create(&solver);
-    lis_solver_set_option("-i bicg -p none", solver);
+    err = lis_solver_create(&solver);
+    if(err) {
+        if(solver) lis_solver_destroy(solver);
+        if(Aop) lis_matrix_destroy(Aop);
+        LIS_DEBUG_FUNC_OUT;
+        return err;
+    }
+    err = lis_solver_set_option("-i bicg -p none", solver);
+    if(err) {
+        if(solver) lis_solver_destroy(solver);
+        if(Aop) lis_matrix_destroy(Aop);
+        LIS_DEBUG_FUNC_OUT;
+        return err;
+    }
     err = lis_solver_set_optionC(solver);
-    CHKERR(err);
+    if(err) {
+        if(solver) lis_solver_destroy(solver);
+        if(Aop) lis_matrix_destroy(Aop);
+        LIS_DEBUG_FUNC_OUT;
+        return err;
+    }
     lis_solver_get_solver(solver, &nsol);
     lis_solver_get_precon(solver, &precon_type);
     lis_solver_get_solvername(nsol, solvername);
     lis_solver_get_preconname(precon_type, preconname);
+
+    if(oshift != 0.0) {
+        err = lis_matrix_create_operator(1.0, esolver->A, -oshift, B, &Aop);
+        if(err) {
+            lis_solver_destroy(solver);
+            return err;
+        }
+        A = Aop;
+    }
     if(output) {
         lis_printf(comm, "linear solver         : %s\n", solvername);
         lis_printf(comm, "preconditioner        : %s\n", preconname);
@@ -353,6 +462,8 @@ LIS_INT lis_egpi(LIS_ESOLVER esolver) {
     if(err) {
         lis_solver_work_destroy(solver);
         solver->retcode = err;
+        lis_solver_destroy(solver);
+        if(Aop) lis_matrix_destroy(Aop);
         return err;
     }
 
@@ -362,22 +473,76 @@ LIS_INT lis_egpi(LIS_ESOLVER esolver) {
 
         /* v = v / ||v||_2 */
         lis_vector_nrm2(v, &nrm2);
+        if(!lis_esolver_is_valid_norm(nrm2)) {
+            LIS_SETERR(LIS_BREAKDOWN, "invalid generalized Power vector norm\n");
+            esolver->retcode = LIS_BREAKDOWN;
+            lis_precon_destroy(precon);
+            lis_solver_destroy(solver);
+            if(Aop) lis_matrix_destroy(Aop);
+            LIS_DEBUG_FUNC_OUT;
+            return LIS_BREAKDOWN;
+        }
         lis_vector_scale(1.0 / nrm2, v);
 
         /* w = A * v */
-        lis_matvec(A, v, w);
+        err = lis_matvec(A, v, w);
+        if(err) {
+            esolver->retcode = err;
+            esolver->iter[0] = iter - 1;
+            esolver->resid[0] = NAN;
+            esolver->evalue[0] = (LIS_SCALAR)NAN;
+            lis_precon_destroy(precon);
+            lis_solver_destroy(solver);
+            if(Aop) lis_matrix_destroy(Aop);
+            LIS_DEBUG_FUNC_OUT;
+            return err;
+        }
 
         /* v = v / <v,w>^1/2, w = w / <v,w>^1/2 */
         lis_vector_dot(v, w, &eta);
+
+        if(!lis_esolver_is_finite_scalar(eta)) {
+            LIS_SETERR(LIS_BREAKDOWN, "non-finite generalized Power normalization product\n");
+            esolver->retcode = LIS_BREAKDOWN;
+            lis_precon_destroy(precon);
+            lis_solver_destroy(solver);
+            if(Aop) lis_matrix_destroy(Aop);
+            LIS_DEBUG_FUNC_OUT;
+            return LIS_BREAKDOWN;
+        }
+
         eta = sqrt(eta);
+
+        if(!lis_esolver_is_valid_denominator(eta)) {
+            LIS_SETERR(LIS_BREAKDOWN, "invalid generalized Power normalization factor\n");
+            esolver->retcode = LIS_BREAKDOWN;
+            lis_precon_destroy(precon);
+            lis_solver_destroy(solver);
+            if(Aop) lis_matrix_destroy(Aop);
+            LIS_DEBUG_FUNC_OUT;
+            return LIS_BREAKDOWN;
+        }
+
         lis_vector_scale(1.0 / eta, v);
         lis_vector_scale(1.0 / eta, w);
 
         /* y = B^-1 * w */
         err = lis_solve_kernel(B, w, y, solver, precon);
+        if(!err) {
+            lis_solver_get_status(solver, &err);
+            /* Preserve the legacy numerical-status policy for built-in operators. */
+            if(lis_callback_scope_status()) err = lis_callback_scope_status();
+            else if(B->matrix_type != LIS_MATRIX_USER && B->matrix_type != LIS_MATRIX_OPERATOR && solver->options[LIS_OPTIONS_PRECON] < LIS_PRECON_TYPE_USERDEF && (err == LIS_MAXITER || err == LIS_BREAKDOWN)) err = LIS_SUCCESS;
+        }
         if(err) {
-            lis_solver_work_destroy(solver);
-            solver->retcode = err;
+            esolver->retcode = err;
+            esolver->iter[0] = iter - 1;
+            esolver->resid[0] = NAN;
+            esolver->evalue[0] = (LIS_SCALAR)NAN;
+            lis_precon_destroy(precon);
+            lis_solver_destroy(solver);
+            if(Aop) lis_matrix_destroy(Aop);
+            LIS_DEBUG_FUNC_OUT;
             return err;
         }
         lis_solver_get_iter(solver, &iter2);
@@ -385,10 +550,30 @@ LIS_INT lis_egpi(LIS_ESOLVER esolver) {
         /* theta = <w,y> */
         lis_vector_dot(w, y, &theta);
 
+        if(!lis_esolver_is_valid_denominator(theta)) {
+            LIS_SETERR(LIS_BREAKDOWN, "invalid generalized Power Rayleigh denominator\n");
+            esolver->retcode = LIS_BREAKDOWN;
+            lis_precon_destroy(precon);
+            lis_solver_destroy(solver);
+            if(Aop) lis_matrix_destroy(Aop);
+            LIS_DEBUG_FUNC_OUT;
+            return LIS_BREAKDOWN;
+        }
+
         /* resid = ||y - theta * v||_2 / |theta| */
         lis_vector_axpyz(-theta, v, y, q);
         lis_vector_nrm2(q, &resid);
         resid = resid / fabs(theta);
+
+        if(!isfinite((double)resid)) {
+            LIS_SETERR(LIS_BREAKDOWN, "non-finite generalized Power residual\n");
+            esolver->retcode = LIS_BREAKDOWN;
+            lis_precon_destroy(precon);
+            lis_solver_destroy(solver);
+            if(Aop) lis_matrix_destroy(Aop);
+            LIS_DEBUG_FUNC_OUT;
+            return LIS_BREAKDOWN;
+        }
 
         /* v = y */
         lis_vector_copy(y, v);
@@ -399,6 +584,26 @@ LIS_INT lis_egpi(LIS_ESOLVER esolver) {
         esolver->itime += solver->itime;
         esolver->p_c_time += solver->p_c_time;
         esolver->p_i_time += solver->p_i_time;
+
+        if(tol >= resid) {
+            err = lis_esolver_generalized_residual(
+                esolver->A, B, v, theta + oshift,
+                w, y, q, &cert_resid
+            );
+            if(err) {
+                esolver->retcode = err;
+                esolver->iter[0] = iter - 1;
+                esolver->resid[0] = NAN;
+                esolver->evalue[0] = (LIS_SCALAR)NAN;
+                lis_precon_destroy(precon);
+                lis_solver_destroy(solver);
+                if(Aop) lis_matrix_destroy(Aop);
+                LIS_DEBUG_FUNC_OUT;
+                return err;
+            }
+
+            resid = cert_resid;
+        }
 
         if(output) {
             if(output & LIS_EPRINT_MEM) esolver->rhistory[iter] = resid;
@@ -411,10 +616,19 @@ LIS_INT lis_egpi(LIS_ESOLVER esolver) {
             esolver->resid[0] = resid;
             esolver->evalue[0] = theta + oshift;
             lis_vector_nrm2(v, &nrm2);
+            if(!lis_esolver_is_valid_norm(nrm2)) {
+                LIS_SETERR(LIS_BREAKDOWN, "invalid generalized Power vector norm\n");
+                esolver->retcode = LIS_BREAKDOWN;
+                lis_precon_destroy(precon);
+                lis_solver_destroy(solver);
+                if(Aop) lis_matrix_destroy(Aop);
+                LIS_DEBUG_FUNC_OUT;
+                return LIS_BREAKDOWN;
+            }
             lis_vector_scale(1.0 / nrm2, v);
-            if(oshift != 0.0) lis_matrix_shift_matrix(A, B, -oshift);
             lis_precon_destroy(precon);
             lis_solver_destroy(solver);
+            if(Aop) lis_matrix_destroy(Aop);
             LIS_DEBUG_FUNC_OUT;
             return LIS_SUCCESS;
         }
@@ -427,9 +641,17 @@ LIS_INT lis_egpi(LIS_ESOLVER esolver) {
     esolver->resid[0] = resid;
     esolver->evalue[0] = theta + oshift;
     lis_vector_nrm2(v, &nrm2);
+    if(!lis_esolver_is_valid_norm(nrm2)) {
+        LIS_SETERR(LIS_BREAKDOWN, "invalid generalized Power vector norm\n");
+        esolver->retcode = LIS_BREAKDOWN;
+        lis_solver_destroy(solver);
+        if(Aop) lis_matrix_destroy(Aop);
+        LIS_DEBUG_FUNC_OUT;
+        return LIS_BREAKDOWN;
+    }
     lis_vector_scale(1.0 / nrm2, v);
-    if(oshift != 0.0) lis_matrix_shift_matrix(A, B, -oshift);
     lis_solver_destroy(solver);
+    if(Aop) lis_matrix_destroy(Aop);
     LIS_DEBUG_FUNC_OUT;
     return LIS_MAXITER;
 }

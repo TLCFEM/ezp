@@ -66,7 +66,14 @@ extern LIS_INT lis_matrix_LU_create(LIS_MATRIX A);
 extern LIS_INT lis_matrix_DLU_destroy(LIS_MATRIX Amat);
 extern LIS_INT lis_matrix_unset(LIS_MATRIX A);
 extern LIS_INT lis_matrix_copy_struct(LIS_MATRIX Ain, LIS_MATRIX Aout);
+#ifdef USE_MPI
+/* Internal resize used by MPI symmetric diagonal scaling and OOM tests. */
+extern LIS_INT lis_matrix_scale_expand_diagonal(LIS_MATRIX A, LIS_VECTOR D);
+#endif
 extern LIS_INT lis_matrix_convert_self(LIS_SOLVER solver);
+extern LIS_INT lis_matrix_create_scaled_operator(
+    LIS_MATRIX A, LIS_VECTOR scale, LIS_MATRIX* C
+);
 
 /*******************/
 /* Operations      */
@@ -175,6 +182,8 @@ extern LIS_INT lis_matrix_get_diagonal_bsr(LIS_MATRIX A, LIS_SCALAR d[]);
 extern LIS_INT lis_matrix_scale_bsr(LIS_MATRIX A, LIS_SCALAR d[]);
 extern LIS_INT lis_matrix_scale_symm_bsr(LIS_MATRIX A, LIS_SCALAR d[]);
 extern LIS_INT lis_matrix_bscale_bsr(LIS_MATRIX A, LIS_MATRIX_DIAG D);
+/* Internal ABI-neutral callback lookup; workers snapshot it on row-source init. */
+extern LIS_MATRIX_USER_GET_ROWS_BATCH lis_matrix_user_batch_lookup(LIS_MATRIX A);
 extern LIS_INT lis_matrix_split_bsr(LIS_MATRIX A);
 extern LIS_INT lis_matrix_merge_bsr(LIS_MATRIX A);
 extern LIS_INT lis_matrix_solve_bsr(LIS_MATRIX A, LIS_VECTOR B, LIS_VECTOR X, LIS_INT flag);
@@ -338,6 +347,8 @@ extern LIS_INT lis_matrix_ilu_premalloc(LIS_INT nnzrow, LIS_MATRIX_ILU A);
 extern LIS_INT lis_matrix_ilu_realloc(LIS_INT row, LIS_INT nnz, LIS_MATRIX_ILU A);
 extern LIS_INT lis_matvec_ilu(LIS_MATRIX A, LIS_MATRIX_ILU LU, LIS_VECTOR X, LIS_VECTOR Y);
 extern LIS_INT lis_matvech_ilu(LIS_MATRIX A, LIS_MATRIX_ILU LU, LIS_VECTOR X, LIS_VECTOR Y);
+
+extern LIS_INT lis_matrix_prepare_symm_diag_scaling(LIS_VECTOR D);
 
 #ifdef __cplusplus
 }

@@ -27,7 +27,7 @@
  *
  * @author tlc
  * @date 23/03/2025
- * @version 1.0.0
+ * @version 1.1.0
  * @file lis.hpp
  * @{
  */
@@ -36,270 +36,22 @@
 #define LIS_HPP
 
 #include "abstract/sparse_solver.hpp"
-
 #include <mpl/mpl.hpp>
+#include <lis.h>
 
-using LIS_INT = int_t;
-using LIS_SCALAR = double;
-using LIS_REAL = double;
-using LIS_Comm = MPI_Comm;
+// lis.h exports a few convenience macros that would otherwise leak into user
+// code (and into std::conj in particular).
+#undef _max
+#undef _min
+#undef conj
 
-struct LIS_VECTOR_STRUCT {
-    LIS_INT label;
-    LIS_INT status;
-    LIS_INT precision;
-    LIS_INT gn;
-    LIS_INT n;
-    LIS_INT np;
-    LIS_INT pad;
-    LIS_INT origin;
-    LIS_INT is_copy;
-    LIS_INT is_destroy;
-    LIS_INT is_scaled;
-    LIS_INT my_rank;
-    LIS_INT nprocs;
-    LIS_Comm comm;
-    LIS_INT is;
-    LIS_INT ie;
-    LIS_INT* ranges;
-    LIS_SCALAR* value;
-    LIS_SCALAR* value_lo;
-    LIS_SCALAR* work;
-    LIS_INT intvalue;
-};
+#include <string>
+#include <string_view>
+#include <type_traits>
+#include <vector>
 
-typedef LIS_VECTOR_STRUCT* LIS_VECTOR;
-
-struct LIS_MATRIX_CORE_STRUCT {
-    LIS_INT nnz;
-    LIS_INT ndz;
-    LIS_INT bnr;
-    LIS_INT bnc;
-    LIS_INT nr;
-    LIS_INT nc;
-    LIS_INT bnnz;
-    LIS_INT nnd;
-    LIS_INT maxnzr;
-    LIS_INT* ptr;
-    LIS_INT* row;
-    LIS_INT* col;
-    LIS_INT* index;
-    LIS_INT* bptr;
-    LIS_INT* bindex;
-    LIS_SCALAR* value;
-    LIS_SCALAR* work;
-};
-
-typedef LIS_MATRIX_CORE_STRUCT* LIS_MATRIX_CORE;
-
-struct LIS_MATRIX_DIAG_STRUCT {
-    LIS_INT label;
-    LIS_INT status;
-    LIS_INT precision;
-    LIS_INT gn;
-    LIS_INT n;
-    LIS_INT np;
-    LIS_INT pad;
-    LIS_INT origin;
-    LIS_INT is_copy;
-    LIS_INT is_destroy;
-    LIS_INT is_scaled;
-    LIS_INT my_rank;
-    LIS_INT nprocs;
-    LIS_Comm comm;
-    LIS_INT is;
-    LIS_INT ie;
-    LIS_INT* ranges;
-    LIS_SCALAR* value;
-    LIS_SCALAR* work;
-
-    LIS_INT bn;
-    LIS_INT nr;
-    LIS_INT* bns;
-    LIS_INT* ptr;
-    LIS_SCALAR** v_value;
-};
-
-typedef LIS_MATRIX_DIAG_STRUCT* LIS_MATRIX_DIAG;
-
-struct LIS_COMMTABLE_STRUCT {
-    LIS_Comm comm;
-    LIS_INT pad;
-    LIS_INT neibpetot;
-    LIS_INT imnnz;
-    LIS_INT exnnz;
-    LIS_INT wssize;
-    LIS_INT wrsize;
-    LIS_INT* neibpe;
-    LIS_INT* import_ptr;
-    LIS_INT* import_index;
-    LIS_INT* export_ptr;
-    LIS_INT* export_index;
-    LIS_SCALAR* ws;
-    LIS_SCALAR* wr;
-    MPI_Request *req1, *req2;
-    MPI_Status *sta1, *sta2;
-};
-
-typedef LIS_COMMTABLE_STRUCT* LIS_COMMTABLE;
-
-struct LIS_MATRIX_STRUCT {
-    LIS_INT label;
-    LIS_INT status;
-    LIS_INT precision;
-    LIS_INT gn;
-    LIS_INT n;
-    LIS_INT np;
-    LIS_INT pad;
-    LIS_INT origin;
-    LIS_INT is_copy;
-    LIS_INT is_destroy;
-    LIS_INT is_scaled;
-    LIS_INT my_rank;
-    LIS_INT nprocs;
-    LIS_Comm comm;
-    LIS_INT is;
-    LIS_INT ie;
-    LIS_INT* ranges;
-
-    LIS_INT matrix_type;
-    LIS_INT nnz;       /* CSR,CSC,MSR,JAD,VBR,COO */
-    LIS_INT ndz;       /* MSR */
-    LIS_INT bnr;       /* BSR,BSC */
-    LIS_INT bnc;       /* BSR,BSC */
-    LIS_INT nr;        /* BSR,BSC,VBR */
-    LIS_INT nc;        /* BSR,BSC,VBR */
-    LIS_INT bnnz;      /* BSR,BSC,VBR */
-    LIS_INT nnd;       /* DIA */
-    LIS_INT maxnzr;    /* ELL,JAD */
-    LIS_INT* ptr;      /* CSR,CSC,JAD */
-    LIS_INT* row;      /* JAD,VBR,COO */
-    LIS_INT* col;      /* JAD,VBR,COO */
-    LIS_INT* index;    /* CSR,CSC,MSR,DIA,ELL,JAD */
-    LIS_INT* bptr;     /* BSR,BSC,VBR */
-    LIS_INT* bindex;   /* BSR,BSC,VBR */
-    LIS_SCALAR* value; /* CSR,CSC,MSR,DIA,ELL,JAD,BSR,BSC,VBR,DNS,COO */
-    LIS_SCALAR* work;
-
-    LIS_MATRIX_CORE L;
-    LIS_MATRIX_CORE U;
-    LIS_MATRIX_DIAG D;
-    LIS_MATRIX_DIAG WD;
-
-    LIS_INT is_block;
-    LIS_INT pad_comm;
-    LIS_INT is_pmat;
-    LIS_INT is_sorted;
-    LIS_INT is_splited;
-    LIS_INT is_save;
-    LIS_INT is_comm;
-    LIS_INT is_fallocated;
-    LIS_INT use_wd;
-    LIS_INT conv_bnr;
-    LIS_INT conv_bnc;
-    LIS_INT* conv_row;
-    LIS_INT* conv_col;
-    LIS_INT options[10];
-
-    LIS_INT w_annz;
-    LIS_INT* w_nnz;
-    LIS_INT* w_row;
-    LIS_INT** w_index;
-    LIS_SCALAR** w_value;
-    LIS_SCALAR*** v_value;
-
-    LIS_INT* l2g_map;
-    LIS_COMMTABLE commtable;
-};
-
-typedef LIS_MATRIX_STRUCT* LIS_MATRIX;
-
-struct LIS_MATRIX_ILU_STRUCT {
-    LIS_INT n;
-    LIS_INT bs;
-    LIS_INT* nnz_ma;
-    LIS_INT* nnz;
-    LIS_INT* bsz;
-    LIS_INT** index;
-    LIS_SCALAR** value;
-    LIS_SCALAR*** values;
-};
-
-typedef LIS_MATRIX_ILU_STRUCT* LIS_MATRIX_ILU;
-
-struct LIS_PRECON_STRUCT {
-    LIS_INT precon_type;
-    LIS_MATRIX A; /* SSOR */
-    LIS_MATRIX Ah;
-    LIS_MATRIX_ILU L;                 /* ilu(k),ilut,iluc,sainv */
-    LIS_MATRIX_ILU U;                 /* ilu(k),ilut,iluc,sainv */
-    LIS_MATRIX_DIAG WD;               /* bilu(k),bilut,biluc,bjacobi */
-    LIS_VECTOR D;                     /* ilu(k),ilut,iluc,jacobi,sainv */
-    LIS_VECTOR Pb;                    /* i+s */
-    LIS_VECTOR temp;                  /* saamg */
-    LIS_REAL theta;                   /* saamg */
-    LIS_VECTOR* work;                 /* adds */
-    struct LIS_SOLVER_STRUCT* solver; /* hybrid */
-    LIS_INT worklen;                  /* adds */
-    LIS_INT level_num;                /* saamg */
-    LIS_INT wsize;                    /* saamg */
-    LIS_INT solver_comm;              /* saamg */
-    LIS_INT my_rank;                  /* saamg */
-    LIS_INT nprocs;                   /* saamg */
-    LIS_INT is_copy;
-    LIS_COMMTABLE commtable; /* saamg */
-};
-
-typedef LIS_PRECON_STRUCT* LIS_PRECON;
-
-struct LIS_SOLVER_STRUCT {
-    LIS_MATRIX A, Ah;
-    LIS_VECTOR b, x, xx, d;
-    LIS_MATRIX_DIAG WD;
-    LIS_PRECON precon;
-    LIS_VECTOR* work;
-    LIS_REAL* rhistory;
-    LIS_INT worklen;
-    LIS_INT options[27];
-    LIS_SCALAR params[15];
-    LIS_INT retcode;
-    LIS_INT iter;
-    LIS_INT iter2;
-    LIS_REAL resid;
-    double time;
-    double itime;
-    double ptime;
-    double p_c_time;
-    double p_i_time;
-    LIS_INT precision;
-    LIS_REAL bnrm;
-    LIS_REAL tol;
-    LIS_REAL tol_switch;
-    LIS_INT setup;
-};
-
-typedef LIS_SOLVER_STRUCT* LIS_SOLVER;
-
-extern "C" {
-LIS_INT lis_finalize(void);
-LIS_INT lis_initialize(int* argc, char** argv[]);
-LIS_INT lis_matrix_assemble(LIS_MATRIX A);
-LIS_INT lis_matrix_create(LIS_Comm comm, LIS_MATRIX* Amat);
-LIS_INT lis_matrix_destroy(LIS_MATRIX Amat);
-LIS_INT lis_matrix_set_csr(LIS_INT nnz, LIS_INT* row, LIS_INT* index, LIS_SCALAR* value, LIS_MATRIX A);
-LIS_INT lis_matrix_set_size(LIS_MATRIX A, LIS_INT local_n, LIS_INT global_n);
-LIS_INT lis_matrix_unset(LIS_MATRIX A);
-LIS_INT lis_solve(LIS_MATRIX A, LIS_VECTOR b, LIS_VECTOR x, LIS_SOLVER solver);
-LIS_INT lis_solver_create(LIS_SOLVER* solver);
-LIS_INT lis_solver_destroy(LIS_SOLVER solver);
-LIS_INT lis_solver_set_option(const char* text, LIS_SOLVER solver);
-LIS_INT lis_vector_create(LIS_Comm comm, LIS_VECTOR* vec);
-LIS_INT lis_vector_destroy(LIS_VECTOR vec);
-LIS_INT lis_vector_set_size(LIS_VECTOR vec, LIS_INT local_n, LIS_INT global_n);
-LIS_INT lis_vector_set(LIS_VECTOR vec, LIS_SCALAR* value);
-LIS_INT lis_vector_unset(LIS_VECTOR vec);
-void lis_do_not_handle_mpi();
-}
+static_assert(std::is_same_v<LIS_SCALAR, double>, "the ezp LIS wrapper only supports double precision");
+static_assert(sizeof(LIS_INT) == sizeof(int_t), "LIS and ezp must use the same index width");
 
 namespace ezp {
     namespace detail {
@@ -308,7 +60,12 @@ namespace ezp {
 
             lis_env() {
                 lis_do_not_handle_mpi();
-                lis_initialize(nullptr, nullptr);
+
+                // lis_initialize() dereferences both pointers, and lis_arg2args()
+                // accepts argc == 0 together with argv == nullptr.
+                int argc = 0;
+                char** argv = nullptr;
+                lis_initialize(&argc, &argv);
             }
             ~lis_env() { lis_finalize(); }
 
@@ -322,21 +79,72 @@ namespace ezp {
             return env;
         }
 
+        inline auto reduce_error(const mpl::communicator& comm, LIS_INT error) -> LIS_INT {
+            comm.allreduce(mpl::max<LIS_INT>(), error);
+            return error;
+        }
+
+        template<typename T> auto scatter_v(const mpl::communicator& comm, const int root, const T* send_data, const std::vector<LIS_INT>& counts, const std::vector<LIS_INT>& displs, T* recv_data, const LIS_INT recv_count) {
+            mpl::contiguous_layouts<T> send_layouts;
+            mpl::displacements send_displs;
+
+            const auto nprocs = comm.size();
+            for(auto I = 0; I < nprocs; ++I) {
+                const auto index = static_cast<std::size_t>(I);
+                send_layouts.push_back(mpl::contiguous_layout<T>(static_cast<std::size_t>(counts[index])));
+                send_displs.push_back(static_cast<MPI_Aint>(displs[index]) * static_cast<MPI_Aint>(sizeof(T)));
+            }
+
+            const mpl::contiguous_layout<T> recv_layout(static_cast<std::size_t>(recv_count));
+            comm.scatterv(root, send_data, send_layouts, send_displs, recv_data, recv_layout);
+        }
+
+        template<typename T> auto gather_v(const mpl::communicator& comm, const int root, const T* send_data, const LIS_INT send_count, T* recv_data, const std::vector<LIS_INT>& counts, const std::vector<LIS_INT>& displs) {
+            const mpl::contiguous_layout<T> send_layout(static_cast<std::size_t>(send_count));
+
+            mpl::contiguous_layouts<T> recv_layouts;
+            mpl::displacements recv_displs;
+
+            const auto nprocs = comm.size();
+            for(auto I = 0; I < nprocs; ++I) {
+                const auto index = static_cast<std::size_t>(I);
+                recv_layouts.push_back(mpl::contiguous_layout<T>(static_cast<std::size_t>(counts[index])));
+                recv_displs.push_back(static_cast<MPI_Aint>(displs[index]) * static_cast<MPI_Aint>(sizeof(T)));
+            }
+
+            comm.gatherv(root, send_data, send_layout, recv_data, recv_layouts, recv_displs);
+        }
+
         class lis_matrix final {
             LIS_MATRIX a_mat{};
 
             bool is_set = false;
 
+            LIS_INT n{0}, local_n{0};
+            LIS_INT is{0}, ie{0};
+
+            std::vector<LIS_INT> row_ptr;
+            std::vector<LIS_INT> col_idx;
+            std::vector<LIS_SCALAR> data;
+
             auto unset() {
-                if(is_set) lis_matrix_unset(a_mat);
-                lis_matrix_destroy(a_mat);
+                if(a_mat) {
+                    if(is_set) lis_matrix_unset(a_mat);
+                    lis_matrix_destroy(a_mat);
+                    a_mat = nullptr;
+                }
+
                 is_set = false;
+                n = local_n = is = ie = 0;
+                row_ptr.clear();
+                col_idx.clear();
+                data.clear();
             }
 
             auto create() { return lis_matrix_create(get_lis_env().native_handle(), &a_mat); }
 
         public:
-            lis_matrix() { create(); }
+            lis_matrix() = default;
 
             lis_matrix(const lis_matrix&)
                 : lis_matrix() {}
@@ -346,36 +154,249 @@ namespace ezp {
 
             ~lis_matrix() { unset(); }
 
-            explicit lis_matrix(const sparse_csr_mat<LIS_SCALAR, LIS_INT>& A) { set(A); }
-
             [[nodiscard]] auto get() const { return a_mat; }
+            [[nodiscard]] auto global_n() const { return n; }
+            [[nodiscard]] auto local_n_rows() const { return local_n; }
+            [[nodiscard]] auto row_begin() const { return is; }
+            [[nodiscard]] auto row_end() const { return ie; }
 
-            void set(const sparse_csr_mat<LIS_SCALAR, LIS_INT>& A) {
+            auto set(const sparse_csr_mat<LIS_SCALAR, int_t>& A) -> LIS_INT {
                 unset();
-                create();
-                const bool is_root = 0 == get_lis_env().rank();
-                lis_matrix_set_size(a_mat, is_root ? A.n : 0, 0);
-                lis_matrix_set_csr(is_root ? A.nnz : 0, A.row_ptr, A.col_idx, A.data, a_mat);
-                lis_matrix_assemble(a_mat);
+
+                const auto& comm = get_lis_env().comm_world;
+                const auto nprocs = comm.size();
+                const auto rank = comm.rank();
+
+                LIS_INT error = LIS_SUCCESS;
+
+                // All ranks must describe the same global system.
+                auto n_min = A.n, n_max = A.n;
+                comm.allreduce(mpl::min<int_t>(), n_min);
+                comm.allreduce(mpl::max<int_t>(), n_max);
+
+                if(n_min != n_max || n_min <= 0) return LIS_ERR_ILL_ARG;
+
+                n = n_min;
+
+                // LIS itself requires at least one row per process.
+                if(n < static_cast<LIS_INT>(nprocs)) return LIS_ERR_ILL_ARG;
+
+                // A matrix with a local row count smaller than the global size is
+                // treated as already distributed.  The usual ezp convention of a
+                // root-only matrix (n_local == n, or the default n_local == 0)
+                // selects the centralized path below.
+                int_t distributed = A.n_local > 0 && A.n_local < A.n ? 1 : 0;
+                comm.allreduce(mpl::max<int_t>(), distributed);
+
+                if(0 != distributed) {
+                    std::vector<int_t> local_sizes(static_cast<std::size_t>(nprocs));
+                    comm.allgather(A.n_local, local_sizes.data());
+
+                    int_t total = 0;
+                    for(const auto local_size : local_sizes) total += local_size;
+
+                    if(total != n_min || A.n_local <= 0) error = LIS_ERR_ILL_ARG;
+                    error = reduce_error(comm, error);
+                    if(0 != error) return error;
+                }
+
+                error = create();
+                error = reduce_error(comm, error);
+                if(0 != error) {
+                    unset();
+                    return error;
+                }
+
+                error = lis_matrix_set_size(a_mat, 0 != distributed ? A.n_local : 0, n);
+
+                error = reduce_error(comm, error);
+                if(0 != error) {
+                    unset();
+                    return error;
+                }
+
+                error = lis_matrix_get_range(a_mat, &is, &ie);
+                error = reduce_error(comm, error);
+                if(0 != error) {
+                    unset();
+                    return error;
+                }
+
+                local_n = ie - is;
+
+                if(0 != distributed && local_n != static_cast<LIS_INT>(A.n_local)) error = LIS_ERR_ILL_ARG;
+
+                // LIS assumes that distributed row blocks are stored in rank order.
+                std::vector<LIS_INT> starts(static_cast<std::size_t>(nprocs)), ends(static_cast<std::size_t>(nprocs));
+                comm.allgather(is, starts.data());
+                comm.allgather(ie, ends.data());
+
+                for(auto I = 0; I < nprocs; ++I)
+                    if(const auto index = static_cast<std::size_t>(I); starts[index] != (0 == I ? 0 : ends[index - 1])) error = LIS_ERR_ILL_ARG;
+                if(starts.front() != 0 || ends.back() != n) error = LIS_ERR_ILL_ARG;
+
+                error = reduce_error(comm, error);
+                if(0 != error) {
+                    unset();
+                    return error;
+                }
+
+                if(0 == distributed) {
+                    // The root owns the complete matrix.  Convert its row pointers
+                    // and column indices once, then scatter contiguous row blocks.
+                    std::vector<LIS_INT> full_row_ptr;
+                    std::vector<LIS_INT> full_col_idx;
+
+                    if(0 == rank) {
+                        if(A.row_ptr == nullptr || A.nnz < 0 || A.row_ptr[0] != 0 || A.row_ptr[A.n] != A.nnz) error = LIS_ERR_ILL_ARG;
+                        else
+                            for(int_t I = 0; I < A.n; ++I)
+                                if(A.row_ptr[I] > A.row_ptr[I + 1]) {
+                                    error = LIS_ERR_ILL_ARG;
+                                    break;
+                                }
+
+                        if(0 == error && A.nnz > 0 && (A.col_idx == nullptr || A.data == nullptr)) error = LIS_ERR_ILL_ARG;
+
+                        if(0 == error)
+                            for(int_t K = 0; K < A.nnz; ++K)
+                                if(A.col_idx[K] < 0 || A.col_idx[K] >= A.n) {
+                                    error = LIS_ERR_ILL_ARG;
+                                    break;
+                                }
+
+                        if(0 == error) {
+                            full_row_ptr.assign(A.row_ptr, A.row_ptr + A.n + 1);
+                            if(A.nnz > 0) full_col_idx.assign(A.col_idx, A.col_idx + A.nnz);
+                        }
+                    }
+
+                    error = reduce_error(comm, error);
+                    if(0 != error) {
+                        unset();
+                        return error;
+                    }
+
+                    row_ptr.resize(static_cast<std::size_t>(local_n + 1));
+
+                    std::vector<LIS_INT> row_counts(static_cast<std::size_t>(nprocs)), row_displs(static_cast<std::size_t>(nprocs));
+                    for(auto I = 0; I < nprocs; ++I) {
+                        const auto index = static_cast<std::size_t>(I);
+                        row_counts[index] = ends[index] - starts[index] + 1;
+                        row_displs[index] = starts[index];
+                    }
+
+                    scatter_v(comm, 0, full_row_ptr.data(), row_counts, row_displs, row_ptr.data(), local_n + 1);
+
+                    // Each block starts with its global offset; LIS wants local
+                    // pointers starting at zero.
+                    const auto offset = row_ptr.front();
+                    for(auto& entry : row_ptr) entry -= offset;
+
+                    if(row_ptr.back() < 0) error = LIS_ERR_ILL_ARG;
+                    error = reduce_error(comm, error);
+                    if(0 != error) {
+                        unset();
+                        return error;
+                    }
+
+                    std::vector<LIS_INT> nnz_counts(static_cast<std::size_t>(nprocs), 0);
+                    std::vector<LIS_INT> nnz_displs(static_cast<std::size_t>(nprocs), 0);
+
+                    if(0 == rank)
+                        for(auto I = 0; I < nprocs; ++I) {
+                            const auto index = static_cast<std::size_t>(I);
+                            nnz_counts[index] = full_row_ptr[ends[index]] - full_row_ptr[starts[index]];
+                        }
+
+                    comm.bcast(0, nnz_counts.data(), mpl::contiguous_layout<LIS_INT>(static_cast<std::size_t>(nprocs)));
+
+                    LIS_INT total_nnz = 0;
+                    for(auto I = 0; I < nprocs; ++I) {
+                        const auto index = static_cast<std::size_t>(I);
+                        nnz_displs[index] = total_nnz;
+                        total_nnz += nnz_counts[index];
+                    }
+
+                    const auto local_nnz = nnz_counts[static_cast<std::size_t>(rank)];
+                    if(row_ptr.back() != local_nnz) error = LIS_ERR_ILL_ARG;
+                    error = reduce_error(comm, error);
+                    if(0 != error) {
+                        unset();
+                        return error;
+                    }
+
+                    col_idx.resize(static_cast<std::size_t>(local_nnz));
+                    data.resize(static_cast<std::size_t>(local_nnz));
+
+                    scatter_v(comm, 0, full_col_idx.data(), nnz_counts, nnz_displs, col_idx.data(), local_nnz);
+                    scatter_v(comm, 0, A.data, nnz_counts, nnz_displs, data.data(), local_nnz);
+                }
+                else {
+                    // Every rank already owns its row block; the column indices
+                    // use global numbering, as required by LIS.
+                    if(A.n_local <= 0 || A.row_ptr == nullptr || A.nnz < 0 || A.row_ptr[0] != 0 || A.row_ptr[A.n_local] != A.nnz)
+                        error = LIS_ERR_ILL_ARG;
+
+                    if(0 == error && A.nnz > 0 && (A.col_idx == nullptr || A.data == nullptr)) error = LIS_ERR_ILL_ARG;
+
+                    if(0 == error)
+                        for(int_t I = 0; I < A.n_local; ++I)
+                            if(A.row_ptr[I] > A.row_ptr[I + 1]) {
+                                error = LIS_ERR_ILL_ARG;
+                                break;
+                            }
+
+                    if(0 == error)
+                        for(int_t K = 0; K < A.nnz; ++K)
+                            if(A.col_idx[K] < 0 || A.col_idx[K] >= A.n) {
+                                error = LIS_ERR_ILL_ARG;
+                                break;
+                            }
+
+                    error = reduce_error(comm, error);
+                    if(0 != error) {
+                        unset();
+                        return error;
+                    }
+
+                    row_ptr.assign(A.row_ptr, A.row_ptr + A.n_local + 1);
+                    if(A.nnz > 0) {
+                        col_idx.assign(A.col_idx, A.col_idx + A.nnz);
+                        data.assign(A.data, A.data + A.nnz);
+                    }
+                }
+
+                const auto local_nnz = row_ptr.back();
+
+                error = lis_matrix_set_csr_external(local_nnz, row_ptr.data(), col_idx.data(), data.data(), a_mat);
+                error = reduce_error(comm, error);
+                if(0 != error) {
+                    unset();
+                    return error;
+                }
+
+                error = lis_matrix_assemble(a_mat);
+                error = reduce_error(comm, error);
+                if(0 != error) {
+                    unset();
+                    return error;
+                }
+
                 is_set = true;
+
+                return LIS_SUCCESS;
             }
         };
 
         class lis_vector final {
             LIS_VECTOR v{};
 
-            bool is_set = false;
-
-            auto unset() {
-                if(is_set) lis_vector_unset(v);
-                is_set = false;
-            }
+            LIS_INT is{0}, ie{0}, local_n{0}, global_n{0};
 
         public:
-            explicit lis_vector(const LIS_INT n = 0) {
-                lis_vector_create(get_lis_env().native_handle(), &v);
-                if(n > 0) lis_vector_set_size(v, 0 == get_lis_env().rank() ? n : 0, 0);
-            }
+            lis_vector() = default;
+            explicit lis_vector(const LIS_INT local_n, const LIS_INT global_n) { create(local_n, global_n); }
 
             lis_vector(const lis_vector&) = delete;
             lis_vector(lis_vector&&) = delete;
@@ -383,18 +404,56 @@ namespace ezp {
             lis_vector& operator=(lis_vector&&) = delete;
 
             ~lis_vector() {
-                unset();
+                if(!v) return;
+                lis_vector_unset(v);
                 lis_vector_destroy(v);
             }
 
             [[nodiscard]] auto get() const { return v; }
+            [[nodiscard]] auto local_n_rows() const { return local_n; }
 
-            auto& set(LIS_SCALAR* value) {
-                unset();
-                is_set = true;
-                lis_vector_set(v, 0 == get_lis_env().rank() ? value : nullptr);
-                return *this;
+            auto create(const LIS_INT local_n_rows, const LIS_INT global_n_rows) -> LIS_INT {
+                if(v) {
+                    lis_vector_unset(v);
+                    lis_vector_destroy(v);
+                    v = nullptr;
+                }
+
+                is = ie = local_n = global_n = 0;
+
+                auto error = lis_vector_create(get_lis_env().native_handle(), &v);
+                if(0 != error) {
+                    v = nullptr;
+                    return error;
+                }
+
+                error = lis_vector_set_size(v, local_n_rows, global_n_rows);
+                if(0 != error) {
+                    lis_vector_destroy(v);
+                    v = nullptr;
+                    return error;
+                }
+
+                error = lis_vector_get_range(v, &is, &ie);
+                if(0 != error) return error;
+
+                local_n = ie - is;
+                global_n = global_n_rows;
+
+                return LIS_SUCCESS;
             }
+
+            LIS_INT set_local(const LIS_SCALAR* values) const {
+                if(0 == local_n) return LIS_SUCCESS;
+                return lis_vector_set_values2(LIS_INS_VALUE, is, local_n, const_cast<LIS_SCALAR*>(values), v);
+            }
+
+            LIS_INT get_local(LIS_SCALAR* values) const {
+                if(0 == local_n) return LIS_SUCCESS;
+                return lis_vector_get_values(v, is, local_n, values);
+            }
+
+            [[nodiscard]] auto zero_local() const { return lis_vector_set_all(0.0, v); }
         };
 
         class lis_solver final {
@@ -404,7 +463,7 @@ namespace ezp {
             lis_solver() { lis_solver_create(&solver); }
 
             lis_solver(const lis_solver&)
-                : lis_solver(){};
+                : lis_solver() {}
             lis_solver(lis_solver&&) = delete;
             lis_solver& operator=(const lis_solver&) = delete;
             lis_solver& operator=(lis_solver&&) = delete;
@@ -414,7 +473,11 @@ namespace ezp {
             explicit lis_solver(const std::string_view setting)
                 : lis_solver() { set_option(setting); }
 
-            void set_option(const std::string_view setting) const { lis_solver_set_option(setting.data(), solver); }
+            void set_option(const std::string_view setting) const {
+                // LIS may modify the option text while parsing it.
+                std::string option{setting};
+                lis_solver_set_option(option.data(), solver);
+            }
 
             [[nodiscard]] auto solve(const lis_matrix& A, const lis_vector& B, const lis_vector& X) const { return lis_solve(A.get(), B.get(), X.get(), solver); }
         };
@@ -423,10 +486,7 @@ namespace ezp {
         protected:
             const lis_env& env = get_lis_env();
 
-            [[nodiscard]] auto sync_error(LIS_INT error) const {
-                env.comm_world.allreduce(mpl::min<LIS_INT>(), error);
-                return error;
-            }
+            [[nodiscard]] auto sync_error(const LIS_INT error) const { return reduce_error(env.comm_world, error); }
 
         public:
             lis_base() = default;
@@ -445,32 +505,87 @@ namespace ezp {
 
         void set_option(const std::string_view setting) const { solver.set_option(setting); }
 
-        auto solve(sparse_csr_mat<LIS_SCALAR, LIS_INT>&& A, full_mat<LIS_SCALAR, LIS_INT>&& B) {
-            a_loc.set(std::move(A));
+        auto solve(sparse_csr_mat<LIS_SCALAR, int_t>&& A, full_mat<LIS_SCALAR, int_t>&& B) {
+            if(const auto error = a_loc.set(A); 0 != error) return error;
 
             return solve(std::move(B));
         }
 
-        LIS_INT solve(full_mat<LIS_SCALAR, LIS_INT>&& B) const {
-            if(a_loc.get()->gn != B.n_rows) return -1;
+        LIS_INT solve(full_mat<LIS_SCALAR, int_t>&& B) const {
+            const auto& comm = env.comm_world;
+            const auto nprocs = comm.size();
+            const auto rank = comm.rank();
 
-            LIS_INT error = 0;
+            LIS_INT error = LIS_SUCCESS;
 
-            std::vector<LIS_SCALAR> b_ref;
-            if(0 == env.rank()) {
-                b_ref.resize(B.n_rows * B.n_cols);
-                std::copy_n(B.data, b_ref.size(), b_ref.data());
+            if(a_loc.global_n() <= 0 || B.n_rows != a_loc.global_n() || (0 == rank && B.n_cols > 0 && B.data == nullptr)) error = LIS_ERR_ILL_ARG;
+
+            // The number of right-hand sides drives the loop below, so every rank
+            // must agree on it.
+            auto nrhs_min = B.n_cols, nrhs_max = B.n_cols;
+            comm.allreduce(mpl::min<int_t>(), nrhs_min);
+            comm.allreduce(mpl::max<int_t>(), nrhs_max);
+            if(nrhs_min != nrhs_max || nrhs_min < 0) error = LIS_ERR_ILL_ARG;
+
+            error = sync_error(error);
+            if(0 != error) return error;
+
+            const auto n = a_loc.global_n();
+            const auto local_n = a_loc.local_n_rows();
+            const auto is = a_loc.row_begin();
+            const auto ie = a_loc.row_end();
+
+            std::vector<LIS_INT> starts(static_cast<std::size_t>(nprocs)), ends(static_cast<std::size_t>(nprocs));
+            std::vector<LIS_INT> counts(static_cast<std::size_t>(nprocs)), displs(static_cast<std::size_t>(nprocs));
+
+            comm.allgather(is, starts.data());
+            comm.allgather(ie, ends.data());
+
+            for(auto I = 0; I < nprocs; ++I) {
+                const auto index = static_cast<std::size_t>(I);
+                counts[index] = ends[index] - starts[index];
+                displs[index] = starts[index];
             }
 
-            detail::lis_vector b_loc{B.n_rows}, x_loc{B.n_rows};
+            detail::lis_vector b_vec, x_vec;
 
-            for(decltype(B.n_rows) I = 0; I < B.n_rows * B.n_cols; I += B.n_rows) {
-                auto* b_ptr = 0 == env.rank() ? b_ref.data() + I : nullptr;
-                auto* x_ptr = B.data ? B.data + I : nullptr;
+            error = b_vec.create(local_n, n);
+            error = sync_error(error);
+            if(0 != error) return error;
 
-                error = solver.solve(a_loc, b_loc.set(b_ptr), x_loc.set(x_ptr));
+            error = x_vec.create(local_n, n);
+            error = sync_error(error);
+            if(0 != error) return error;
 
-                if(0 != error) break;
+            if(b_vec.local_n_rows() != local_n || x_vec.local_n_rows() != local_n) return sync_error(LIS_ERR_ILL_ARG);
+
+            std::vector<LIS_SCALAR> b_local(static_cast<std::size_t>(local_n));
+            std::vector<LIS_SCALAR> x_local(static_cast<std::size_t>(local_n));
+
+            for(int_t J = 0; J < B.n_cols; ++J) {
+                const auto offset = static_cast<std::size_t>(J) * static_cast<std::size_t>(n);
+                const auto* send_col = 0 == rank ? B.data + offset : nullptr;
+                auto* recv_col = 0 == rank ? B.data + offset : nullptr;
+
+                detail::scatter_v(comm, 0, send_col, counts, displs, b_local.data(), local_n);
+
+                error = b_vec.set_local(b_local.data());
+                error = sync_error(error);
+                if(0 != error) return error;
+
+                error = x_vec.zero_local();
+                error = sync_error(error);
+                if(0 != error) return error;
+
+                error = solver.solve(a_loc, b_vec, x_vec);
+                error = sync_error(error);
+                if(0 != error) return error;
+
+                error = x_vec.get_local(x_local.data());
+                error = sync_error(error);
+                if(0 != error) return error;
+
+                detail::gather_v(comm, 0, x_local.data(), local_n, recv_col, counts, displs);
             }
 
             return error;

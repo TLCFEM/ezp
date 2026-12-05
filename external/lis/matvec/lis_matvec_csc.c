@@ -62,7 +62,9 @@ void lis_matvec_csc(LIS_MATRIX A, LIS_SCALAR x[], LIS_SCALAR y[]) {
     n = A->n;
     np = A->np;
     if(A->is_splited) {
-        for(i = 0; i < n; i++) { y[i] = A->D->value[i] * x[i]; }
+        for(i = 0; i < n; i++) {
+            y[i] = A->D->value[i] * x[i];
+        }
         for(i = 0; i < np; i++) {
             js = A->L->ptr[i];
             je = A->L->ptr[i + 1];
@@ -112,7 +114,9 @@ void lis_matvec_csc(LIS_MATRIX A, LIS_SCALAR x[], LIS_SCALAR y[]) {
         }
         lis_free(w);
 #else
-        for(i = 0; i < n; i++) { y[i] = 0.0; }
+        for(i = 0; i < n; i++) {
+            y[i] = 0.0;
+        }
         for(i = 0; i < np; i++) {
             js = A->ptr[i];
             je = A->ptr[i + 1];

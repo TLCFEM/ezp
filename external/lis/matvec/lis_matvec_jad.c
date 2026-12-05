@@ -37,8 +37,8 @@
 #ifdef HAVE_MALLOC_H
 #include <malloc.h>
 #endif
-#include <math.h>
 #include <string.h>
+#include <math.h>
 #ifdef _OPENMP
 #include <omp.h>
 #endif
@@ -100,12 +100,16 @@ void lis_matvec_jad(LIS_MATRIX A, LIS_SCALAR x[], LIS_SCALAR y[]) {
 #pragma cdir nodep
 #pragma _NEC ivdep
 #endif
-            for(i = is; i < ie; i++) { y[A->L->row[i]] += w[i]; }
+            for(i = is; i < ie; i++) {
+                y[A->L->row[i]] += w[i];
+            }
 #ifdef USE_VEC_COMP
 #pragma cdir nodep
 #pragma _NEC ivdep
 #endif
-            for(i = is; i < ie; i++) { w[i] = 0.0; }
+            for(i = is; i < ie; i++) {
+                w[i] = 0.0;
+            }
             for(j = 0; j < A->U->maxnzr; j++) {
                 k = is;
                 js = A->U->ptr[my_rank * (A->U->maxnzr + 1) + j];
@@ -123,7 +127,9 @@ void lis_matvec_jad(LIS_MATRIX A, LIS_SCALAR x[], LIS_SCALAR y[]) {
 #pragma cdir nodep
 #pragma _NEC ivdep
 #endif
-            for(i = is; i < ie; i++) { y[A->U->row[i]] += w[i]; }
+            for(i = is; i < ie; i++) {
+                y[A->U->row[i]] += w[i];
+            }
         }
     }
     else {
@@ -150,7 +156,9 @@ void lis_matvec_jad(LIS_MATRIX A, LIS_SCALAR x[], LIS_SCALAR y[]) {
 #pragma cdir nodep
 #pragma _NEC ivdep
 #endif
-            for(i = is; i < ie; i++) { w[i] = 0.0; }
+            for(i = is; i < ie; i++) {
+                w[i] = 0.0;
+            }
             for(j = 0; j < maxnzr; j++) {
                 k = is;
                 js = A->ptr[my_rank * (maxnzr + 1) + j];
@@ -168,7 +176,9 @@ void lis_matvec_jad(LIS_MATRIX A, LIS_SCALAR x[], LIS_SCALAR y[]) {
 #pragma cdir nodep
 #pragma _NEC ivdep
 #endif
-            for(i = is; i < ie; i++) { y[A->row[i]] = w[i]; }
+            for(i = is; i < ie; i++) {
+                y[A->row[i]] = w[i];
+            }
         }
     }
 }
@@ -442,7 +452,9 @@ void lis_matvech_jad(LIS_MATRIX A, LIS_SCALAR x[], LIS_SCALAR y[]) {
 #pragma cdir nodep
 #pragma _NEC ivdep
 #endif
-        for(i = 0; i < n; i++) { y[i] = conj(A->D->value[i]) * x[i]; }
+        for(i = 0; i < n; i++) {
+            y[i] = conj(A->D->value[i]) * x[i];
+        }
         for(i = 0; i < A->L->maxnzr; i++) {
             k = 0;
             js = A->L->ptr[i];
@@ -515,7 +527,9 @@ void lis_matvech_jad(LIS_MATRIX A, LIS_SCALAR x[], LIS_SCALAR y[]) {
 #pragma cdir nodep
 #pragma _NEC ivdep
 #endif
-        for(i = 0; i < np; i++) { y[i] = 0.0; }
+        for(i = 0; i < np; i++) {
+            y[i] = 0.0;
+        }
         for(i = 0; i < maxnzr; i++) {
             k = 0;
             js = A->ptr[i];
@@ -549,7 +563,9 @@ void lis_matvec_jad_u4_1(LIS_MATRIX A, LIS_SCALAR x[], LIS_SCALAR y[]) {
 #pragma cdir nodep
 #pragma _NEC ivdep
 #endif
-    for(i = 0; i < np; i++) { yy[i] = 0.0; }
+    for(i = 0; i < np; i++) {
+        yy[i] = 0.0;
+    }
     for(j = 3; j < maxnzr; j += 4) {
         is0 = A->ptr[j - 3];
         is1 = A->ptr[j - 2];
@@ -585,7 +601,9 @@ void lis_matvec_jad_u4_1(LIS_MATRIX A, LIS_SCALAR x[], LIS_SCALAR y[]) {
 #pragma cdir nodep
 #pragma _NEC ivdep
 #endif
-        for(; i < ie0 - 0; i += 1) { yy[i] += A->value[is0 + i] * x[A->index[is0 + i]]; }
+        for(; i < ie0 - 0; i += 1) {
+            yy[i] += A->value[is0 + i] * x[A->index[is0 + i]];
+        }
     }
     for(j = j - 1; j < maxnzr; j += 3) {
         is0 = A->ptr[j - 2];
@@ -613,7 +631,9 @@ void lis_matvec_jad_u4_1(LIS_MATRIX A, LIS_SCALAR x[], LIS_SCALAR y[]) {
 #pragma cdir nodep
 #pragma _NEC ivdep
 #endif
-        for(; i < ie0 - 0; i += 1) { yy[i] += A->value[is0 + i] * x[A->index[is0 + i]]; }
+        for(; i < ie0 - 0; i += 1) {
+            yy[i] += A->value[is0 + i] * x[A->index[is0 + i]];
+        }
     }
     for(j = j - 1; j < maxnzr; j += 2) {
         is0 = A->ptr[j - 1];
@@ -632,7 +652,9 @@ void lis_matvec_jad_u4_1(LIS_MATRIX A, LIS_SCALAR x[], LIS_SCALAR y[]) {
 #pragma cdir nodep
 #pragma _NEC ivdep
 #endif
-        for(; i < ie0 - 0; i += 1) { yy[i] += A->value[is0 + i] * x[A->index[is0 + i]]; }
+        for(; i < ie0 - 0; i += 1) {
+            yy[i] += A->value[is0 + i] * x[A->index[is0 + i]];
+        }
     }
     for(j = j - 1; j < maxnzr; j += 1) {
         is0 = A->ptr[j - 0];
@@ -642,13 +664,17 @@ void lis_matvec_jad_u4_1(LIS_MATRIX A, LIS_SCALAR x[], LIS_SCALAR y[]) {
 #pragma cdir nodep
 #pragma _NEC ivdep
 #endif
-        for(i = 0; i < ie0 - 0; i += 1) { yy[i] += A->value[is0 + i] * x[A->index[is0 + i]]; }
+        for(i = 0; i < ie0 - 0; i += 1) {
+            yy[i] += A->value[is0 + i] * x[A->index[is0 + i]];
+        }
     }
 #ifdef USE_VEC_COMP
 #pragma cdir nodep
 #pragma _NEC ivdep
 #endif
-    for(i = 0; i < n; i++) { y[A->row[i]] = yy[i]; }
+    for(i = 0; i < n; i++) {
+        y[A->row[i]] = yy[i];
+    }
 }
 
 void lis_matvec_jad_u5_1(LIS_MATRIX A, LIS_SCALAR x[], LIS_SCALAR y[]) {
@@ -673,7 +699,9 @@ void lis_matvec_jad_u5_1(LIS_MATRIX A, LIS_SCALAR x[], LIS_SCALAR y[]) {
 #pragma cdir nodep
 #pragma _NEC ivdep
 #endif
-    for(i = 0; i < np; i++) { yy[i] = 0.0; }
+    for(i = 0; i < np; i++) {
+        yy[i] = 0.0;
+    }
     for(j = 4; j < maxnzr; j += 5) {
         yy = A->work;
         is0 = A->ptr[j - 4];
@@ -899,7 +927,9 @@ void lis_matvec_jad_u5_1(LIS_MATRIX A, LIS_SCALAR x[], LIS_SCALAR y[]) {
 #pragma cdir nodep
 #pragma _NEC ivdep
 #endif
-    for(i = 0; i < n; i++) { y[A->row[i]] = yy[i]; }
+    for(i = 0; i < n; i++) {
+        y[A->row[i]] = yy[i];
+    }
 }
 
 void lis_matvec_jad_u6_1(LIS_MATRIX A, LIS_SCALAR x[], LIS_SCALAR y[]) {
@@ -925,7 +955,9 @@ void lis_matvec_jad_u6_1(LIS_MATRIX A, LIS_SCALAR x[], LIS_SCALAR y[]) {
 #pragma cdir nodep
 #pragma _NEC ivdep
 #endif
-    for(i = 0; i < np; i++) { yy[i] = 0.0; }
+    for(i = 0; i < np; i++) {
+        yy[i] = 0.0;
+    }
     for(j = 5; j < maxnzr; j += 6) {
         yy = A->work;
         is0 = A->ptr[j - 5];
@@ -1242,7 +1274,9 @@ void lis_matvec_jad_u6_1(LIS_MATRIX A, LIS_SCALAR x[], LIS_SCALAR y[]) {
 #pragma cdir nodep
 #pragma _NEC ivdep
 #endif
-    for(i = 0; i < n; i++) { y[A->row[i]] = yy[i]; }
+    for(i = 0; i < n; i++) {
+        y[A->row[i]] = yy[i];
+    }
 }
 
 void lis_matvec_jad_u7_1(LIS_MATRIX A, LIS_SCALAR x[], LIS_SCALAR y[]) {
@@ -1269,7 +1303,9 @@ void lis_matvec_jad_u7_1(LIS_MATRIX A, LIS_SCALAR x[], LIS_SCALAR y[]) {
 #pragma cdir nodep
 #pragma _NEC ivdep
 #endif
-    for(i = 0; i < np; i++) { yy[i] = 0.0; }
+    for(i = 0; i < np; i++) {
+        yy[i] = 0.0;
+    }
     for(j = 6; j < maxnzr; j += 7) {
         yy = A->work;
         is0 = A->ptr[j - 6];
@@ -1695,7 +1731,9 @@ void lis_matvec_jad_u7_1(LIS_MATRIX A, LIS_SCALAR x[], LIS_SCALAR y[]) {
 #pragma cdir nodep
 #pragma _NEC ivdep
 #endif
-    for(i = 0; i < n; i++) { y[A->row[i]] = yy[i]; }
+    for(i = 0; i < n; i++) {
+        y[A->row[i]] = yy[i];
+    }
 }
 
 void lis_matvec_jad_u8_1(LIS_MATRIX A, LIS_SCALAR x[], LIS_SCALAR y[]) {
@@ -1723,7 +1761,9 @@ void lis_matvec_jad_u8_1(LIS_MATRIX A, LIS_SCALAR x[], LIS_SCALAR y[]) {
 #pragma cdir nodep
 #pragma _NEC ivdep
 #endif
-    for(i = 0; i < np; i++) { yy[i] = 0.0; }
+    for(i = 0; i < np; i++) {
+        yy[i] = 0.0;
+    }
     for(j = 7; j < maxnzr; j += 8) {
         yy = A->work;
         is0 = A->ptr[j - 7];
@@ -2277,5 +2317,7 @@ void lis_matvec_jad_u8_1(LIS_MATRIX A, LIS_SCALAR x[], LIS_SCALAR y[]) {
 #pragma cdir nodep
 #pragma _NEC ivdep
 #endif
-    for(i = 0; i < n; i++) { y[A->row[i]] = yy[i]; }
+    for(i = 0; i < n; i++) {
+        y[A->row[i]] = yy[i];
+    }
 }

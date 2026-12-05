@@ -37,10 +37,10 @@
 #ifdef HAVE_MALLOC_H
 #include <malloc.h>
 #endif
+#include <string.h>
+#include <stdarg.h>
 #include <ctype.h>
 #include <math.h>
-#include <stdarg.h>
-#include <string.h>
 #ifdef _OPENMP
 #include <omp.h>
 #endif
@@ -59,7 +59,6 @@
 
 #undef __FUNC__
 #define __FUNC__ "lis_input_mm"
-
 LIS_INT lis_input_mm(LIS_MATRIX A, LIS_VECTOR b, LIS_VECTOR x, FILE* file) {
     LIS_INT err;
     LIS_INT matrix_type;
@@ -137,7 +136,6 @@ LIS_INT lis_input_mm(LIS_MATRIX A, LIS_VECTOR b, LIS_VECTOR x, FILE* file) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_input_mm_vec"
-
 LIS_INT lis_input_mm_vec(LIS_MATRIX A, LIS_VECTOR b, LIS_VECTOR x, FILE* file, LIS_INT mmtype, LIS_INT isb, LIS_INT isx, LIS_INT isbin) {
     char buf[BUFSIZE];
     LIS_INT i;
@@ -158,8 +156,12 @@ LIS_INT lis_input_mm_vec(LIS_MATRIX A, LIS_VECTOR b, LIS_VECTOR x, FILE* file, L
     ie = A->ie;
     mode = 1;
     mode = *(char*)&mode;
-    if(mode != (isbin - 1)) { mode = LIS_TRUE; }
-    else { mode = LIS_FALSE; }
+    if(mode != (isbin - 1)) {
+        mode = LIS_TRUE;
+    }
+    else {
+        mode = LIS_FALSE;
+    }
     if(isb) {
         lis_vector_set_size(b, n, 0);
         for(i = 0; i < gn; i++) {
@@ -286,7 +288,6 @@ LIS_INT lis_input_mm_vec(LIS_MATRIX A, LIS_VECTOR b, LIS_VECTOR x, FILE* file, L
 
 #undef __FUNC__
 #define __FUNC__ "lis_input_mm_banner"
-
 LIS_INT lis_input_mm_banner(FILE* file, LIS_INT* mmfmt, LIS_INT* mmtype, LIS_INT* mmstruct) {
     char buf[BUFSIZE];
     char banner[64], mtx[64], fmt[64], dtype[64], dstruct[64];
@@ -310,13 +311,19 @@ LIS_INT lis_input_mm_banner(FILE* file, LIS_INT* mmfmt, LIS_INT* mmtype, LIS_INT
         LIS_SETERR(LIS_ERR_FILE_IO, "Not Matrix Market banner\n");
         return LIS_ERR_FILE_IO;
     }
-    if(strncmp(fmt, MM_FMT_COO, strlen(MM_FMT_COO)) == 0) { *mmfmt = MM_COO; }
-    else if(strncmp(fmt, MM_FMT_DNS, strlen(MM_FMT_DNS)) == 0) { *mmfmt = MM_DNS; }
+    if(strncmp(fmt, MM_FMT_COO, strlen(MM_FMT_COO)) == 0) {
+        *mmfmt = MM_COO;
+    }
+    else if(strncmp(fmt, MM_FMT_DNS, strlen(MM_FMT_DNS)) == 0) {
+        *mmfmt = MM_DNS;
+    }
     else {
         LIS_SETERR(LIS_ERR_FILE_IO, "Not Matrix Market format\n");
         return LIS_ERR_FILE_IO;
     }
-    if(strncmp(dtype, MM_TYPE_REAL, strlen(MM_TYPE_REAL)) == 0) { *mmtype = MM_REAL; }
+    if(strncmp(dtype, MM_TYPE_REAL, strlen(MM_TYPE_REAL)) == 0) {
+        *mmtype = MM_REAL;
+    }
 #ifdef _COMPLEX
     else if(strncmp(dtype, MM_TYPE_COMPLEX, strlen(MM_TYPE_COMPLEX)) == 0) {
         *mmtype = MM_COMPLEX;
@@ -331,8 +338,12 @@ LIS_INT lis_input_mm_banner(FILE* file, LIS_INT* mmfmt, LIS_INT* mmtype, LIS_INT
         return LIS_ERR_FILE_IO;
     }
 #endif
-    if(strncmp(dstruct, MM_TYPE_GENERAL, strlen(MM_TYPE_GENERAL)) == 0) { *mmstruct = MM_GENERAL; }
-    else if(strncmp(dstruct, MM_TYPE_SYMM, strlen(MM_TYPE_SYMM)) == 0) { *mmstruct = MM_SYMM; }
+    if(strncmp(dstruct, MM_TYPE_GENERAL, strlen(MM_TYPE_GENERAL)) == 0) {
+        *mmstruct = MM_GENERAL;
+    }
+    else if(strncmp(dstruct, MM_TYPE_SYMM, strlen(MM_TYPE_SYMM)) == 0) {
+        *mmstruct = MM_SYMM;
+    }
 #ifdef _COMPLEX
     else if(strncmp(dstruct, MM_TYPE_HERM, strlen(MM_TYPE_HERM)) == 0) {
         *mmstruct = MM_HERM;
@@ -353,7 +364,6 @@ LIS_INT lis_input_mm_banner(FILE* file, LIS_INT* mmfmt, LIS_INT* mmtype, LIS_INT
 
 #undef __FUNC__
 #define __FUNC__ "lis_input_mm_size"
-
 LIS_INT lis_input_mm_size(FILE* file, LIS_INT* nr, LIS_INT* nc, LIS_INT* nnz, LIS_INT* isb, LIS_INT* isx, LIS_INT* isbin) {
     char buf[BUFSIZE];
     LIS_INT err;
@@ -382,7 +392,9 @@ LIS_INT lis_input_mm_size(FILE* file, LIS_INT* nr, LIS_INT* nc, LIS_INT* nnz, LI
         *isx = 0;
         *isbin = 0;
     }
-    else if(err == 5) { *isbin = 0; }
+    else if(err == 5) {
+        *isbin = 0;
+    }
 
     if(*nr != *nc) {
         LIS_SETERR(LIS_ERR_FILE_IO, "matrix is not square\n");
@@ -395,7 +407,6 @@ LIS_INT lis_input_mm_size(FILE* file, LIS_INT* nr, LIS_INT* nc, LIS_INT* nnz, LI
 
 #undef __FUNC__
 #define __FUNC__ "lis_input_mm_dns"
-
 LIS_INT lis_input_mm_dns(LIS_MATRIX A, LIS_VECTOR b, LIS_VECTOR x, FILE* file, LIS_INT mmtype) {
     char buf[BUFSIZE];
     LIS_INT nr, nc, nnz;
@@ -438,8 +449,12 @@ LIS_INT lis_input_mm_dns(LIS_MATRIX A, LIS_VECTOR b, LIS_VECTOR x, FILE* file, L
     /* read data */
     mode = 1;
     mode = *(char*)&mode;
-    if(mode != (isbin - 1)) { mode = LIS_TRUE; }
-    else { mode = LIS_FALSE; }
+    if(mode != (isbin - 1)) {
+        mode = LIS_TRUE;
+    }
+    else {
+        mode = LIS_FALSE;
+    }
     for(i = 0; i < nr * nc; i++) {
         if(isbin) {
             if(fread(&matfmt, sizeof(matfmt), 1, file) != 1) {
@@ -494,7 +509,9 @@ LIS_INT lis_input_mm_dns(LIS_MATRIX A, LIS_VECTOR b, LIS_VECTOR x, FILE* file, L
 #ifdef _OPENMP
 #pragma omp parallel for private(i)
 #endif
-    for(i = 0; i < nr * nc; i++) { value[i] = 0.0; }
+    for(i = 0; i < nr * nc; i++) {
+        value[i] = 0.0;
+    }
 
     rewind(file);
     if(fgets(buf, BUFSIZE, file) == NULL) {
@@ -518,7 +535,9 @@ LIS_INT lis_input_mm_dns(LIS_MATRIX A, LIS_VECTOR b, LIS_VECTOR x, FILE* file, L
                 return LIS_ERR_FILE_IO;
             }
             val = matfmt.value;
-            if(mode) { lis_bswap_double(1, &val); }
+            if(mode) {
+                lis_bswap_double(1, &val);
+            }
         }
         else {
             if(fgets(buf, BUFSIZE, file) == NULL) {
@@ -586,7 +605,9 @@ LIS_INT lis_input_mm_dns(LIS_MATRIX A, LIS_VECTOR b, LIS_VECTOR x, FILE* file, L
 
     if(b != NULL && x != NULL) {
         err = lis_input_mm_vec(A, b, x, file, mmtype, isb, isx, isbin);
-        if(err) { lis_matrix_storage_destroy(A); }
+        if(err) {
+            lis_matrix_storage_destroy(A);
+        }
     }
 
     LIS_DEBUG_FUNC_OUT;
@@ -595,7 +616,6 @@ LIS_INT lis_input_mm_dns(LIS_MATRIX A, LIS_VECTOR b, LIS_VECTOR x, FILE* file, L
 
 #undef __FUNC__
 #define __FUNC__ "lis_input_mm_csr"
-
 LIS_INT lis_input_mm_csr(LIS_MATRIX A, LIS_VECTOR b, LIS_VECTOR x, FILE* file, LIS_INT mmtype, LIS_INT mmstruct) {
     char buf[BUFSIZE];
     LIS_INT nr, nc, nnz;
@@ -665,8 +685,12 @@ LIS_INT lis_input_mm_csr(LIS_MATRIX A, LIS_VECTOR b, LIS_VECTOR x, FILE* file, L
     /* read data */
     mode = 1;
     mode = *(char*)&mode;
-    if(mode != (isbin - 1)) { mode = LIS_TRUE; }
-    else { mode = LIS_FALSE; }
+    if(mode != (isbin - 1)) {
+        mode = LIS_TRUE;
+    }
+    else {
+        mode = LIS_FALSE;
+    }
     for(i = 0; i < nnz; i++) {
         if(isbin) {
             if(fread(&matfmt, sizeof(matfmt), 1, file) != 1) {
@@ -726,7 +750,9 @@ LIS_INT lis_input_mm_csr(LIS_MATRIX A, LIS_VECTOR b, LIS_VECTOR x, FILE* file, L
             {
                 if(cidx > is && cidx <= ie) work[cidx - is - 1]++;
             }
-            if(ridx > is && ridx <= ie) { ptr[ridx - is]++; }
+            if(ridx > is && ridx <= ie) {
+                ptr[ridx - is]++;
+            }
         }
     }
 
@@ -740,7 +766,9 @@ LIS_INT lis_input_mm_csr(LIS_MATRIX A, LIS_VECTOR b, LIS_VECTOR x, FILE* file, L
         {
             ptr[i + 1] += ptr[i] + work[i];
         }
-        else { ptr[i + 1] += ptr[i]; }
+        else {
+            ptr[i + 1] += ptr[i];
+        }
         work[i] = 0;
     }
 

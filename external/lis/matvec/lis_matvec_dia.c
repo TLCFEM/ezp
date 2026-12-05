@@ -37,8 +37,8 @@
 #ifdef HAVE_MALLOC_H
 #include <malloc.h>
 #endif
-#include <math.h>
 #include <string.h>
+#include <math.h>
 #ifdef _OPENMP
 #include <omp.h>
 #endif
@@ -72,7 +72,9 @@ void lis_matvec_dia(LIS_MATRIX A, LIS_SCALAR x[], LIS_SCALAR y[]) {
 #pragma cdir nodep
 #pragma _NEC ivdep
 #endif
-            for(i = is; i < ie; i++) { y[i] = A->D->value[i] * x[i]; }
+            for(i = is; i < ie; i++) {
+                y[i] = A->D->value[i] * x[i];
+            }
             for(j = 0; j < A->L->nnd; j++) {
                 jj = A->L->index[j];
                 js = _max(is, -jj);
@@ -135,7 +137,9 @@ void lis_matvec_dia(LIS_MATRIX A, LIS_SCALAR x[], LIS_SCALAR y[]) {
 #pragma cdir nodep
 #pragma _NEC ivdep
 #endif
-            for(i = is; i < ie; i++) { y[i] = 0.0; }
+            for(i = is; i < ie; i++) {
+                y[i] = 0.0;
+            }
             for(j = 0; j < nnd; j++) {
                 jj = A->index[j];
                 js = _max(is, -jj);
@@ -186,7 +190,9 @@ void lis_matvech_dia(LIS_MATRIX A, LIS_SCALAR x[], LIS_SCALAR y[]) {
 #pragma cdir nodep
 #pragma _NEC ivdep
 #endif
-            for(i = is; i < ie; i++) { y[i] = 0.0; }
+            for(i = is; i < ie; i++) {
+                y[i] = 0.0;
+            }
             for(j = 0; j < A->L->nnd; j++) {
                 jj = A->L->index[j];
                 js = _max(is, -jj);
@@ -210,7 +216,9 @@ void lis_matvech_dia(LIS_MATRIX A, LIS_SCALAR x[], LIS_SCALAR y[]) {
 #pragma cdir nodep
 #pragma _NEC ivdep
 #endif
-            for(i = is; i < ie; i++) { y[i] += conj(A->D->value[i]) * x[i]; }
+            for(i = is; i < ie; i++) {
+                y[i] += conj(A->D->value[i]) * x[i];
+            }
             for(j = 0; j < A->U->nnd; j++) {
                 jj = A->U->index[j];
                 js = _max(is, -jj);
@@ -289,7 +297,9 @@ void lis_matvech_dia(LIS_MATRIX A, LIS_SCALAR x[], LIS_SCALAR y[]) {
 #pragma cdir nodep
 #pragma _NEC ivdep
 #endif
-        for(i = 0; i < np; i++) { y[i] = 0.0; }
+        for(i = 0; i < np; i++) {
+            y[i] = 0.0;
+        }
         for(j = 0; j < nnd; j++) {
             jj = A->index[j];
             js = _max(0, -jj);

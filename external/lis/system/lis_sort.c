@@ -36,10 +36,9 @@
 #ifdef HAVE_MALLOC_H
 #include <malloc.h>
 #endif
-#include "lislib.h"
-
-#include <stdarg.h>
 #include <string.h>
+#include <stdarg.h>
+#include "lislib.h"
 
 /************************************************
  * lis_sort_i
@@ -377,15 +376,23 @@ void lis_sort_jad(LIS_INT is, LIS_INT ie, LIS_INT maxnzr, LIS_INT* i1, LIS_INT* 
 #pragma cdir nodep
 #pragma _NEC ivdep
 #endif
-    for(i = 0; i < maxnzr + 2; i++) { iw[i] = 0; }
-    for(i = is; i < ie; i++) { iw[(maxnzr - i1[i]) + 1]++; }
+    for(i = 0; i < maxnzr + 2; i++) {
+        iw[i] = 0;
+    }
+    for(i = is; i < ie; i++) {
+        iw[(maxnzr - i1[i]) + 1]++;
+    }
     iw[0] = is;
-    for(i = 0; i < maxnzr + 1; i++) { iw[i + 1] += iw[i]; }
+    for(i = 0; i < maxnzr + 1; i++) {
+        iw[i + 1] += iw[i];
+    }
 #ifdef USE_VEC_COMP
 #pragma cdir nodep
 #pragma _NEC ivdep
 #endif
-    for(i = 0; i < maxnzr + 2; i++) { iw2[i] = iw[i]; }
+    for(i = 0; i < maxnzr + 2; i++) {
+        iw2[i] = iw[i];
+    }
 
     for(i = is; i < ie; i++) {
         i2[iw[maxnzr - i1[i]]] = i;
@@ -396,7 +403,9 @@ void lis_sort_jad(LIS_INT is, LIS_INT ie, LIS_INT maxnzr, LIS_INT* i1, LIS_INT* 
 #pragma cdir nodep
 #pragma _NEC ivdep
 #endif
-        for(j = iw2[i]; j < iw2[i + 1]; j++) { i1[j] = maxnzr - i; }
+        for(j = iw2[i]; j < iw2[i + 1]; j++) {
+            i1[j] = maxnzr - i;
+        }
     }
     lis_free2(2, iw, iw2);
 }

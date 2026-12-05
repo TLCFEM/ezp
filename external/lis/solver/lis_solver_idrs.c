@@ -37,8 +37,8 @@
 #ifdef HAVE_MALLOC_H
 #include <malloc.h>
 #endif
-#include <math.h>
 #include <string.h>
+#include <math.h>
 #ifdef _OPENMP
 #include <omp.h>
 #endif
@@ -57,7 +57,6 @@
  ************************************************/
 #undef __FUNC__
 #define __FUNC__ "lis_idrs_check_params"
-
 LIS_INT lis_idrs_check_params(LIS_SOLVER solver) {
     LIS_DEBUG_FUNC_IN;
     LIS_DEBUG_FUNC_OUT;
@@ -66,7 +65,6 @@ LIS_INT lis_idrs_check_params(LIS_SOLVER solver) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_idrs_malloc_work"
-
 LIS_INT lis_idrs_malloc_work(LIS_SOLVER solver) {
     LIS_VECTOR* work;
     LIS_INT i, j, s, worklen, err;
@@ -117,7 +115,6 @@ LIS_INT lis_idrs_malloc_work(LIS_SOLVER solver) {
 #define NWORK 4
 #undef __FUNC__
 #define __FUNC__ "lis_idr1_check_params"
-
 LIS_INT lis_idr1_check_params(LIS_SOLVER solver) {
     LIS_DEBUG_FUNC_IN;
     LIS_DEBUG_FUNC_OUT;
@@ -126,7 +123,6 @@ LIS_INT lis_idr1_check_params(LIS_SOLVER solver) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_idr1_malloc_work"
-
 LIS_INT lis_idr1_malloc_work(LIS_SOLVER solver) {
     LIS_VECTOR* work;
     LIS_INT i, j, s, worklen, err;
@@ -176,7 +172,6 @@ LIS_INT lis_idr1_malloc_work(LIS_SOLVER solver) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_idrs_omega"
-
 void lis_idrs_omega(LIS_VECTOR t, LIS_VECTOR s, LIS_SCALAR angle, LIS_SCALAR* om) {
     LIS_SCALAR nt;
     LIS_SCALAR ts;
@@ -188,7 +183,6 @@ void lis_idrs_omega(LIS_VECTOR t, LIS_VECTOR s, LIS_SCALAR angle, LIS_SCALAR* om
 
 #undef __FUNC__
 #define __FUNC__ "lis_idrs_orth"
-
 void lis_idrs_orth(LIS_INT s, LIS_VECTOR* P) {
     LIS_INT i, j;
     LIS_REAL r;
@@ -207,7 +201,6 @@ void lis_idrs_orth(LIS_INT s, LIS_VECTOR* P) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_idr1"
-
 LIS_INT lis_idr1(LIS_SOLVER solver) {
     LIS_Comm comm;
     LIS_MATRIX A;
@@ -217,7 +210,7 @@ LIS_INT lis_idr1(LIS_SOLVER solver) {
     LIS_SCALAR M, m, c;
     LIS_REAL bnrm2, nrm2, tol;
     LIS_INT i, s;
-    LIS_INT iter, maxiter, n, output, conv;
+    LIS_INT err, iter, maxiter, n, output, conv;
     double time, ptime, tim;
     unsigned long init[4] = {0x123, 0x234, 0x345, 0x456}, length = 4;
 
@@ -233,6 +226,7 @@ LIS_INT lis_idr1(LIS_SOLVER solver) {
     conv = solver->options[LIS_OPTIONS_CONV_COND];
     s = 1;
     ptime = 0.0;
+    iter = 0;
 
     r = solver->work[0];
     t = solver->work[1];
@@ -244,13 +238,23 @@ LIS_INT lis_idr1(LIS_SOLVER solver) {
 
     /* Initial Residual */
     if(lis_solver_get_initial_residual(solver, NULL, NULL, r, &bnrm2)) {
+        if(solver->retcode != LIS_SUCCESS) {
+            solver->resid = NAN;
+            LIS_DEBUG_FUNC_OUT;
+            return solver->retcode;
+        }
         LIS_DEBUG_FUNC_OUT;
         return LIS_SUCCESS;
     }
     tol = solver->tol;
+    /* The initial helper already normalized the nonzero residual. */
+    if(conv == LIS_CONV_COND_NRM2_R && isfinite(bnrm2) && bnrm2 > 0.0) nrm2 = 1.0;
+    else lis_solver_get_residual[conv](r, solver, &nrm2);
 
     init_by_array(init, length);
-    for(i = 0; i < n; i++) { P[0]->value[i] = genrand_real1(); }
+    for(i = 0; i < n; i++) {
+        P[0]->value[i] = genrand_real1();
+    }
     /*
 lis_vector_copy(r,P[0]);
     */
@@ -258,9 +262,11 @@ lis_vector_copy(r,P[0]);
 
 #ifdef PRE_RIGHT
     time = lis_wtime();
-    lis_psolve(solver, r, dX[0]);
+    err = lis_psolve(solver, r, dX[0]);
     ptime += lis_wtime() - time;
-    lis_matvec(A, dX[0], dR[0]);
+    if(err) goto callback_failure;
+    err = lis_matvec(A, dX[0], dR[0]);
+    if(err) goto callback_failure;
 #else
 #ifdef PRE_BOTH
     time = lis_wtime();
@@ -314,7 +320,9 @@ lis_idrs_omega(dR[k],r,angle,&om);
         /* solve Mc=m */
         c = m / M;
 
-        for(i = 0; i < n; i++) { v->value[i] = r->value[i] + -c * dR[0]->value[i]; }
+        for(i = 0; i < n; i++) {
+            v->value[i] = r->value[i] + -c * dR[0]->value[i];
+        }
         /*
         lis_vector_copy(r,v);
         lis_vector_axpy(-c,dR[0],v);
@@ -322,9 +330,11 @@ lis_idrs_omega(dR[k],r,angle,&om);
 
 #ifdef PRE_RIGHT
         time = lis_wtime();
-        lis_psolve(solver, v, av);
+        err = lis_psolve(solver, v, av);
         ptime += lis_wtime() - time;
-        lis_matvec(A, av, t);
+        if(err) goto callback_failure;
+        err = lis_matvec(A, av, t);
+        if(err) goto callback_failure;
 #else
 #ifdef PRE_BOTH
         time = lis_wtime();
@@ -349,9 +359,9 @@ lis_idrs_omega(dR[k],r,angle,&om);
             om += t->value[i] * v->value[i];
         }
         om = om / h;
-        /*
-        lis_printf(comm,"i=%D om = %lf\n",iter,om);
-        */
+/*
+lis_printf(comm,"i=%D om = %lf\n",iter,om);
+*/
 #if 0
 				lis_vector_scale(-om,t);
 				for(j=0;j<s;j++)
@@ -409,7 +419,9 @@ lis_idrs_omega(dR[k],r,angle,&om);
         /* solve Mc=m */
         c = m / M;
 
-        for(i = 0; i < n; i++) { v->value[i] = r->value[i] + -c * dR[0]->value[i]; }
+        for(i = 0; i < n; i++) {
+            v->value[i] = r->value[i] + -c * dR[0]->value[i];
+        }
         /*
         lis_vector_copy(r,v);
         lis_vector_axpy(-c,dR[0],v);
@@ -417,8 +429,9 @@ lis_idrs_omega(dR[k],r,angle,&om);
 
 #ifdef PRE_RIGHT
         time = lis_wtime();
-        lis_psolve(solver, v, av);
+        err = lis_psolve(solver, v, av);
         ptime += lis_wtime() - time;
+        if(err) goto callback_failure;
 #endif
 
 #if 0
@@ -436,7 +449,8 @@ lis_idrs_omega(dR[k],r,angle,&om);
         }
 #endif
 
-        lis_matvec(A, dX[0], dR[0]);
+        err = lis_matvec(A, dX[0], dR[0]);
+        if(err) goto callback_failure;
         lis_vector_scale(-1.0, dR[0]);
 
         lis_vector_axpy(1.0, dR[0], r);
@@ -479,11 +493,18 @@ lis_idrs_omega(dR[k],r,angle,&om);
     solver->resid = nrm2;
     LIS_DEBUG_FUNC_OUT;
     return LIS_MAXITER;
+
+callback_failure:
+    solver->retcode = err;
+    solver->iter = iter;
+    solver->ptime = ptime;
+    solver->resid = nrm2;
+    LIS_DEBUG_FUNC_OUT;
+    return err;
 }
 
 #undef __FUNC__
 #define __FUNC__ "lis_idrs"
-
 LIS_INT lis_idrs(LIS_SOLVER solver) {
     LIS_Comm comm;
     LIS_MATRIX A;
@@ -491,9 +512,9 @@ LIS_INT lis_idrs(LIS_SOLVER solver) {
     LIS_VECTOR r, t, v, av, *dX, *dR, *P;
     LIS_SCALAR om, h;
     LIS_SCALAR *M, *m, *c, *MM;
-    LIS_REAL bnrm2, nrm2, tol;
+    LIS_REAL bnrm2, nrm2, tol, min_nrm2;
     LIS_INT i, j, k, s, oldest;
-    LIS_INT iter, maxiter, n, output, conv;
+    LIS_INT err, iter, maxiter, n, output, conv, maxiter_noimp, noimp_count;
     double time, ptime, tim;
     unsigned long init[4] = {0x123, 0x234, 0x345, 0x456}, length = 4;
 
@@ -508,7 +529,11 @@ LIS_INT lis_idrs(LIS_SOLVER solver) {
     output = solver->options[LIS_OPTIONS_OUTPUT];
     conv = solver->options[LIS_OPTIONS_CONV_COND];
     s = solver->options[LIS_OPTIONS_IDRS_RESTART];
+    maxiter_noimp = solver->options[LIS_OPTIONS_MAXITER_NO_IMP];
+    noimp_count = 0;
+    min_nrm2 = LIS_SCALAR_MAX;
     ptime = 0.0;
+    iter = 0;
 
     r = solver->work[0];
     t = solver->work[1];
@@ -522,27 +547,50 @@ LIS_INT lis_idrs(LIS_SOLVER solver) {
     c = (LIS_SCALAR*)lis_malloc(s * sizeof(LIS_SCALAR), "lis_idrs::c");
     M = (LIS_SCALAR*)lis_malloc(s * s * sizeof(LIS_SCALAR), "lis_idrs::M");
     MM = (LIS_SCALAR*)lis_malloc(s * s * sizeof(LIS_SCALAR), "lis_idrs::M");
+    if(m == NULL || c == NULL || M == NULL || MM == NULL) {
+        lis_free2(4, m, c, M, MM);
+        LIS_SETERR_MEM(sizeof(LIS_SCALAR));
+        solver->retcode = LIS_ERR_OUT_OF_MEMORY;
+        solver->iter = 0;
+        solver->resid = NAN;
+        solver->ptime = 0.0;
+        LIS_DEBUG_FUNC_OUT;
+        return LIS_ERR_OUT_OF_MEMORY;
+    }
 
     /* Initial Residual */
     if(lis_solver_get_initial_residual(solver, NULL, NULL, r, &bnrm2)) {
         lis_free2(4, m, c, M, MM);
+        if(solver->retcode != LIS_SUCCESS) {
+            solver->resid = NAN;
+            LIS_DEBUG_FUNC_OUT;
+            return solver->retcode;
+        }
         LIS_DEBUG_FUNC_OUT;
         return LIS_SUCCESS;
     }
     tol = solver->tol;
+    /* The initial helper already normalized the nonzero residual. */
+    if(conv == LIS_CONV_COND_NRM2_R && isfinite(bnrm2) && bnrm2 > 0.0) nrm2 = 1.0;
+    else lis_solver_get_residual[conv](r, solver, &nrm2);
 
     init_by_array(init, length);
     for(k = 0; k < s; k++) {
-        for(i = 0; i < n; i++) { P[k]->value[i] = genrand_real1(); }
+        for(i = 0; i < n; i++) {
+            P[k]->value[i] = genrand_real1();
+        }
     }
     lis_idrs_orth(s, P);
 
     for(k = 0; k < s; k++) {
+        iter = k + 1;
 #ifdef PRE_RIGHT
         time = lis_wtime();
-        lis_psolve(solver, r, dX[k]);
+        err = lis_psolve(solver, r, dX[k]);
         ptime += lis_wtime() - time;
-        lis_matvec(A, dX[k], dR[k]);
+        if(err) goto callback_failure;
+        err = lis_matvec(A, dX[k], dR[k]);
+        if(err) goto callback_failure;
 #endif
 
         lis_vector_dot(dR[k], dR[k], &h);
@@ -577,26 +625,34 @@ LIS_INT lis_idrs(LIS_SOLVER solver) {
             return LIS_SUCCESS;
         }
 
-        for(i = 0; i < s; i++) { lis_vector_dot(P[i], dR[k], &M[k * s + i]); }
+        for(i = 0; i < s; i++) {
+            lis_vector_dot(P[i], dR[k], &M[k * s + i]);
+        }
     }
 
     iter = s;
     oldest = 0;
-    for(i = 0; i < s; i++) { lis_vector_dot(P[i], r, &m[i]); }
+    for(i = 0; i < s; i++) {
+        lis_vector_dot(P[i], r, &m[i]);
+    }
 
     while(iter <= maxiter) {
         tim = lis_wtime();
         lis_array_solve(s, M, m, c, MM); /* solve Mc=m */
 
         lis_vector_copy(r, v);
-        for(j = 0; j < s; j++) { lis_vector_axpy(-c[j], dR[j], v); }
+        for(j = 0; j < s; j++) {
+            lis_vector_axpy(-c[j], dR[j], v);
+        }
 
         if((iter % (s + 1)) == s) {
 #ifdef PRE_RIGHT
             time = lis_wtime();
-            lis_psolve(solver, v, av);
+            err = lis_psolve(solver, v, av);
             ptime += lis_wtime() - time;
-            lis_matvec(A, av, t);
+            if(err) goto callback_failure;
+            err = lis_matvec(A, av, t);
+            if(err) goto callback_failure;
 #endif
 
             lis_vector_dot(t, t, &h);
@@ -618,12 +674,16 @@ LIS_INT lis_idrs(LIS_SOLVER solver) {
 #else
             for(i = 0; i < n; i++) {
                 h = om * av->value[i];
-                for(j = 0; j < s; j++) { h -= dX[j]->value[i] * c[j]; }
+                for(j = 0; j < s; j++) {
+                    h -= dX[j]->value[i] * c[j];
+                }
                 dX[oldest]->value[i] = h;
             }
             for(i = 0; i < n; i++) {
                 h = -om * t->value[i];
-                for(j = 0; j < s; j++) { h -= dR[j]->value[i] * c[j]; }
+                for(j = 0; j < s; j++) {
+                    h -= dR[j]->value[i] * c[j];
+                }
                 dR[oldest]->value[i] = h;
             }
 #endif
@@ -631,8 +691,9 @@ LIS_INT lis_idrs(LIS_SOLVER solver) {
         else {
 #ifdef PRE_RIGHT
             time = lis_wtime();
-            lis_psolve(solver, v, av);
+            err = lis_psolve(solver, v, av);
             ptime += lis_wtime() - time;
+            if(err) goto callback_failure;
 #endif
 
 #if 0
@@ -645,12 +706,15 @@ LIS_INT lis_idrs(LIS_SOLVER solver) {
 #else
             for(i = 0; i < n; i++) {
                 h = om * av->value[i];
-                for(j = 0; j < s; j++) { h -= dX[j]->value[i] * c[j]; }
+                for(j = 0; j < s; j++) {
+                    h -= dX[j]->value[i] * c[j];
+                }
                 dX[oldest]->value[i] = h;
             }
 #endif
 
-            lis_matvec(A, dX[oldest], dR[oldest]);
+            err = lis_matvec(A, dX[oldest], dR[oldest]);
+            if(err) goto callback_failure;
             lis_vector_scale(-1.0, dR[oldest]);
         }
 
@@ -682,6 +746,22 @@ LIS_INT lis_idrs(LIS_SOLVER solver) {
             return LIS_SUCCESS;
         }
 
+        if(maxiter_noimp) {
+            if(min_nrm2 > nrm2) {
+                min_nrm2 = nrm2;
+                noimp_count = 0;
+            }
+            else if(++noimp_count > maxiter_noimp) {
+                solver->retcode = LIS_MAXITER;
+                solver->iter = iter;
+                solver->resid = nrm2;
+                solver->ptime = ptime;
+                lis_free2(4, m, c, M, MM);
+                LIS_DEBUG_FUNC_OUT;
+                return LIS_MAXITER;
+            }
+        }
+
         for(i = 0; i < s; i++) {
             lis_vector_dot(P[i], dR[oldest], &h);
             m[i] += h;
@@ -701,4 +781,13 @@ LIS_INT lis_idrs(LIS_SOLVER solver) {
     solver->resid = nrm2;
     LIS_DEBUG_FUNC_OUT;
     return LIS_MAXITER;
+
+callback_failure:
+    solver->retcode = err;
+    solver->iter = iter;
+    solver->ptime = ptime;
+    solver->resid = nrm2;
+    lis_free2(4, m, c, M, MM);
+    LIS_DEBUG_FUNC_OUT;
+    return err;
 }

@@ -43,9 +43,8 @@
    email: m-mat @ math.sci.hiroshima-u.ac.jp (remove space)
 */
 
-#include "mt19937ar.h"
-
 #include <stdio.h>
+#include "mt19937ar.h"
 
 /************************************************
  * init_genrand
@@ -123,8 +122,7 @@ unsigned long genrand_int32(void) {
     static unsigned long mag01[2] = {0x0UL, MATRIX_A};
     /* mag01[x] = x * MATRIX_A  for x=0,1 */
 
-    if(mti >= N) {
-        /* generate N words at one time */
+    if(mti >= N) { /* generate N words at one time */
         int kk;
 
         if(mti == N + 1)          /* if init_genrand() has not been called, */
@@ -156,7 +154,9 @@ unsigned long genrand_int32(void) {
 }
 
 /* generates a random number on [0,0x7fffffff]-interval */
-long genrand_int31(void) { return (long)(genrand_int32() >> 1); }
+long genrand_int31(void) {
+    return (long)(genrand_int32() >> 1);
+}
 
 /* generates a random number on [0,1]-real-interval */
 double genrand_real1(void) {
@@ -181,5 +181,4 @@ double genrand_res53(void) {
     unsigned long a = genrand_int32() >> 5, b = genrand_int32() >> 6;
     return (a * 67108864.0 + b) * (1.0 / 9007199254740992.0);
 }
-
 /* These real versions are due to Isaku Wada, 2002/01/09 added */

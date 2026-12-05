@@ -37,8 +37,8 @@
 #ifdef HAVE_MALLOC_H
 #include <malloc.h>
 #endif
-#include <stdarg.h>
 #include <string.h>
+#include <stdarg.h>
 #ifdef _OPENMP
 #include <omp.h>
 #endif
@@ -55,7 +55,6 @@
 
 #undef __FUNC__
 #define __FUNC__ "lis_precon_create_adds"
-
 LIS_INT lis_precon_create_adds(LIS_SOLVER solver, LIS_PRECON precon) {
     LIS_INT i, j;
     LIS_INT precon_type, worklen;
@@ -106,7 +105,6 @@ LIS_INT lis_precon_create_adds(LIS_SOLVER solver, LIS_PRECON precon) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_psolve_adds"
-
 LIS_INT lis_psolve_adds(LIS_SOLVER solver, LIS_VECTOR B, LIS_VECTOR X) {
     LIS_INT i, k, n, np, iter, ptype;
     LIS_SCALAR *b, *x, *w, *r, *rl;
@@ -135,20 +133,26 @@ LIS_INT lis_psolve_adds(LIS_SOLVER solver, LIS_VECTOR B, LIS_VECTOR X) {
         lis_vector_set_all(0.0, X);
         lis_vector_copy(B, R);
         for(k = 0; k < iter + 1; k++) {
-            for(i = n; i < np; i++) { r[i] = 0.0; }
+            for(i = n; i < np; i++) {
+                r[i] = 0.0;
+            }
 
             lis_psolve_xxx[ptype](solver, R, W);
 #ifdef _OPENMP
 #pragma omp parallel for private(i)
 #endif
-            for(i = 0; i < n; i++) { x[i] += w[i]; }
+            for(i = 0; i < n; i++) {
+                x[i] += w[i];
+            }
 
             if(k != iter) {
                 lis_matvec(precon->A, X, R);
 #ifdef _OPENMP
 #pragma omp parallel for private(i)
 #endif
-                for(i = 0; i < n; i++) { r[i] = b[i] - r[i]; }
+                for(i = 0; i < n; i++) {
+                    r[i] = b[i] - r[i];
+                }
             }
         }
 #ifdef USE_QUAD_PRECISION
@@ -193,7 +197,6 @@ LIS_INT lis_psolve_adds(LIS_SOLVER solver, LIS_VECTOR B, LIS_VECTOR X) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_psolveh_adds"
-
 LIS_INT lis_psolveh_adds(LIS_SOLVER solver, LIS_VECTOR B, LIS_VECTOR X) {
     LIS_INT i, k, n, np, iter, ptype;
     LIS_SCALAR *b, *x, *w, *r;
@@ -218,20 +221,26 @@ LIS_INT lis_psolveh_adds(LIS_SOLVER solver, LIS_VECTOR B, LIS_VECTOR X) {
         lis_vector_set_all(0.0, X);
         lis_vector_copy(B, R);
         for(k = 0; k < iter + 1; k++) {
-            for(i = n; i < np; i++) { r[i] = 0.0; }
+            for(i = n; i < np; i++) {
+                r[i] = 0.0;
+            }
 
             lis_psolveh_xxx[ptype](solver, R, W);
 #ifdef _OPENMP
 #pragma omp parallel for private(i)
 #endif
-            for(i = 0; i < n; i++) { x[i] += w[i]; }
+            for(i = 0; i < n; i++) {
+                x[i] += w[i];
+            }
 
             if(k != iter) {
                 lis_matvech(precon->A, X, R);
 #ifdef _OPENMP
 #pragma omp parallel for private(i)
 #endif
-                for(i = 0; i < n; i++) { r[i] = b[i] - r[i]; }
+                for(i = 0; i < n; i++) {
+                    r[i] = b[i] - r[i];
+                }
             }
         }
     }
@@ -239,17 +248,23 @@ LIS_INT lis_psolveh_adds(LIS_SOLVER solver, LIS_VECTOR B, LIS_VECTOR X) {
         lis_vector_set_all(0.0, X);
         lis_vector_copy(B, R);
         for(k = 0; k < iter + 1; k++) {
-            for(i = n; i < np; i++) { r[i] = 0.0; }
+            for(i = n; i < np; i++) {
+                r[i] = 0.0;
+            }
 
             lis_psolveh_xxx[ptype](solver, R, W);
-            for(i = 0; i < n; i++) { x[i] += w[i]; }
+            for(i = 0; i < n; i++) {
+                x[i] += w[i];
+            }
 
             if(k == iter) break;
 
             X->precision = LIS_PRECISION_DEFAULT;
             lis_matvech(precon->A, X, R);
             X->precision = LIS_PRECISION_QUAD;
-            for(i = 0; i < n; i++) { r[i] = b[i] - r[i]; }
+            for(i = 0; i < n; i++) {
+                r[i] = b[i] - r[i];
+            }
         }
     }
 

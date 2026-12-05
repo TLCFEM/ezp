@@ -37,8 +37,8 @@
 #ifdef HAVE_MALLOC_H
 #include <malloc.h>
 #endif
-#include <stdarg.h>
 #include <string.h>
+#include <stdarg.h>
 #ifdef USE_SSE2
 #include <emmintrin.h>
 #endif
@@ -58,26 +58,52 @@
 
 #undef __FUNC__
 #define __FUNC__ "lis_precon_create_jacobi"
-
 LIS_INT lis_precon_create_jacobi(LIS_SOLVER solver, LIS_PRECON precon) {
     LIS_INT err;
 
     LIS_DEBUG_FUNC_IN;
 
-    if(solver->precision == LIS_PRECISION_DEFAULT) { err = lis_vector_duplicate(solver->A, &precon->D); }
-    else { err = lis_vector_duplicateex(LIS_PRECISION_QUAD, solver->A, &precon->D); }
-    if(err) { return err; }
+    if(solver->precision == LIS_PRECISION_DEFAULT) {
+        err = lis_vector_duplicate(solver->A, &precon->D);
+    }
+    else {
+        err = lis_vector_duplicateex(LIS_PRECISION_QUAD, solver->A, &precon->D);
+    }
+    if(err) {
+        return err;
+    }
 
-    lis_matrix_get_diagonal(solver->A, precon->D);
+    err = lis_matrix_get_diagonal(solver->A, precon->D);
+    if(err) return err;
+
     lis_vector_reciprocal(precon->D);
 
     LIS_DEBUG_FUNC_OUT;
     return LIS_SUCCESS;
 }
 
+/*
+ * Numeric-only Jacobi refresh.  D is owned by the preconditioner and does
+ * not alias CSR-derived D/L/U or diagonal storage.  If reading the new
+ * diagonal fails, the sequence caller discards this preconditioner.
+ */
+#undef __FUNC__
+#define __FUNC__ "lis_precon_update_jacobi"
+LIS_INT lis_precon_update_jacobi(LIS_SOLVER solver, LIS_PRECON precon) {
+    LIS_INT err;
+
+    if(solver == NULL || solver->A == NULL || precon == NULL ||
+       precon->precon_type != LIS_PRECON_TYPE_JACOBI ||
+       precon->D == NULL || precon->D->n != solver->A->n)
+        return LIS_ERR_ILL_ARG;
+
+    err = lis_matrix_get_diagonal(solver->A, precon->D);
+    if(err) return err;
+    return lis_vector_reciprocal(precon->D);
+}
+
 #undef __FUNC__
 #define __FUNC__ "lis_psolve_jacobi"
-
 LIS_INT lis_psolve_jacobi(LIS_SOLVER solver, LIS_VECTOR B, LIS_VECTOR X) {
     LIS_INT i, n;
     LIS_SCALAR *b, *x, *d;
@@ -109,7 +135,9 @@ LIS_INT lis_psolve_jacobi(LIS_SOLVER solver, LIS_VECTOR B, LIS_VECTOR X) {
 #ifdef _OPENMP
 #pragma omp parallel for private(i)
 #endif
-        for(i = 0; i < n; i++) { x[i] = b[i] * d[i]; }
+        for(i = 0; i < n; i++) {
+            x[i] = b[i] * d[i];
+        }
 #ifdef USE_QUAD_PRECISION
     }
     else {
@@ -137,7 +165,6 @@ LIS_INT lis_psolve_jacobi(LIS_SOLVER solver, LIS_VECTOR B, LIS_VECTOR X) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_psolveh_jacobi"
-
 LIS_INT lis_psolveh_jacobi(LIS_SOLVER solver, LIS_VECTOR B, LIS_VECTOR X) {
     LIS_INT i, n;
     LIS_SCALAR *b, *x, *d;
@@ -169,7 +196,9 @@ LIS_INT lis_psolveh_jacobi(LIS_SOLVER solver, LIS_VECTOR B, LIS_VECTOR X) {
 #ifdef _OPENMP
 #pragma omp parallel for private(i)
 #endif
-        for(i = 0; i < n; i++) { x[i] = b[i] * conj(d[i]); }
+        for(i = 0; i < n; i++) {
+            x[i] = b[i] * conj(d[i]);
+        }
 #ifdef USE_QUAD_PRECISION
     }
     else {
@@ -197,7 +226,6 @@ LIS_INT lis_psolveh_jacobi(LIS_SOLVER solver, LIS_VECTOR B, LIS_VECTOR X) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_precon_create_bjacobi"
-
 LIS_INT lis_precon_create_bjacobi(LIS_SOLVER solver, LIS_PRECON precon) {
     LIS_INT err;
     LIS_MATRIX A;
@@ -229,7 +257,6 @@ LIS_INT lis_precon_create_bjacobi(LIS_SOLVER solver, LIS_PRECON precon) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_psolve_bjacobi"
-
 LIS_INT lis_psolve_bjacobi(LIS_SOLVER solver, LIS_VECTOR B, LIS_VECTOR X) {
     LIS_PRECON precon;
 
@@ -250,7 +277,6 @@ LIS_INT lis_psolve_bjacobi(LIS_SOLVER solver, LIS_VECTOR B, LIS_VECTOR X) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_psolveh_bjacobi"
-
 LIS_INT lis_psolveh_bjacobi(LIS_SOLVER solver, LIS_VECTOR B, LIS_VECTOR X) {
     LIS_PRECON precon;
 

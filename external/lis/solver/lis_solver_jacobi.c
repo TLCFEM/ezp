@@ -37,9 +37,9 @@
 #ifdef HAVE_MALLOC_H
 #include <malloc.h>
 #endif
-#include <math.h>
-#include <stdarg.h>
 #include <string.h>
+#include <stdarg.h>
+#include <math.h>
 #ifdef _OPENMP
 #include <omp.h>
 #endif
@@ -56,7 +56,6 @@
  ************************************************/
 #undef __FUNC__
 #define __FUNC__ "lis_jacobi_check_params"
-
 LIS_INT lis_jacobi_check_params(LIS_SOLVER solver) {
     LIS_DEBUG_FUNC_IN;
     LIS_DEBUG_FUNC_OUT;
@@ -65,7 +64,6 @@ LIS_INT lis_jacobi_check_params(LIS_SOLVER solver) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_jacobi_malloc_work"
-
 LIS_INT lis_jacobi_malloc_work(LIS_SOLVER solver) {
     LIS_VECTOR* work;
     LIS_INT i, j, worklen, err;
@@ -104,14 +102,13 @@ LIS_INT lis_jacobi_malloc_work(LIS_SOLVER solver) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_jacobi"
-
 LIS_INT lis_jacobi(LIS_SOLVER solver) {
     LIS_Comm comm;
     LIS_MATRIX A;
     LIS_VECTOR b, x;
     LIS_VECTOR d, r, t, s;
-    LIS_REAL bnrm2, nrm2, tol;
-    LIS_INT iter, maxiter, output;
+    LIS_REAL bnrm2, nrm2, tol, min_nrm2;
+    LIS_INT iter, maxiter, output, maxiter_noimp, noimp_count;
     double time, ptime;
 
     LIS_DEBUG_FUNC_IN;
@@ -124,6 +121,9 @@ LIS_INT lis_jacobi(LIS_SOLVER solver) {
     maxiter = solver->options[LIS_OPTIONS_MAXITER];
     output = solver->options[LIS_OPTIONS_OUTPUT];
     tol = solver->params[LIS_PARAMS_RESID - LIS_OPTIONS_LEN];
+    maxiter_noimp = solver->options[LIS_OPTIONS_MAXITER_NO_IMP];
+    noimp_count = 0;
+    min_nrm2 = LIS_SCALAR_MAX;
     ptime = 0.0;
 
     r = solver->work[0];
@@ -168,6 +168,21 @@ LIS_INT lis_jacobi(LIS_SOLVER solver) {
             solver->ptime = ptime;
             LIS_DEBUG_FUNC_OUT;
             return LIS_SUCCESS;
+        }
+
+        if(maxiter_noimp) {
+            if(min_nrm2 > nrm2) {
+                min_nrm2 = nrm2;
+                noimp_count = 0;
+            }
+            else if(++noimp_count > maxiter_noimp) {
+                solver->retcode = LIS_MAXITER;
+                solver->iter = iter;
+                solver->resid = nrm2;
+                solver->ptime = ptime;
+                LIS_DEBUG_FUNC_OUT;
+                return LIS_MAXITER;
+            }
         }
     }
 

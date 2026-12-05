@@ -37,9 +37,9 @@
 #ifdef HAVE_MALLOC_H
 #include <malloc.h>
 #endif
-#include <math.h>
-#include <stdarg.h>
 #include <string.h>
+#include <stdarg.h>
+#include <math.h>
 #ifdef _OPENMP
 #include <omp.h>
 #endif
@@ -63,7 +63,6 @@
 
 #undef __FUNC__
 #define __FUNC__ "lis_matrix_set_bsc"
-
 LIS_INT lis_matrix_set_bsc(LIS_INT bnr, LIS_INT bnc, LIS_INT bnnz, LIS_INT* bptr, LIS_INT* bindex, LIS_SCALAR* value, LIS_MATRIX A) {
     LIS_INT err;
 
@@ -109,7 +108,6 @@ LIS_INT lis_matrix_set_bsc(LIS_INT bnr, LIS_INT bnc, LIS_INT bnnz, LIS_INT* bptr
 
 #undef __FUNC__
 #define __FUNC__ "lis_matrix_setDLU_bsc"
-
 LIS_INT lis_matrix_setDLU_bsc(LIS_INT bnr, LIS_INT bnc, LIS_INT lbnnz, LIS_INT ubnnz, LIS_MATRIX_DIAG D, LIS_INT* lbptr, LIS_INT* lbindex, LIS_SCALAR* lvalue, LIS_INT* ubptr, LIS_INT* ubindex, LIS_SCALAR* uvalue, LIS_MATRIX A) {
     LIS_INT err;
 
@@ -170,7 +168,6 @@ LIS_INT lis_matrix_setDLU_bsc(LIS_INT bnr, LIS_INT bnc, LIS_INT lbnnz, LIS_INT u
 
 #undef __FUNC__
 #define __FUNC__ "lis_matrix_malloc_bsc"
-
 LIS_INT lis_matrix_malloc_bsc(LIS_INT n, LIS_INT bnr, LIS_INT bnc, LIS_INT bnnz, LIS_INT** bptr, LIS_INT** bindex, LIS_SCALAR** value) {
     LIS_INT nc;
 
@@ -184,28 +181,31 @@ LIS_INT lis_matrix_malloc_bsc(LIS_INT n, LIS_INT bnr, LIS_INT bnc, LIS_INT bnnz,
     *bptr = (LIS_INT*)lis_malloc((nc + 1) * sizeof(LIS_INT), "lis_matrix_malloc_bsc::bptr");
     if(*bptr == NULL) {
         LIS_SETERR_MEM((nc + 1) * sizeof(LIS_INT));
-        lis_free2(3, *bptr, *bindex, *value);
-        return LIS_FAILS;
+        goto allocation_failed;
     }
     *bindex = (LIS_INT*)lis_malloc(bnnz * sizeof(LIS_INT), "lis_matrix_malloc_bsc::bindex");
     if(*bindex == NULL) {
         LIS_SETERR_MEM(bnnz * sizeof(LIS_INT));
-        lis_free2(3, *bptr, *bindex, *value);
-        return LIS_OUT_OF_MEMORY;
+        goto allocation_failed;
     }
     *value = (LIS_SCALAR*)lis_malloc(bnnz * bnr * bnc * sizeof(LIS_SCALAR), "lis_matrix_malloc_bsc::value");
     if(*value == NULL) {
         LIS_SETERR_MEM(bnnz * bnr * bnc * sizeof(LIS_SCALAR));
-        lis_free2(3, *bptr, *bindex, *value);
-        return LIS_OUT_OF_MEMORY;
+        goto allocation_failed;
     }
     LIS_DEBUG_FUNC_OUT;
     return LIS_SUCCESS;
+
+allocation_failed:
+    lis_free2(3, *bptr, *bindex, *value);
+    *bptr = NULL;
+    *bindex = NULL;
+    *value = NULL;
+    return LIS_OUT_OF_MEMORY;
 }
 
 #undef __FUNC__
 #define __FUNC__ "lis_matrix_elements_copy_bsc"
-
 LIS_INT lis_matrix_elements_copy_bsc(LIS_INT n, LIS_INT bnr, LIS_INT bnc, LIS_INT bnnz, LIS_INT* ptr, LIS_INT* index, LIS_SCALAR* value, LIS_INT* o_ptr, LIS_INT* o_index, LIS_SCALAR* o_value) {
     LIS_INT i, j, k;
     LIS_INT nc, bs;
@@ -221,13 +221,17 @@ LIS_INT lis_matrix_elements_copy_bsc(LIS_INT n, LIS_INT bnr, LIS_INT bnc, LIS_IN
 #ifdef _OPENMP
 #pragma omp for
 #endif
-        for(i = 0; i < nc + 1; i++) { o_ptr[i] = ptr[i]; }
+        for(i = 0; i < nc + 1; i++) {
+            o_ptr[i] = ptr[i];
+        }
 #ifdef _OPENMP
 #pragma omp for
 #endif
         for(i = 0; i < nc; i++) {
             for(j = ptr[i]; j < ptr[i + 1]; j++) {
-                for(k = 0; k < bs; k++) { o_value[j * bs + k] = value[j * bs + k]; }
+                for(k = 0; k < bs; k++) {
+                    o_value[j * bs + k] = value[j * bs + k];
+                }
                 o_index[j] = index[j];
             }
         }
@@ -239,7 +243,6 @@ LIS_INT lis_matrix_elements_copy_bsc(LIS_INT n, LIS_INT bnr, LIS_INT bnc, LIS_IN
 
 #undef __FUNC__
 #define __FUNC__ "lis_matrix_copy_bsc"
-
 LIS_INT lis_matrix_copy_bsc(LIS_MATRIX Ain, LIS_MATRIX Aout) {
     LIS_INT err;
     LIS_INT np, bnnz, bnr, bnc;
@@ -269,7 +272,9 @@ LIS_INT lis_matrix_copy_bsc(LIS_MATRIX Ain, LIS_MATRIX Aout) {
         D = NULL;
 
         err = lis_matrix_malloc_bsc(np, bnr, bnc, lbnnz, &lbptr, &lbindex, &lvalue);
-        if(err) { return err; }
+        if(err) {
+            return err;
+        }
         err = lis_matrix_malloc_bsc(np, bnr, bnc, ubnnz, &ubptr, &ubindex, &uvalue);
         if(err) {
             lis_free2(6, ubptr, lbptr, ubindex, lbindex, uvalue, lvalue);
@@ -297,7 +302,9 @@ LIS_INT lis_matrix_copy_bsc(LIS_MATRIX Ain, LIS_MATRIX Aout) {
         value = NULL;
 
         err = lis_matrix_malloc_bsc(np, bnr, bnc, bnnz, &bptr, &bindex, &value);
-        if(err) { return err; }
+        if(err) {
+            return err;
+        }
 
         lis_matrix_elements_copy_bsc(np, bnr, bnc, bnnz, Ain->bptr, Ain->bindex, Ain->value, bptr, bindex, value);
 
@@ -319,7 +326,6 @@ LIS_INT lis_matrix_copy_bsc(LIS_MATRIX Ain, LIS_MATRIX Aout) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_matrix_convert_csr2bsc"
-
 LIS_INT lis_matrix_convert_csc2bsc(LIS_MATRIX Ain, LIS_MATRIX Aout) {
     LIS_INT i, j, k, n, bnr, bnc;
     LIS_INT ii, jj, kk, pad;
@@ -339,8 +345,12 @@ LIS_INT lis_matrix_convert_csc2bsc(LIS_MATRIX Ain, LIS_MATRIX Aout) {
     np = Ain->np;
     nr = 1 + (n - 1) / bnr;
     pad = (bnc - n % bnc) % bnc;
-    if(n == np) { nc = 1 + (n - 1) / bnc; }
-    else { nc = 2 + (n - 1) / bnc + (np - n - 1) / bnc; }
+    if(n == np) {
+        nc = 1 + (n - 1) / bnc;
+    }
+    else {
+        nc = 2 + (n - 1) / bnc + (np - n - 1) / bnc;
+    }
 
     bptr = NULL;
     bindex = NULL;
@@ -416,7 +426,9 @@ LIS_INT lis_matrix_convert_csc2bsc(LIS_MATRIX Ain, LIS_MATRIX Aout) {
     }
 
     bptr[0] = 0;
-    for(i = 0; i < nc; i++) { bptr[i + 1] += bptr[i]; }
+    for(i = 0; i < nc; i++) {
+        bptr[i + 1] += bptr[i];
+    }
     bnnz = bptr[nc];
     nnz = bnnz * bnr * bnc;
 
@@ -433,7 +445,7 @@ LIS_INT lis_matrix_convert_csc2bsc(LIS_MATRIX Ain, LIS_MATRIX Aout) {
         return LIS_OUT_OF_MEMORY;
     }
 
-    /* convert bsc */
+/* convert bsc */
 #ifdef _OPENMP
 #pragma omp parallel private(bi, i, ii, k, j, bj, jpos, kv, kk, ij, jj, my_rank)
 #endif
@@ -474,7 +486,9 @@ LIS_INT lis_matrix_convert_csc2bsc(LIS_MATRIX Ain, LIS_MATRIX Aout) {
                 }
                 ii = ii + 1;
             }
-            for(j = bptr[bi]; j < bptr[bi + 1]; j++) { iw[my_rank * nr + bindex[j]] = 0; }
+            for(j = bptr[bi]; j < bptr[bi + 1]; j++) {
+                iw[my_rank * nr + bindex[j]] = 0;
+            }
         }
     }
     lis_free2(2, iw, iw2);
@@ -500,7 +514,6 @@ LIS_INT lis_matrix_convert_csc2bsc(LIS_MATRIX Ain, LIS_MATRIX Aout) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_matrix_convert_bsc2csr"
-
 LIS_INT lis_matrix_convert_bsc2csr(LIS_MATRIX Ain, LIS_MATRIX Aout) {
     LIS_INT i, j, k, l;
     LIS_INT nc, bnr, bnc, bs, bi, bj;
@@ -539,7 +552,7 @@ LIS_INT lis_matrix_convert_bsc2csr(LIS_MATRIX Ain, LIS_MATRIX Aout) {
         return LIS_OUT_OF_MEMORY;
     }
 
-    /* check nnz */
+/* check nnz */
 #ifdef _OPENMP
 #pragma omp parallel private(i, j, bi, bj, my_rank)
 #endif
@@ -557,7 +570,9 @@ LIS_INT lis_matrix_convert_bsc2csr(LIS_MATRIX Ain, LIS_MATRIX Aout) {
             for(j = 0; j < bnc; j++) {
                 for(bi = Ain->bptr[bj]; bi < Ain->bptr[bj + 1]; bi++) {
                     for(i = 0; i < bnr; i++) {
-                        if(Ain->value[bi * bs + j * bnr + i] != (LIS_SCALAR)0.0) { iw[my_rank * n + Ain->bindex[bi] * bnr + i]++; }
+                        if(Ain->value[bi * bs + j * bnr + i] != (LIS_SCALAR)0.0) {
+                            iw[my_rank * n + Ain->bindex[bi] * bnr + i]++;
+                        }
                     }
                 }
             }
@@ -567,13 +582,17 @@ LIS_INT lis_matrix_convert_bsc2csr(LIS_MATRIX Ain, LIS_MATRIX Aout) {
 #endif
         for(i = 0; i < n; i++) {
             j = 0;
-            for(k = 0; k < nprocs; k++) { j += iw[k * n + i]; }
+            for(k = 0; k < nprocs; k++) {
+                j += iw[k * n + i];
+            }
             ptr[i + 1] = j;
         }
     }
 
     ptr[0] = 0;
-    for(i = 0; i < n; i++) { ptr[i + 1] += ptr[i]; }
+    for(i = 0; i < n; i++) {
+        ptr[i + 1] += ptr[i];
+    }
     nnz = ptr[n];
 
     index = (LIS_INT*)lis_malloc(nnz * sizeof(LIS_INT), "lis_matrix_convert_bsc2csr::index");
@@ -589,7 +608,7 @@ LIS_INT lis_matrix_convert_bsc2csr(LIS_MATRIX Ain, LIS_MATRIX Aout) {
         return LIS_OUT_OF_MEMORY;
     }
 
-    /* convert csr */
+/* convert csr */
 #ifdef _OPENMP
 #pragma omp parallel private(i, j, bi, bj, k, l, my_rank)
 #endif
@@ -651,7 +670,6 @@ LIS_INT lis_matrix_convert_bsc2csr(LIS_MATRIX Ain, LIS_MATRIX Aout) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_matrix_get_diagonal_bsc"
-
 LIS_INT lis_matrix_get_diagonal_bsc(LIS_MATRIX A, LIS_SCALAR d[]) {
     LIS_INT i, j, k, bi, bj, bjj, nr;
     LIS_INT bnr, bnc, bs;
@@ -669,7 +687,9 @@ LIS_INT lis_matrix_get_diagonal_bsc(LIS_MATRIX A, LIS_SCALAR d[]) {
 #pragma omp parallel for private(i, j)
 #endif
         for(i = 0; i < nr; i++) {
-            for(j = 0; j < bnr; j++) { d[i * bnr + j] = A->D->value[i * bs + j * bnr + j]; }
+            for(j = 0; j < bnr; j++) {
+                d[i * bnr + j] = A->D->value[i * bs + j * bnr + j];
+            }
         }
     }
     else {
@@ -699,7 +719,6 @@ LIS_INT lis_matrix_get_diagonal_bsc(LIS_MATRIX A, LIS_SCALAR d[]) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_matrix_shift_diagonal_bsc"
-
 LIS_INT lis_matrix_shift_diagonal_bsc(LIS_MATRIX A, LIS_SCALAR sigma) {
     LIS_INT i, j, k, bi, bj, bjj, nr;
     LIS_INT bnr, bnc, bs;
@@ -717,7 +736,9 @@ LIS_INT lis_matrix_shift_diagonal_bsc(LIS_MATRIX A, LIS_SCALAR sigma) {
 #pragma omp parallel for private(i, j)
 #endif
         for(i = 0; i < nr; i++) {
-            for(j = 0; j < bnr; j++) { A->D->value[i * bs + j * bnr + j] -= sigma; }
+            for(j = 0; j < bnr; j++) {
+                A->D->value[i * bs + j * bnr + j] -= sigma;
+            }
         }
     }
     else {
@@ -747,7 +768,6 @@ LIS_INT lis_matrix_shift_diagonal_bsc(LIS_MATRIX A, LIS_SCALAR sigma) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_matrix_scale_bsc"
-
 LIS_INT lis_matrix_scale_bsc(LIS_MATRIX A, LIS_SCALAR d[]) {
     LIS_INT i, j;
     LIS_INT bi, bj, bs;
@@ -768,16 +788,22 @@ LIS_INT lis_matrix_scale_bsc(LIS_MATRIX A, LIS_SCALAR d[]) {
         for(bi = 0; bi < nr; bi++) {
             for(bj = A->L->bptr[bi]; bj < A->L->bptr[bi + 1]; bj++) {
                 for(j = 0; j < bnc; j++) {
-                    for(i = 0; i < bnr; i++) { A->L->value[bj * bs + j * bnr + i] *= d[bi * bnr + i]; }
+                    for(i = 0; i < bnr; i++) {
+                        A->L->value[bj * bs + j * bnr + i] *= d[bi * bnr + i];
+                    }
                 }
             }
             for(bj = A->U->bptr[bi]; bj < A->U->bptr[bi + 1]; bj++) {
                 for(j = 0; j < bnc; j++) {
-                    for(i = 0; i < bnr; i++) { A->U->value[bj * bs + j * bnr + i] *= d[bi * bnr + i]; }
+                    for(i = 0; i < bnr; i++) {
+                        A->U->value[bj * bs + j * bnr + i] *= d[bi * bnr + i];
+                    }
                 }
             }
             for(j = 0; j < bnc; j++) {
-                for(i = 0; i < bnr; i++) { A->D->value[bi * bs + j * bnr + i] *= d[bi * bnr + i]; }
+                for(i = 0; i < bnr; i++) {
+                    A->D->value[bi * bs + j * bnr + i] *= d[bi * bnr + i];
+                }
             }
         }
     }
@@ -788,7 +814,9 @@ LIS_INT lis_matrix_scale_bsc(LIS_MATRIX A, LIS_SCALAR d[]) {
         for(bi = 0; bi < nr; bi++) {
             for(bj = A->bptr[bi]; bj < A->bptr[bi + 1]; bj++) {
                 for(j = 0; j < bnc; j++) {
-                    for(i = 0; i < bnr; i++) { A->value[bj * bs + j * bnr + i] *= d[bi * bnr + i]; }
+                    for(i = 0; i < bnr; i++) {
+                        A->value[bj * bs + j * bnr + i] *= d[bi * bnr + i];
+                    }
                 }
             }
         }
@@ -799,7 +827,6 @@ LIS_INT lis_matrix_scale_bsc(LIS_MATRIX A, LIS_SCALAR d[]) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_matrix_scale_symm_bsc"
-
 LIS_INT lis_matrix_scale_symm_bsc(LIS_MATRIX A, LIS_SCALAR d[]) {
     LIS_INT i, j;
     LIS_INT bi, bj, bjj, bs;
@@ -821,17 +848,23 @@ LIS_INT lis_matrix_scale_symm_bsc(LIS_MATRIX A, LIS_SCALAR d[]) {
             for(bj = A->L->bptr[bi]; bj < A->L->bptr[bi + 1]; bj++) {
                 bjj = A->L->bindex[bj];
                 for(j = 0; j < bnc; j++) {
-                    for(i = 0; i < bnr; i++) { A->L->value[bj * bs + j * bnr + i] *= d[bi * bnr + i] * d[bjj * bnc + j]; }
+                    for(i = 0; i < bnr; i++) {
+                        A->L->value[bj * bs + j * bnr + i] *= d[bi * bnr + i] * d[bjj * bnc + j];
+                    }
                 }
             }
             for(bj = A->U->bptr[bi]; bj < A->U->bptr[bi + 1]; bj++) {
                 bjj = A->U->bindex[bj];
                 for(j = 0; j < bnc; j++) {
-                    for(i = 0; i < bnr; i++) { A->U->value[bj * bs + j * bnr + i] *= d[bi * bnr + i] * d[bjj * bnc + j]; }
+                    for(i = 0; i < bnr; i++) {
+                        A->U->value[bj * bs + j * bnr + i] *= d[bi * bnr + i] * d[bjj * bnc + j];
+                    }
                 }
             }
             for(j = 0; j < bnc; j++) {
-                for(i = 0; i < bnr; i++) { A->D->value[bi * bs + j * bnr + i] *= d[bi * bnr + i] * d[bi * bnr + i]; }
+                for(i = 0; i < bnr; i++) {
+                    A->D->value[bi * bs + j * bnr + i] *= d[bi * bnr + i] * d[bi * bnr + i];
+                }
             }
         }
     }
@@ -843,7 +876,9 @@ LIS_INT lis_matrix_scale_symm_bsc(LIS_MATRIX A, LIS_SCALAR d[]) {
             for(bj = A->bptr[bi]; bj < A->bptr[bi + 1]; bj++) {
                 bjj = A->bindex[bj];
                 for(j = 0; j < bnc; j++) {
-                    for(i = 0; i < bnr; i++) { A->value[bj * bs + j * bnr + i] *= d[bi * bnr + i] * d[bjj * bnc + j]; }
+                    for(i = 0; i < bnr; i++) {
+                        A->value[bj * bs + j * bnr + i] *= d[bi * bnr + i] * d[bjj * bnc + j];
+                    }
                 }
             }
         }
@@ -854,7 +889,6 @@ LIS_INT lis_matrix_scale_symm_bsc(LIS_MATRIX A, LIS_SCALAR d[]) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_matrix_normf_bsc"
-
 LIS_INT lis_matrix_normf_bsc(LIS_MATRIX A, LIS_SCALAR* nrm) {
     LIS_INT j;
     LIS_INT bi, bj, bs;
@@ -876,10 +910,14 @@ LIS_INT lis_matrix_normf_bsc(LIS_MATRIX A, LIS_SCALAR* nrm) {
 #endif
         for(bi = 0; bi < nr; bi++) {
             for(bj = A->L->bptr[bi]; bj < A->L->bptr[bi + 1]; bj++) {
-                for(j = 0; j < bs; j++) { sum += A->L->value[bj + j] * A->L->value[bj + j]; }
+                for(j = 0; j < bs; j++) {
+                    sum += A->L->value[bj + j] * A->L->value[bj + j];
+                }
             }
             for(bj = A->U->bptr[bi]; bj < A->U->bptr[bi + 1]; bj++) {
-                for(j = 0; j < bs; j++) { sum += A->U->value[bj + j] * A->U->value[bj + j]; }
+                for(j = 0; j < bs; j++) {
+                    sum += A->U->value[bj + j] * A->U->value[bj + j];
+                }
             }
         }
     }
@@ -889,7 +927,9 @@ LIS_INT lis_matrix_normf_bsc(LIS_MATRIX A, LIS_SCALAR* nrm) {
 #endif
         for(bi = 0; bi < nr; bi++) {
             for(bj = A->bptr[bi]; bj < A->bptr[bi + 1]; bj++) {
-                for(j = 0; j < bs; j++) { sum += A->value[bj + j] * A->value[bj + j]; }
+                for(j = 0; j < bs; j++) {
+                    sum += A->value[bj + j] * A->value[bj + j];
+                }
             }
         }
     }
@@ -900,7 +940,6 @@ LIS_INT lis_matrix_normf_bsc(LIS_MATRIX A, LIS_SCALAR* nrm) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_matrix_split_bsc"
-
 LIS_INT lis_matrix_split_bsc(LIS_MATRIX A) {
     LIS_INT i, j, np;
     LIS_INT bnr, bnc, nr, nc, bs;
@@ -973,16 +1012,24 @@ LIS_INT lis_matrix_split_bsc(LIS_MATRIX A) {
 #else
     for(i = 0; i < nc; i++) {
         for(j = A->bptr[i]; j < A->bptr[i + 1]; j++) {
-            if(A->bindex[j] < i) { nnzl++; }
-            else if(A->bindex[j] > i) { nnzu++; }
+            if(A->bindex[j] < i) {
+                nnzl++;
+            }
+            else if(A->bindex[j] > i) {
+                nnzu++;
+            }
         }
     }
 #endif
 
     err = lis_matrix_LU_create(A);
-    if(err) { return err; }
+    if(err) {
+        return err;
+    }
     err = lis_matrix_malloc_bsc(np, bnr, bnc, nnzl, &lptr, &lindex, &lvalue);
-    if(err) { return err; }
+    if(err) {
+        return err;
+    }
     err = lis_matrix_malloc_bsc(np, bnr, bnc, nnzu, &uptr, &uindex, &uvalue);
     if(err) {
         lis_free2(6, lptr, lindex, lvalue, uptr, uindex, uvalue);
@@ -1040,7 +1087,9 @@ LIS_INT lis_matrix_split_bsc(LIS_MATRIX A) {
                 memcpy(&uvalue[bs * nnzu], &A->value[bs * j], bs * sizeof(LIS_SCALAR));
                 nnzu++;
             }
-            else { memcpy(&D->value[bs * i], &A->value[bs * j], bs * sizeof(LIS_SCALAR)); }
+            else {
+                memcpy(&D->value[bs * i], &A->value[bs * j], bs * sizeof(LIS_SCALAR));
+            }
         }
         lptr[i + 1] = nnzl;
         uptr[i + 1] = nnzu;
@@ -1071,7 +1120,6 @@ LIS_INT lis_matrix_split_bsc(LIS_MATRIX A) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_matrix_merge_bsc"
-
 LIS_INT lis_matrix_merge_bsc(LIS_MATRIX A) {
     LIS_INT i, j, np, nr, nc;
     LIS_INT bnnz, bnr, bnc, bs;
@@ -1093,7 +1141,9 @@ LIS_INT lis_matrix_merge_bsc(LIS_MATRIX A) {
     bnnz = A->L->bnnz + A->U->bnnz + nr;
 
     err = lis_matrix_malloc_bsc(np, bnr, bnc, bnnz, &bptr, &bindex, &value);
-    if(err) { return err; }
+    if(err) {
+        return err;
+    }
 
     bnnz = 0;
     bptr[0] = 0;
@@ -1128,7 +1178,6 @@ LIS_INT lis_matrix_merge_bsc(LIS_MATRIX A) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_matrix_solve_bsc"
-
 LIS_INT lis_matrix_solve_bsc(LIS_MATRIX A, LIS_VECTOR B, LIS_VECTOR X, LIS_INT flag) {
     LIS_INT i, j, k, ii, jj, nr, bnr, bnc, bs;
     LIS_SCALAR t0, t1, t2;
@@ -1196,18 +1245,24 @@ LIS_INT lis_matrix_solve_bsc(LIS_MATRIX A, LIS_VECTOR B, LIS_VECTOR X, LIS_INT f
         default:
             w = (LIS_SCALAR*)lis_malloc(bnr * sizeof(LIS_SCALAR), "lis_matrix_solve_bsc::w");
             for(i = 0; i < nr; i++) {
-                for(j = 0; j < bnr; j++) { w[j] = b[i * bnr + j]; }
+                for(j = 0; j < bnr; j++) {
+                    w[j] = b[i * bnr + j];
+                }
                 for(j = A->L->bptr[i]; j < A->L->bptr[i + 1]; j++) {
                     k = A->L->bindex[j] * bnc;
                     for(ii = 0; ii < bnr; ii++) {
                         t0 = w[ii];
-                        for(jj = 0; jj < bnc; jj++) { t0 -= A->L->value[j * bs + jj * bnr + ii] * x[k + jj]; }
+                        for(jj = 0; jj < bnc; jj++) {
+                            t0 -= A->L->value[j * bs + jj * bnr + ii] * x[k + jj];
+                        }
                         w[ii] = t0;
                     }
                 }
                 for(ii = 0; ii < bnr; ii++) {
                     t0 = 0.0;
-                    for(jj = 0; jj < bnc; jj++) { t0 += A->WD->value[i * bs + jj * bnr + ii] * w[jj]; }
+                    for(jj = 0; jj < bnc; jj++) {
+                        t0 += A->WD->value[i * bs + jj * bnr + ii] * w[jj];
+                    }
                     x[i * bnr + ii] = t0;
                 }
             }
@@ -1267,18 +1322,24 @@ LIS_INT lis_matrix_solve_bsc(LIS_MATRIX A, LIS_VECTOR B, LIS_VECTOR X, LIS_INT f
         default:
             w = (LIS_SCALAR*)lis_malloc(bnr * sizeof(LIS_SCALAR), "lis_matrix_solve_bsc::w");
             for(i = nr - 1; i >= 0; i--) {
-                for(j = 0; j < bnr; j++) { w[j] = b[i * bnr + j]; }
+                for(j = 0; j < bnr; j++) {
+                    w[j] = b[i * bnr + j];
+                }
                 for(j = A->U->bptr[i]; j < A->U->bptr[i + 1]; j++) {
                     k = A->U->bindex[j] * bnc;
                     for(ii = 0; ii < bnr; ii++) {
                         t0 = w[ii];
-                        for(jj = 0; jj < bnc; jj++) { t0 -= A->U->value[j * bs + jj * bnr + ii] * x[k + jj]; }
+                        for(jj = 0; jj < bnc; jj++) {
+                            t0 -= A->U->value[j * bs + jj * bnr + ii] * x[k + jj];
+                        }
                         w[ii] = t0;
                     }
                 }
                 for(ii = 0; ii < bnr; ii++) {
                     t0 = 0.0;
-                    for(jj = 0; jj < bnc; jj++) { t0 += A->WD->value[i * bs + jj * bnr + ii] * w[jj]; }
+                    for(jj = 0; jj < bnc; jj++) {
+                        t0 += A->WD->value[i * bs + jj * bnr + ii] * w[jj];
+                    }
                     x[i * bnr + ii] = t0;
                 }
             }
@@ -1379,34 +1440,46 @@ LIS_INT lis_matrix_solve_bsc(LIS_MATRIX A, LIS_VECTOR B, LIS_VECTOR X, LIS_INT f
         default:
             w = (LIS_SCALAR*)lis_malloc(bnr * sizeof(LIS_SCALAR), "lis_matrix_solve_bsc::w");
             for(i = 0; i < nr; i++) {
-                for(j = 0; j < bnr; j++) { w[j] = b[i * bnr + j]; }
+                for(j = 0; j < bnr; j++) {
+                    w[j] = b[i * bnr + j];
+                }
                 for(j = A->L->bptr[i]; j < A->L->bptr[i + 1]; j++) {
                     k = A->L->bindex[j] * bnc;
                     for(ii = 0; ii < bnr; ii++) {
                         t0 = w[ii];
-                        for(jj = 0; jj < bnc; jj++) { t0 -= A->L->value[j * bs + jj * bnr + ii] * x[k + jj]; }
+                        for(jj = 0; jj < bnc; jj++) {
+                            t0 -= A->L->value[j * bs + jj * bnr + ii] * x[k + jj];
+                        }
                         w[ii] = t0;
                     }
                 }
                 for(ii = 0; ii < bnr; ii++) {
                     t0 = 0.0;
-                    for(jj = 0; jj < bnc; jj++) { t0 += A->WD->value[i * bs + jj * bnr + ii] * w[jj]; }
+                    for(jj = 0; jj < bnc; jj++) {
+                        t0 += A->WD->value[i * bs + jj * bnr + ii] * w[jj];
+                    }
                     x[i * bnr + ii] = t0;
                 }
             }
             for(i = nr - 1; i >= 0; i--) {
-                for(j = 0; j < bnr; j++) { w[j] = 0.0; }
+                for(j = 0; j < bnr; j++) {
+                    w[j] = 0.0;
+                }
                 for(j = A->U->bptr[i]; j < A->U->bptr[i + 1]; j++) {
                     k = A->U->bindex[j] * bnc;
                     for(ii = 0; ii < bnr; ii++) {
                         t0 = w[ii];
-                        for(jj = 0; jj < bnc; jj++) { t0 += A->U->value[j * bs + jj * bnr + ii] * x[k + jj]; }
+                        for(jj = 0; jj < bnc; jj++) {
+                            t0 += A->U->value[j * bs + jj * bnr + ii] * x[k + jj];
+                        }
                         w[ii] = t0;
                     }
                 }
                 for(ii = 0; ii < bnr; ii++) {
                     t0 = 0.0;
-                    for(jj = 0; jj < bnc; jj++) { t0 += A->WD->value[i * bs + jj * bnr + ii] * w[jj]; }
+                    for(jj = 0; jj < bnc; jj++) {
+                        t0 += A->WD->value[i * bs + jj * bnr + ii] * w[jj];
+                    }
                     x[i * bnr + ii] -= t0;
                 }
             }
@@ -1422,7 +1495,6 @@ LIS_INT lis_matrix_solve_bsc(LIS_MATRIX A, LIS_VECTOR B, LIS_VECTOR X, LIS_INT f
 
 #undef __FUNC__
 #define __FUNC__ "lis_matrix_solveh_bsc"
-
 LIS_INT lis_matrix_solveh_bsc(LIS_MATRIX A, LIS_VECTOR B, LIS_VECTOR X, LIS_INT flag) {
     LIS_INT i, j, k, ii, jj, nr, bnr, bnc, bs;
     LIS_SCALAR t0, t1, t2;
@@ -1483,7 +1555,9 @@ LIS_INT lis_matrix_solveh_bsc(LIS_MATRIX A, LIS_VECTOR B, LIS_VECTOR X, LIS_INT 
             for(i = 0; i < nr; i++) {
                 for(jj = 0; jj < bnc; jj++) {
                     t0 = 0.0;
-                    for(ii = 0; ii < bnr; ii++) { t0 += conj(A->WD->value[i * bs + jj * bnr + ii]) * x[i * bnr + ii]; }
+                    for(ii = 0; ii < bnr; ii++) {
+                        t0 += conj(A->WD->value[i * bs + jj * bnr + ii]) * x[i * bnr + ii];
+                    }
                     w[jj] = t0;
                 }
                 memcpy(&x[i * bnr], w, bnr * sizeof(LIS_SCALAR));
@@ -1491,7 +1565,9 @@ LIS_INT lis_matrix_solveh_bsc(LIS_MATRIX A, LIS_VECTOR B, LIS_VECTOR X, LIS_INT 
                     k = A->U->bindex[j] * bnc;
                     for(jj = 0; jj < bnc; jj++) {
                         t0 = 0.0;
-                        for(ii = 0; ii < bnr; ii++) { t0 += conj(A->U->value[j * bs + jj * bnr + ii]) * w[ii]; }
+                        for(ii = 0; ii < bnr; ii++) {
+                            t0 += conj(A->U->value[j * bs + jj * bnr + ii]) * w[ii];
+                        }
                         x[k + jj] -= t0;
                     }
                 }
@@ -1545,7 +1621,9 @@ LIS_INT lis_matrix_solveh_bsc(LIS_MATRIX A, LIS_VECTOR B, LIS_VECTOR X, LIS_INT 
             for(i = nr - 1; i >= 0; i--) {
                 for(jj = 0; jj < bnc; jj++) {
                     t0 = 0.0;
-                    for(ii = 0; ii < bnr; ii++) { t0 += conj(A->WD->value[i * bs + jj * bnr + ii]) * x[i * bnr + ii]; }
+                    for(ii = 0; ii < bnr; ii++) {
+                        t0 += conj(A->WD->value[i * bs + jj * bnr + ii]) * x[i * bnr + ii];
+                    }
                     w[jj] = t0;
                 }
                 memcpy(&x[i * bnr], w, bnr * sizeof(LIS_SCALAR));
@@ -1553,7 +1631,9 @@ LIS_INT lis_matrix_solveh_bsc(LIS_MATRIX A, LIS_VECTOR B, LIS_VECTOR X, LIS_INT 
                     k = A->L->bindex[j] * bnc;
                     for(jj = 0; jj < bnc; jj++) {
                         t0 = 0.0;
-                        for(ii = 0; ii < bnr; ii++) { t0 += conj(A->L->value[j * bs + jj * bnr + ii]) * w[ii]; }
+                        for(ii = 0; ii < bnr; ii++) {
+                            t0 += conj(A->L->value[j * bs + jj * bnr + ii]) * w[ii];
+                        }
                         x[k + jj] -= t0;
                     }
                 }
@@ -1635,14 +1715,18 @@ LIS_INT lis_matrix_solveh_bsc(LIS_MATRIX A, LIS_VECTOR B, LIS_VECTOR X, LIS_INT 
             for(i = 0; i < nr; i++) {
                 for(jj = 0; jj < bnc; jj++) {
                     t0 = 0.0;
-                    for(ii = 0; ii < bnr; ii++) { t0 += conj(A->WD->value[i * bs + jj * bnr + ii]) * x[i * bnr + ii]; }
+                    for(ii = 0; ii < bnr; ii++) {
+                        t0 += conj(A->WD->value[i * bs + jj * bnr + ii]) * x[i * bnr + ii];
+                    }
                     w[jj] = t0;
                 }
                 for(j = A->U->bptr[i]; j < A->U->bptr[i + 1]; j++) {
                     k = A->U->bindex[j] * bnc;
                     for(jj = 0; jj < bnc; jj++) {
                         t0 = 0.0;
-                        for(ii = 0; ii < bnr; ii++) { t0 += conj(A->U->value[j * bs + jj * bnr + ii]) * w[ii]; }
+                        for(ii = 0; ii < bnr; ii++) {
+                            t0 += conj(A->U->value[j * bs + jj * bnr + ii]) * w[ii];
+                        }
                         x[k + jj] -= t0;
                     }
                 }
@@ -1650,7 +1734,9 @@ LIS_INT lis_matrix_solveh_bsc(LIS_MATRIX A, LIS_VECTOR B, LIS_VECTOR X, LIS_INT 
             for(i = nr - 1; i >= 0; i--) {
                 for(jj = 0; jj < bnc; jj++) {
                     t0 = 0.0;
-                    for(ii = 0; ii < bnr; ii++) { t0 += conj(A->WD->value[i * bs + jj * bnr + ii]) * x[i * bnr + ii]; }
+                    for(ii = 0; ii < bnr; ii++) {
+                        t0 += conj(A->WD->value[i * bs + jj * bnr + ii]) * x[i * bnr + ii];
+                    }
                     w[jj] = t0;
                 }
                 memcpy(&x[i * bnr], w, bnr * sizeof(LIS_SCALAR));
@@ -1658,7 +1744,9 @@ LIS_INT lis_matrix_solveh_bsc(LIS_MATRIX A, LIS_VECTOR B, LIS_VECTOR X, LIS_INT 
                     k = A->L->bindex[j] * bnc;
                     for(jj = 0; jj < bnc; jj++) {
                         t0 = 0.0;
-                        for(ii = 0; ii < bnr; ii++) { t0 += conj(A->L->value[j * bs + jj * bnr + ii]) * w[ii]; }
+                        for(ii = 0; ii < bnr; ii++) {
+                            t0 += conj(A->L->value[j * bs + jj * bnr + ii]) * w[ii];
+                        }
                         x[k + jj] -= t0;
                     }
                 }

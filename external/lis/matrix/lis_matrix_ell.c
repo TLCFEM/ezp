@@ -37,9 +37,9 @@
 #ifdef HAVE_MALLOC_H
 #include <malloc.h>
 #endif
-#include <math.h>
-#include <stdarg.h>
 #include <string.h>
+#include <stdarg.h>
+#include <math.h>
 #ifdef _OPENMP
 #include <omp.h>
 #endif
@@ -75,7 +75,6 @@
 
 #undef __FUNC__
 #define __FUNC__ "lis_matrix_set_ell"
-
 LIS_INT lis_matrix_set_ell(LIS_INT maxnzr, LIS_INT* index, LIS_SCALAR* value, LIS_MATRIX A) {
     LIS_INT err;
 
@@ -106,7 +105,6 @@ LIS_INT lis_matrix_set_ell(LIS_INT maxnzr, LIS_INT* index, LIS_SCALAR* value, LI
 
 #undef __FUNC__
 #define __FUNC__ "lis_matrix_setDLU_ell"
-
 LIS_INT lis_matrix_setDLU_ell(LIS_INT lmaxnzr, LIS_INT umaxnzr, LIS_SCALAR* diag, LIS_INT* lindex, LIS_SCALAR* lvalue, LIS_INT* uindex, LIS_SCALAR* uvalue, LIS_MATRIX A) {
     LIS_INT err;
     LIS_MATRIX_DIAG D;
@@ -160,7 +158,6 @@ LIS_INT lis_matrix_setDLU_ell(LIS_INT lmaxnzr, LIS_INT umaxnzr, LIS_SCALAR* diag
 
 #undef __FUNC__
 #define __FUNC__ "lis_matrix_malloc_ell"
-
 LIS_INT lis_matrix_malloc_ell(LIS_INT n, LIS_INT maxnzr, LIS_INT** index, LIS_SCALAR** value) {
     LIS_DEBUG_FUNC_IN;
 
@@ -170,22 +167,25 @@ LIS_INT lis_matrix_malloc_ell(LIS_INT n, LIS_INT maxnzr, LIS_INT** index, LIS_SC
     *index = (LIS_INT*)lis_malloc(n * maxnzr * sizeof(LIS_INT), "lis_matrix_malloc_ell::index");
     if(*index == NULL) {
         LIS_SETERR_MEM(n * maxnzr * sizeof(LIS_INT));
-        lis_free2(2, *index, *value);
-        return LIS_OUT_OF_MEMORY;
+        goto allocation_failed;
     }
     *value = (LIS_SCALAR*)lis_malloc(n * maxnzr * sizeof(LIS_SCALAR), "lis_matrix_malloc_ell::value");
     if(*value == NULL) {
         LIS_SETERR_MEM(n * maxnzr * sizeof(LIS_SCALAR));
-        lis_free2(2, *index, *value);
-        return LIS_OUT_OF_MEMORY;
+        goto allocation_failed;
     }
     LIS_DEBUG_FUNC_OUT;
     return LIS_SUCCESS;
+
+allocation_failed:
+    lis_free2(2, *index, *value);
+    *index = NULL;
+    *value = NULL;
+    return LIS_OUT_OF_MEMORY;
 }
 
 #undef __FUNC__
 #define __FUNC__ "lis_matrix_elements_copy_ell"
-
 LIS_INT lis_matrix_elements_copy_ell(LIS_INT n, LIS_INT maxnzr, LIS_INT* index, LIS_SCALAR* value, LIS_INT* o_index, LIS_SCALAR* o_value) {
     LIS_INT i, j;
 #ifdef _OPENMP
@@ -222,7 +222,6 @@ LIS_INT lis_matrix_elements_copy_ell(LIS_INT n, LIS_INT maxnzr, LIS_INT* index, 
 
 #undef __FUNC__
 #define __FUNC__ "lis_matrix_copy_ell"
-
 LIS_INT lis_matrix_copy_ell(LIS_MATRIX Ain, LIS_MATRIX Aout) {
     LIS_INT err;
     LIS_INT i, n, maxnzr, lmaxnzr, umaxnzr;
@@ -243,7 +242,9 @@ LIS_INT lis_matrix_copy_ell(LIS_MATRIX Ain, LIS_MATRIX Aout) {
         diag = NULL;
 
         err = lis_matrix_malloc_ell(n, lmaxnzr, &lindex, &lvalue);
-        if(err) { return err; }
+        if(err) {
+            return err;
+        }
         err = lis_matrix_malloc_ell(n, umaxnzr, &uindex, &uvalue);
         if(err) {
             lis_free2(5, diag, uindex, lindex, uvalue, lvalue);
@@ -258,7 +259,9 @@ LIS_INT lis_matrix_copy_ell(LIS_MATRIX Ain, LIS_MATRIX Aout) {
 #ifdef _OPENMP
 #pragma omp parallel for private(i)
 #endif
-        for(i = 0; i < n; i++) { diag[i] = Ain->D->value[i]; }
+        for(i = 0; i < n; i++) {
+            diag[i] = Ain->D->value[i];
+        }
         lis_matrix_elements_copy_ell(n, lmaxnzr, Ain->L->index, Ain->L->value, lindex, lvalue);
         lis_matrix_elements_copy_ell(n, umaxnzr, Ain->U->index, Ain->U->value, uindex, uvalue);
 
@@ -274,7 +277,9 @@ LIS_INT lis_matrix_copy_ell(LIS_MATRIX Ain, LIS_MATRIX Aout) {
         maxnzr = Ain->maxnzr;
 
         err = lis_matrix_malloc_ell(n, maxnzr, &index, &value);
-        if(err) { return err; }
+        if(err) {
+            return err;
+        }
 
         lis_matrix_elements_copy_ell(n, maxnzr, Ain->index, Ain->value, index, value);
 
@@ -296,7 +301,6 @@ LIS_INT lis_matrix_copy_ell(LIS_MATRIX Ain, LIS_MATRIX Aout) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_matrix_split_ell"
-
 LIS_INT lis_matrix_split_ell(LIS_MATRIX A) {
     LIS_INT i, j, n, maxnzr, my_rank, nprocs, is, ie;
     LIS_INT lmaxnzr, umaxnzr, lcount, ucount;
@@ -362,8 +366,12 @@ LIS_INT lis_matrix_split_ell(LIS_MATRIX A) {
         lcount = 0;
         ucount = 0;
         for(j = 0; j < maxnzr; j++) {
-            if(A->index[j * n + i] < i) { lcount++; }
-            else if(A->index[j * n + i] > i) { ucount++; }
+            if(A->index[j * n + i] < i) {
+                lcount++;
+            }
+            else if(A->index[j * n + i] > i) {
+                ucount++;
+            }
         }
         if(lcount > lmaxnzr) lmaxnzr = lcount;
         if(ucount > umaxnzr) umaxnzr = ucount;
@@ -371,9 +379,13 @@ LIS_INT lis_matrix_split_ell(LIS_MATRIX A) {
 #endif
 
     err = lis_matrix_LU_create(A);
-    if(err) { return err; }
+    if(err) {
+        return err;
+    }
     err = lis_matrix_malloc_ell(n, lmaxnzr, &lindex, &lvalue);
-    if(err) { return err; }
+    if(err) {
+        return err;
+    }
     err = lis_matrix_malloc_ell(n, umaxnzr, &uindex, &uvalue);
     if(err) {
         lis_free2(4, lindex, lvalue, uindex, uvalue);
@@ -443,7 +455,6 @@ LIS_INT lis_matrix_split_ell(LIS_MATRIX A) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_matrix_merge_ell"
-
 LIS_INT lis_matrix_merge_ell(LIS_MATRIX A) {
     LIS_INT i, j, n;
     LIS_INT maxnzr, lmaxnzr, umaxnzr, count;
@@ -463,17 +474,23 @@ LIS_INT lis_matrix_merge_ell(LIS_MATRIX A) {
     for(i = 0; i < n; i++) {
         count = 0;
         for(j = 0; j < lmaxnzr; j++) {
-            if(A->L->index[j * n + i] < i) { count++; }
+            if(A->L->index[j * n + i] < i) {
+                count++;
+            }
         }
         for(j = 0; j < umaxnzr; j++) {
-            if(A->U->index[j * n + i] > i) { count++; }
+            if(A->U->index[j * n + i] > i) {
+                count++;
+            }
         }
         count++;
         if(count > maxnzr) maxnzr = count;
     }
 
     err = lis_matrix_malloc_ell(n, maxnzr, &index, &value);
-    if(err) { return err; }
+    if(err) {
+        return err;
+    }
 
     for(j = 0; j < maxnzr; j++) {
         for(i = 0; i < n; i++) {
@@ -512,7 +529,6 @@ LIS_INT lis_matrix_merge_ell(LIS_MATRIX A) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_matrix_get_diagonal_ell"
-
 LIS_INT lis_matrix_get_diagonal_ell(LIS_MATRIX A, LIS_SCALAR d[]) {
     LIS_INT i, j;
     LIS_INT n, maxnzr;
@@ -524,7 +540,9 @@ LIS_INT lis_matrix_get_diagonal_ell(LIS_MATRIX A, LIS_SCALAR d[]) {
 #ifdef _OPENMP
 #pragma omp parallel for private(i, j)
 #endif
-        for(i = 0; i < n; i++) { d[i] = A->D->value[i]; }
+        for(i = 0; i < n; i++) {
+            d[i] = A->D->value[i];
+        }
     }
     else {
         maxnzr = A->maxnzr;
@@ -547,7 +565,6 @@ LIS_INT lis_matrix_get_diagonal_ell(LIS_MATRIX A, LIS_SCALAR d[]) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_matrix_shift_diagonal_ell"
-
 LIS_INT lis_matrix_shift_diagonal_ell(LIS_MATRIX A, LIS_SCALAR sigma) {
     LIS_INT i, j;
     LIS_INT n, maxnzr;
@@ -559,7 +576,9 @@ LIS_INT lis_matrix_shift_diagonal_ell(LIS_MATRIX A, LIS_SCALAR sigma) {
 #ifdef _OPENMP
 #pragma omp parallel for private(i, j)
 #endif
-        for(i = 0; i < n; i++) { A->D->value[i] -= sigma; }
+        for(i = 0; i < n; i++) {
+            A->D->value[i] -= sigma;
+        }
     }
     else {
         maxnzr = A->maxnzr;
@@ -581,7 +600,6 @@ LIS_INT lis_matrix_shift_diagonal_ell(LIS_MATRIX A, LIS_SCALAR sigma) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_matrix_scale_ell"
-
 LIS_INT lis_matrix_scale_ell(LIS_MATRIX A, LIS_SCALAR d[]) {
     LIS_INT i, j, is, ie;
     LIS_INT n, maxnzr, nprocs, my_rank;
@@ -605,12 +623,18 @@ LIS_INT lis_matrix_scale_ell(LIS_MATRIX A, LIS_SCALAR d[]) {
             my_rank = 0;
 #endif
             LIS_GET_ISIE(my_rank, nprocs, n, is, ie);
-            for(i = is; i < ie; i++) { A->D->value[i] = 1.0; }
+            for(i = is; i < ie; i++) {
+                A->D->value[i] = 1.0;
+            }
             for(j = 0; j < A->L->maxnzr; j++) {
-                for(i = is; i < ie; i++) { A->L->value[j * n + i] *= d[i]; }
+                for(i = is; i < ie; i++) {
+                    A->L->value[j * n + i] *= d[i];
+                }
             }
             for(j = 0; j < A->U->maxnzr; j++) {
-                for(i = is; i < ie; i++) { A->U->value[j * n + i] *= d[i]; }
+                for(i = is; i < ie; i++) {
+                    A->U->value[j * n + i] *= d[i];
+                }
             }
         }
     }
@@ -632,7 +656,9 @@ LIS_INT lis_matrix_scale_ell(LIS_MATRIX A, LIS_SCALAR d[]) {
 #endif
             LIS_GET_ISIE(my_rank, nprocs, n, is, ie);
             for(j = 0; j < maxnzr; j++) {
-                for(i = is; i < ie; i++) { A->value[j * n + i] *= d[i]; }
+                for(i = is; i < ie; i++) {
+                    A->value[j * n + i] *= d[i];
+                }
             }
         }
     }
@@ -642,7 +668,6 @@ LIS_INT lis_matrix_scale_ell(LIS_MATRIX A, LIS_SCALAR d[]) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_matrix_scale_symm_ell"
-
 LIS_INT lis_matrix_scale_symm_ell(LIS_MATRIX A, LIS_SCALAR d[]) {
     LIS_INT i, j, is, ie;
     LIS_INT n, maxnzr, nprocs, my_rank;
@@ -666,12 +691,18 @@ LIS_INT lis_matrix_scale_symm_ell(LIS_MATRIX A, LIS_SCALAR d[]) {
             my_rank = 0;
 #endif
             LIS_GET_ISIE(my_rank, nprocs, n, is, ie);
-            for(i = is; i < ie; i++) { A->D->value[i] = 1.0; }
+            for(i = is; i < ie; i++) {
+                A->D->value[i] = 1.0;
+            }
             for(j = 0; j < A->L->maxnzr; j++) {
-                for(i = is; i < ie; i++) { A->L->value[j * n + i] *= d[i] * d[A->L->index[j * n + i]]; }
+                for(i = is; i < ie; i++) {
+                    A->L->value[j * n + i] *= d[i] * d[A->L->index[j * n + i]];
+                }
             }
             for(j = 0; j < A->U->maxnzr; j++) {
-                for(i = is; i < ie; i++) { A->U->value[j * n + i] *= d[i] * d[A->U->index[j * n + i]]; }
+                for(i = is; i < ie; i++) {
+                    A->U->value[j * n + i] *= d[i] * d[A->U->index[j * n + i]];
+                }
             }
         }
     }
@@ -706,7 +737,6 @@ LIS_INT lis_matrix_scale_symm_ell(LIS_MATRIX A, LIS_SCALAR d[]) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_matrix_solve_ell"
-
 LIS_INT lis_matrix_solve_ell(LIS_MATRIX A, LIS_VECTOR B, LIS_VECTOR X, LIS_INT flag) {
     LIS_INT i, j, n;
     LIS_SCALAR t;
@@ -722,21 +752,27 @@ LIS_INT lis_matrix_solve_ell(LIS_MATRIX A, LIS_VECTOR B, LIS_VECTOR X, LIS_INT f
     case LIS_MATRIX_LOWER:
         for(i = 0; i < n; i++) {
             t = b[i];
-            for(j = 0; j < A->L->maxnzr; j++) { t -= A->L->value[j * n + i] * x[A->L->index[j * n + i]]; }
+            for(j = 0; j < A->L->maxnzr; j++) {
+                t -= A->L->value[j * n + i] * x[A->L->index[j * n + i]];
+            }
             x[i] = t * A->WD->value[i];
         }
         break;
     case LIS_MATRIX_UPPER:
         for(i = n - 1; i >= 0; i--) {
             t = b[i];
-            for(j = 0; j < A->U->maxnzr; j++) { t -= A->U->value[j * n + i] * x[A->U->index[j * n + i]]; }
+            for(j = 0; j < A->U->maxnzr; j++) {
+                t -= A->U->value[j * n + i] * x[A->U->index[j * n + i]];
+            }
             x[i] = t * A->WD->value[i];
         }
         break;
     case LIS_MATRIX_SSOR:
         for(i = 0; i < n; i++) {
             t = b[i];
-            for(j = 0; j < A->L->maxnzr; j++) { t -= A->L->value[j * n + i] * x[A->L->index[j * n + i]]; }
+            for(j = 0; j < A->L->maxnzr; j++) {
+                t -= A->L->value[j * n + i] * x[A->L->index[j * n + i]];
+            }
             x[i] = t * A->WD->value[i];
         }
         for(i = n - 1; i >= 0; i--) {
@@ -756,7 +792,6 @@ LIS_INT lis_matrix_solve_ell(LIS_MATRIX A, LIS_VECTOR B, LIS_VECTOR X, LIS_INT f
 
 #undef __FUNC__
 #define __FUNC__ "lis_matrix_solveh_ell"
-
 LIS_INT lis_matrix_solveh_ell(LIS_MATRIX A, LIS_VECTOR B, LIS_VECTOR X, LIS_INT flag) {
     LIS_INT i, j, n;
     LIS_SCALAR t;
@@ -772,24 +807,32 @@ LIS_INT lis_matrix_solveh_ell(LIS_MATRIX A, LIS_VECTOR B, LIS_VECTOR X, LIS_INT 
     case LIS_MATRIX_LOWER:
         for(i = 0; i < n; i++) {
             x[i] = x[i] * conj(A->WD->value[i]);
-            for(j = 0; j < A->U->maxnzr; j++) { x[A->U->index[j * n + i]] -= conj(A->U->value[j * n + i]) * x[i]; }
+            for(j = 0; j < A->U->maxnzr; j++) {
+                x[A->U->index[j * n + i]] -= conj(A->U->value[j * n + i]) * x[i];
+            }
         }
         break;
     case LIS_MATRIX_UPPER:
         for(i = n - 1; i >= 0; i--) {
             x[i] = x[i] * conj(A->WD->value[i]);
-            for(j = 0; j < A->L->maxnzr; j++) { x[A->L->index[j * n + i]] -= conj(A->L->value[j * n + i]) * x[i]; }
+            for(j = 0; j < A->L->maxnzr; j++) {
+                x[A->L->index[j * n + i]] -= conj(A->L->value[j * n + i]) * x[i];
+            }
         }
         break;
     case LIS_MATRIX_SSOR:
         for(i = 0; i < n; i++) {
             t = x[i] * conj(A->WD->value[i]);
-            for(j = 0; j < A->U->maxnzr; j++) { x[A->U->index[j * n + i]] -= conj(A->U->value[j * n + i]) * t; }
+            for(j = 0; j < A->U->maxnzr; j++) {
+                x[A->U->index[j * n + i]] -= conj(A->U->value[j * n + i]) * t;
+            }
         }
         for(i = n - 1; i >= 0; i--) {
             t = x[i] * conj(A->WD->value[i]);
             x[i] = t;
-            for(j = 0; j < A->L->maxnzr; j++) { x[A->L->index[j * n + i]] -= conj(A->L->value[j * n + i]) * t; }
+            for(j = 0; j < A->L->maxnzr; j++) {
+                x[A->L->index[j * n + i]] -= conj(A->L->value[j * n + i]) * t;
+            }
         }
         break;
     }
@@ -800,7 +843,6 @@ LIS_INT lis_matrix_solveh_ell(LIS_MATRIX A, LIS_VECTOR B, LIS_VECTOR X, LIS_INT 
 
 #undef __FUNC__
 #define __FUNC__ "lis_matrix_convert_csr2ell"
-
 LIS_INT lis_matrix_convert_csr2ell(LIS_MATRIX Ain, LIS_MATRIX Aout) {
     LIS_INT i, j, k;
     LIS_INT err;
@@ -818,7 +860,7 @@ LIS_INT lis_matrix_convert_csr2ell(LIS_MATRIX Ain, LIS_MATRIX Aout) {
     value = NULL;
     iw = NULL;
 
-    /* check maxnzr */
+/* check maxnzr */
 #ifdef _OPENMP
 #define PADD 32
     nprocs = omp_get_max_threads();
@@ -852,9 +894,11 @@ LIS_INT lis_matrix_convert_csr2ell(LIS_MATRIX Ain, LIS_MATRIX Aout) {
 #endif
 
     err = lis_matrix_malloc_ell(n, maxnzr, &index, &value);
-    if(err) { return err; }
+    if(err) {
+        return err;
+    }
 
-    /* convert ell */
+/* convert ell */
 #ifdef _OPENMP
 #pragma omp parallel private(i, j, k, is, ie, my_rank)
 #endif
@@ -901,7 +945,6 @@ LIS_INT lis_matrix_convert_csr2ell(LIS_MATRIX Ain, LIS_MATRIX Aout) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_matrix_convert_ell2csr"
-
 LIS_INT lis_matrix_convert_ell2csr(LIS_MATRIX Ain, LIS_MATRIX Aout) {
     LIS_INT i, j, k;
     LIS_INT err;
@@ -932,7 +975,7 @@ LIS_INT lis_matrix_convert_ell2csr(LIS_MATRIX Ain, LIS_MATRIX Aout) {
         return LIS_OUT_OF_MEMORY;
     }
 
-    /* check nnz */
+/* check nnz */
 #ifdef _OPENMP
 #pragma omp parallel private(i, j, k, is, ie, my_rank)
 #endif
@@ -949,21 +992,29 @@ LIS_INT lis_matrix_convert_ell2csr(LIS_MATRIX Ain, LIS_MATRIX Aout) {
 
         for(j = 0; j < maxnzr; j++) {
             for(i = is; i < ie; i++) {
-                if(Ain->value[j * n + i] != (LIS_SCALAR)0.0) { iw[i]++; }
+                if(Ain->value[j * n + i] != (LIS_SCALAR)0.0) {
+                    iw[i]++;
+                }
             }
         }
 #ifdef _OPENMP
 #pragma omp for
 #endif
-        for(i = 0; i < n + 1; i++) { ptr[i] = 0; }
+        for(i = 0; i < n + 1; i++) {
+            ptr[i] = 0;
+        }
 #ifdef _OPENMP
 #pragma omp single
 #endif
-        for(i = 0; i < n; i++) { ptr[i + 1] = ptr[i] + iw[i]; }
+        for(i = 0; i < n; i++) {
+            ptr[i + 1] = ptr[i] + iw[i];
+        }
 #ifdef _OPENMP
 #pragma omp for
 #endif
-        for(i = 0; i < n; i++) { iw[i] = ptr[i]; }
+        for(i = 0; i < n; i++) {
+            iw[i] = ptr[i];
+        }
     }
     nnz = ptr[n];
 
@@ -980,7 +1031,7 @@ LIS_INT lis_matrix_convert_ell2csr(LIS_MATRIX Ain, LIS_MATRIX Aout) {
         return LIS_OUT_OF_MEMORY;
     }
 
-    /* convert csr */
+/* convert csr */
 #ifdef _OPENMP
 #pragma omp parallel private(i, j, k, is, ie, my_rank)
 #endif

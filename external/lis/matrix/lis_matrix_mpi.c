@@ -37,8 +37,8 @@
 #ifdef HAVE_MALLOC_H
 #include <malloc.h>
 #endif
-#include <stdarg.h>
 #include <string.h>
+#include <stdarg.h>
 #ifdef _OPENMP
 #include <omp.h>
 #endif
@@ -53,7 +53,6 @@
 
 #undef __FUNC__
 #define __FUNC__ "lis_matrix_g2l"
-
 LIS_INT lis_matrix_g2l(LIS_MATRIX A) {
     LIS_INT err;
 
@@ -66,41 +65,41 @@ LIS_INT lis_matrix_g2l(LIS_MATRIX A) {
     case LIS_MATRIX_RCO:
         err = lis_matrix_g2l_rco(A);
         break;
-    /*
-        case LIS_MATRIX_CCS:
-            err = lis_matrix_g2l_csr(A);
-            break;
-        case LIS_MATRIX_MSR:
-            err = lis_matrix_g2l_msr(A);
-            break;
-        case LIS_MATRIX_DIA:
-            err = lis_matrix_g2l_dia(A);
-            break;
-        case LIS_MATRIX_ELL:
-            err = lis_matrix_g2l_ell(A);
-            break;
-        case LIS_MATRIX_JAD:
-            err = lis_matrix_g2l_jad(A);
-            break;
-        case LIS_MATRIX_BJD:
-            err = lis_matrix_g2l_bjd(A);
-            break;
-        case LIS_MATRIX_BSR:
-            err = lis_matrix_g2l_bsr(A);
-            break;
-        case LIS_MATRIX_BSC:
-            err = lis_matrix_g2l_bsc(A);
-            break;
-        case LIS_MATRIX_VBR:
-            err = lis_matrix_g2l_vbr(A);
-            break;
-        case LIS_MATRIX_DNS:
-            err = lis_matrix_g2l_dns(A);
-            break;
-        case LIS_MATRIX_COO:
-            err = lis_matrix_g2l_coo(A);
-            break;
-    */
+        /*
+            case LIS_MATRIX_CCS:
+                err = lis_matrix_g2l_csr(A);
+                break;
+            case LIS_MATRIX_MSR:
+                err = lis_matrix_g2l_msr(A);
+                break;
+            case LIS_MATRIX_DIA:
+                err = lis_matrix_g2l_dia(A);
+                break;
+            case LIS_MATRIX_ELL:
+                err = lis_matrix_g2l_ell(A);
+                break;
+            case LIS_MATRIX_JAD:
+                err = lis_matrix_g2l_jad(A);
+                break;
+            case LIS_MATRIX_BJD:
+                err = lis_matrix_g2l_bjd(A);
+                break;
+            case LIS_MATRIX_BSR:
+                err = lis_matrix_g2l_bsr(A);
+                break;
+            case LIS_MATRIX_BSC:
+                err = lis_matrix_g2l_bsc(A);
+                break;
+            case LIS_MATRIX_VBR:
+                err = lis_matrix_g2l_vbr(A);
+                break;
+            case LIS_MATRIX_DNS:
+                err = lis_matrix_g2l_dns(A);
+                break;
+            case LIS_MATRIX_COO:
+                err = lis_matrix_g2l_coo(A);
+                break;
+        */
     default:
         LIS_SETERR_IMP;
         return LIS_ERR_NOT_IMPLEMENTED;
@@ -159,7 +158,7 @@ LIS_INT lis_matrix_g2l_csr(LIS_MATRIX A)
 	}
 
 	l2g_map = (LIS_INT *)lis_malloc( (np-n)*sizeof(LIS_INT) );
-	if( g2l_map==NULL )
+	if( l2g_map==NULL )
 	{
 		lis_hashtable_destroy(g2l_map);
 		LIS_SETERR_MEM((np-n)*sizeof(LIS_INT));
@@ -218,7 +217,6 @@ LIS_INT lis_matrix_g2l_csr(LIS_MATRIX A)
 #else
 #undef __FUNC__
 #define __FUNC__ "lis_matrix_g2l_csr"
-
 LIS_INT lis_matrix_g2l_csr(LIS_MATRIX A) {
     LIS_INT i, j, jj, k;
     LIS_INT n, gn, np, ns;
@@ -257,7 +255,7 @@ LIS_INT lis_matrix_g2l_csr(LIS_MATRIX A) {
     }
 
     l2g_map = (LIS_INT*)lis_malloc((np - n) * sizeof(LIS_INT), "lis_matrix_g2l_csr::l2g_map");
-    if(g2l_map == NULL) {
+    if(l2g_map == NULL) {
         lis_free(g2l_map);
         LIS_SETERR_MEM((np - n) * sizeof(LIS_INT));
         return LIS_OUT_OF_MEMORY;
@@ -267,7 +265,9 @@ LIS_INT lis_matrix_g2l_csr(LIS_MATRIX A) {
     ns = 0;
     for(i = 0; i < gn; i++) {
         if(g2l_map[i] == 1) {
-            if(i < is || i >= ie) { l2g_map[ns++] = i; }
+            if(i < is || i >= ie) {
+                l2g_map[ns++] = i;
+            }
         }
     }
     /*	lis_sort_i(0,ns-1,l2g_map);*/
@@ -281,8 +281,12 @@ LIS_INT lis_matrix_g2l_csr(LIS_MATRIX A) {
     for(i = 0; i < n; i++) {
         for(j = A->ptr[i]; j < A->ptr[i + 1]; j++) {
             jj = A->index[j];
-            if(jj >= is && jj < ie) { A->index[j] = jj - is; }
-            else { A->index[j] = g2l_map[jj]; }
+            if(jj >= is && jj < ie) {
+                A->index[j] = jj - is;
+            }
+            else {
+                A->index[j] = g2l_map[jj];
+            }
         }
 #if 0
 			j = A->ptr[i];
@@ -301,7 +305,6 @@ LIS_INT lis_matrix_g2l_csr(LIS_MATRIX A) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_matrix_g2l_rco"
-
 LIS_INT lis_matrix_g2l_rco(LIS_MATRIX A) {
     LIS_INT i, j, jj, k;
     LIS_INT n, gn, np, ns;
@@ -350,7 +353,9 @@ LIS_INT lis_matrix_g2l_rco(LIS_MATRIX A) {
     ns = 0;
     for(i = 0; i < gn; i++) {
         if(g2l_map[i] == 1) {
-            if(i < is || i >= ie) { l2g_map[ns++] = i; }
+            if(i < is || i >= ie) {
+                l2g_map[ns++] = i;
+            }
         }
     }
     /*	lis_sort_i(0,ns-1,l2g_map);*/
@@ -364,8 +369,12 @@ LIS_INT lis_matrix_g2l_rco(LIS_MATRIX A) {
     for(i = 0; i < n; i++) {
         for(j = 0; j < A->w_row[i]; j++) {
             jj = A->w_index[i][j];
-            if(jj >= is && jj < ie) { A->w_index[i][j] = jj - is; }
-            else { A->w_index[i][j] = g2l_map[jj]; }
+            if(jj >= is && jj < ie) {
+                A->w_index[i][j] = jj - is;
+            }
+            else {
+                A->w_index[i][j] = g2l_map[jj];
+            }
         }
     }
     A->np = np;
@@ -379,7 +388,6 @@ LIS_INT lis_matrix_g2l_rco(LIS_MATRIX A) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_commtable_destroy"
-
 void lis_commtable_destroy(LIS_COMMTABLE table) {
     if(table) {
 #ifdef USE_MPI

@@ -37,9 +37,11 @@
 #ifdef HAVE_MALLOC_H
 #include <malloc.h>
 #endif
-#include <ctype.h>
-#include <stdarg.h>
 #include <string.h>
+#include <stdarg.h>
+#include <ctype.h>
+#include <limits.h>
+#include <stdint.h>
 #ifdef USE_SSE2
 #include <emmintrin.h>
 #endif
@@ -65,6 +67,7 @@ int lis_mpi_initialized = LIS_FALSE;
 int lis_mpi_management = LIS_TRUE;
 LIS_SCALAR* lis_vec_tmp = NULL;
 
+LIS_INT lis_omp_thread_capacity = 1;
 #ifdef USE_QUAD_PRECISION
 #define LIS_QUAD_SCALAR_SIZE 128
 double* lis_quad_scalar_tmp = NULL;
@@ -95,7 +98,6 @@ LIS_INT LIS_INIT_OPTACT[] = {
 
 #undef __FUNC__
 #define __FUNC__ "lis_do_not_handle_mpi"
-
 void lis_do_not_handle_mpi(void) {
     LIS_DEBUG_FUNC_IN;
 
@@ -106,7 +108,6 @@ void lis_do_not_handle_mpi(void) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_version"
-
 void lis_version(void) {
     LIS_DEBUG_FUNC_IN;
 
@@ -117,10 +118,9 @@ void lis_version(void) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_initialize"
-
 LIS_INT lis_initialize(int* argc, char** argv[]) {
     LIS_ARGS p;
-    LIS_INT i, nprocs;
+    LIS_INT i, nprocs, err;
 
     LIS_DEBUG_FUNC_IN;
 
@@ -143,7 +143,8 @@ LIS_INT lis_initialize(int* argc, char** argv[]) {
     nprocs = omp_get_max_threads();
 #endif
 
-    lis_arg2args(argc, argv, &cmd_args);
+    err = lis_arg2args(*argc, *argv, &cmd_args);
+    if(err) return err;
     p = cmd_args->next;
     while(p != cmd_args) {
         for(i = 0; i < LIS_INIT_OPTIONS_LEN; i++) {
@@ -163,10 +164,28 @@ LIS_INT lis_initialize(int* argc, char** argv[]) {
     }
 
 #ifdef _OPENMP
-    omp_set_num_threads(nprocs);
-    lis_vec_tmp = (LIS_SCALAR*)lis_malloc(nprocs * LIS_VEC_TMP_PADD * sizeof(LIS_QUAD), "lis_initialize::lis_vec_tmp");
+    if(nprocs < 1 || (size_t)nprocs > INT_MAX ||
+       (size_t)nprocs >
+           SIZE_MAX / ((size_t)LIS_VEC_TMP_PADD * sizeof(LIS_SCALAR))) {
+        lis_args_free(cmd_args);
+        cmd_args = NULL;
+        LIS_SETERR(LIS_ERR_ILL_ARG, "OpenMP thread count is invalid or overflows scratch size");
+        return LIS_ERR_ILL_ARG;
+    }
+    omp_set_num_threads((int)nprocs);
+    lis_omp_thread_capacity = nprocs;
+    /*
+     * lis_vec_tms is declared and indexed as LIS_SCALAR*.  Extended
+     * precision reductions keep high/low parts in adjacent scalar slots;
+     * they do not treat this storage as an array of LIS_QUAD objects.
+     * Size the allocation by its actual element type.
+     */
+    lis_vec_tmp = (LIS_SCALAR*)lis_malloc(
+        (size_t)nprocs * (size_t)LIS_VEC_TMP_PADD * sizeof(LIS_SCALAR),
+        "lis_initialize::lis_vec_tmp"
+    );
     if(lis_vec_tmp == NULL) {
-        LIS_SETERR_MEM(nprocs * LIS_VEC_TMP_PADD * sizeof(LIS_QUAD));
+        LIS_SETERR_MEM((size_t)nprocs * (size_t)LIS_VEC_TMP_PADD * sizeof(LIS_SCALAR));
         return LIS_ERR_OUT_OF_MEMORY;
     }
 #endif
@@ -180,7 +199,7 @@ LIS_INT lis_initialize(int* argc, char** argv[]) {
     lis_quad_x87_fpu_init(&lis_x87_fpu_cw);
 #endif
 
-    for(i = 1; i < (argc ? *argc : 0); i++) {
+    for(i = 1; i < *argc; i++) {
         if(strncmp(argv[0][i], "-help", 5) == 0) {
             /*			lis_display();*/
             CHKERR(1);
@@ -197,7 +216,6 @@ LIS_INT lis_initialize(int* argc, char** argv[]) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_finalize"
-
 LIS_INT lis_finalize(void) {
     LIS_DEBUG_FUNC_IN;
 
@@ -221,7 +239,7 @@ LIS_INT lis_finalize(void) {
 
 #ifdef USE_MPI
     if(lis_mpi_management) {
-        MPI_Finalized(&lis_mpi_initialized);
+        MPI_Finalized(&lis_mpi_initialized); // reuse lis_mpi_initialized
         if(!lis_mpi_initialized) MPI_Finalize();
     }
 #endif
@@ -233,16 +251,21 @@ LIS_INT lis_finalize(void) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_text2args"
-
-LIS_INT lis_text2args(const char* text, LIS_ARGS* args) {
-    char buf[1024] = {0};
+LIS_INT lis_text2args(char* text, LIS_ARGS* args) {
+    char buf[1024];
     char *p, *s1, *s2;
     LIS_INT k1, k2, f;
-    LIS_ARGS arg_top, arg;
+    LIS_ARGS arg_top = NULL, arg = NULL;
 
     LIS_DEBUG_FUNC_IN;
 
+    if(!text || !args || strlen(text) >= sizeof(buf)) {
+        LIS_SETERR(LIS_ERR_ILL_ARG, "lis_text2args invalid/oversized option text");
+        return LIS_ERR_ILL_ARG;
+    }
+    *args = NULL;
     arg_top = (LIS_ARGS)lis_malloc(sizeof(struct LIS_ARGS_STRUCT), "lis_text2args::arg_top");
+    if(!arg_top) return LIS_OUT_OF_MEMORY;
     arg_top->next = arg_top;
     arg_top->prev = arg_top;
     arg_top->arg1 = NULL;
@@ -252,19 +275,19 @@ LIS_INT lis_text2args(const char* text, LIS_ARGS* args) {
     p = buf;
     f = LIS_TRUE;
     while(*p != '\0' && f) {
-        while(*p == ' ' || *p == '\t' || *p == '\n' || *p == '\r') { p++; }
+        while(*p == ' ' || *p == '\t' || *p == '\n' || *p == '\r') p++;
         s1 = p;
-        while(*p != ' ' && *p != '\t' && *p != '\n' && *p != '\r' && *p != '\0') {
+        while(*p != ' ' && *p != '\t' && *p != '\n' &&
+              *p != '\r' && *p != '\0') {
             *p = (char)tolower(*p);
             p++;
         }
         if(*p == '\0') break;
         *p++ = '\0';
-        /*NEH pretty sure the following logic was goofed up . . .*/
-        /*        while( *p==' ' && *p=='\t' && *p=='\n' && *p=='\r' )*/
-        while(*p == ' ' || *p == '\t' || *p == '\n' || *p == '\r') { p++; }
+        while(*p == ' ' || *p == '\t' || *p == '\n' || *p == '\r') p++;
         s2 = p;
-        while(*p != ' ' && *p != '\t' && *p != '\n' && *p != '\r' && *p != '\0') {
+        while(*p != ' ' && *p != '\t' && *p != '\n' &&
+              *p != '\r' && *p != '\0') {
             *p = (char)tolower(*p);
             p++;
         }
@@ -273,78 +296,118 @@ LIS_INT lis_text2args(const char* text, LIS_ARGS* args) {
         k1 = (LIS_INT)strlen(s1);
         k2 = (LIS_INT)strlen(s2);
         if(k1 > 0 && k2 > 0) {
+            /* Never insert a partially allocated argument node into the
+             * intrusive linked list. Parallel RAS OOM injection can fail
+             * on any one of these allocations in any worker thread. */
             arg = (LIS_ARGS)lis_malloc(sizeof(struct LIS_ARGS_STRUCT), "lis_text2args::arg");
-            arg->arg1 = (char*)lis_malloc((k1 + 1) * sizeof(char), "lis_text2args::arg->arg1");
-            arg->arg2 = (char*)lis_malloc((k2 + 1) * sizeof(char), "lis_text2args::arg->arg2");
+            if(!arg) goto oom;
+            arg->arg1 = NULL;
+            arg->arg2 = NULL;
+            arg->arg1 = (char*)lis_malloc((size_t)k1 + 1, "lis_text2args::arg->arg1");
+            if(!arg->arg1) goto oom;
+            arg->arg2 = (char*)lis_malloc((size_t)k2 + 1, "lis_text2args::arg->arg2");
+            if(!arg->arg2) goto oom;
+            strcpy(arg->arg1, s1);
+            strcpy(arg->arg2, s2);
             arg->next = arg_top;
             arg->prev = arg_top->prev;
             arg->prev->next = arg;
             arg->next->prev = arg;
-            strcpy(arg->arg1, s1);
-            strcpy(arg->arg2, s2);
+            arg = NULL;
         }
     }
-
     *args = arg_top;
-
     LIS_DEBUG_FUNC_OUT;
     return LIS_SUCCESS;
+
+oom:
+    if(arg) {
+        lis_free(arg->arg2);
+        lis_free(arg->arg1);
+        lis_free(arg);
+    }
+    lis_args_free(arg_top);
+    LIS_DEBUG_FUNC_OUT;
+    return LIS_OUT_OF_MEMORY;
 }
 
 #undef __FUNC__
 #define __FUNC__ "lis_arg2args"
-
-LIS_INT lis_arg2args(LIS_INT* argc, char** argv[], LIS_ARGS* args) {
+LIS_INT lis_arg2args(LIS_INT argc, char* argv[], LIS_ARGS* args) {
     char* p;
     LIS_INT i, k1, k2;
-    LIS_ARGS arg_top, arg;
+    LIS_ARGS arg_top = NULL, arg = NULL;
 
     LIS_DEBUG_FUNC_IN;
+    if(args == NULL || argc < 0 || (argc > 0 && argv == NULL))
+        return LIS_ERR_ILL_ARG;
+    *args = NULL;
 
     arg_top = (LIS_ARGS)lis_malloc(sizeof(struct LIS_ARGS_STRUCT), "lis_arg2args::arg_top");
+    if(arg_top == NULL) return LIS_OUT_OF_MEMORY;
     arg_top->next = arg_top;
     arg_top->prev = arg_top;
     arg_top->arg1 = NULL;
     arg_top->arg2 = NULL;
 
     i = 1;
-    while(i < (argc ? *argc : 0)) {
-        if(*argv[i][0] == '-' && (i + 1) < *argc) {
-            k1 = (LIS_INT)strlen(*argv[i]);
-            k2 = (LIS_INT)strlen(*argv[i + 1]);
+    while(i < argc) {
+        if(argv[i] != NULL && argv[i][0] == '-' &&
+           (i + 1) < argc && argv[i + 1] != NULL) {
+            size_t len1 = strlen(argv[i]), len2 = strlen(argv[i + 1]);
+            if(len1 > (sizeof(LIS_INT) <= sizeof(int) ? (size_t)INT_MAX : (size_t)LLONG_MAX) ||
+               len2 > (sizeof(LIS_INT) <= sizeof(int) ? (size_t)INT_MAX : (size_t)LLONG_MAX))
+                goto invalid;
+            k1 = (LIS_INT)len1;
+            k2 = (LIS_INT)len2;
             arg = (LIS_ARGS)lis_malloc(sizeof(struct LIS_ARGS_STRUCT), "lis_arg2args::arg");
-            arg->arg1 = (char*)lis_malloc((k1 + 1) * sizeof(char), "lis_arg2args::arg->arg1");
-            arg->arg2 = (char*)lis_malloc((k2 + 1) * sizeof(char), "lis_arg2args::arg->arg2");
+            if(arg == NULL) goto oom;
+            arg->arg1 = NULL;
+            arg->arg2 = NULL;
+            arg->arg1 = (char*)lis_malloc((size_t)k1 + 1, "lis_arg2args::arg->arg1");
+            if(arg->arg1 == NULL) goto oom;
+            arg->arg2 = (char*)lis_malloc((size_t)k2 + 1, "lis_arg2args::arg->arg2");
+            if(arg->arg2 == NULL) goto oom;
+            memcpy(arg->arg1, argv[i], (size_t)k1 + 1);
+            memcpy(arg->arg2, argv[i + 1], (size_t)k2 + 1);
             arg->next = arg_top;
             arg->prev = arg_top->prev;
             arg->prev->next = arg;
             arg->next->prev = arg;
-            strcpy(arg->arg1, *argv[i]);
-            strcpy(arg->arg2, *argv[i + 1]);
-            p = arg->arg1;
-            while(*p != '\0') {
-                *p = (char)tolower(*p);
-                p++;
-            }
-            p = arg->arg2;
-            while(*p != '\0') {
-                *p = (char)tolower(*p);
-                p++;
-            }
+            for(p = arg->arg1; *p != '\0'; p++)
+                *p = (char)tolower((unsigned char)*p);
+            for(p = arg->arg2; *p != '\0'; p++)
+                *p = (char)tolower((unsigned char)*p);
+            arg = NULL;
             i += 2;
         }
-        else { i++; }
+        else i++;
     }
-
     *args = arg_top;
-
     LIS_DEBUG_FUNC_OUT;
     return LIS_SUCCESS;
+
+invalid:
+    if(arg) {
+        lis_free(arg->arg2);
+        lis_free(arg->arg1);
+        lis_free(arg);
+    }
+    lis_args_free(arg_top);
+    return LIS_ERR_ILL_ARG;
+
+oom:
+    if(arg) {
+        lis_free(arg->arg2);
+        lis_free(arg->arg1);
+        lis_free(arg);
+    }
+    lis_args_free(arg_top);
+    return LIS_OUT_OF_MEMORY;
 }
 
 #undef __FUNC__
 #define __FUNC__ "lis_args_free"
-
 LIS_INT lis_args_free(LIS_ARGS args) {
     LIS_ARGS arg, t;
 
@@ -369,7 +432,6 @@ LIS_INT lis_args_free(LIS_ARGS args) {
 
 #undef __FUNC__
 #define __FUNC__ "lis_ranges_create"
-
 LIS_INT lis_ranges_create(LIS_Comm comm, LIS_INT* local_n, LIS_INT* global_n, LIS_INT** ranges, LIS_INT* is, LIS_INT* ie, LIS_INT* nprocs, LIS_INT* my_rank) {
 #ifdef USE_MPI
     LIS_INT i;
