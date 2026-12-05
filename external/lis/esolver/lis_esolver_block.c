@@ -51,376 +51,339 @@
 #undef __FUNC__
 #define __FUNC__ "lis_eigen_projected_solve"
 LIS_INT lis_eigen_projected_solve(
-	LIS_INT n,
-	LIS_SCALAR *a,
-	LIS_SCALAR *eval,
-	LIS_SCALAR *evec,
-	LIS_INT *niter,
-	LIS_REAL *error)
-{
+    LIS_INT n,
+    LIS_SCALAR* a,
+    LIS_SCALAR* eval,
+    LIS_SCALAR* evec,
+    LIS_INT* niter,
+    LIS_REAL* error
+) {
 #ifdef _COMPLEX
-        LIS_INT i,j,p,q,sweep;
-        LIS_INT max_sweeps;
-        LIS_REAL app,aqq;
-        LIS_REAL mag,tau,t,c,sabs;
-        LIS_REAL off,maxoff,scale,threshold;
-        LIS_SCALAR apq,phase,s;
-        LIS_SCALAR akp,akq;
-        LIS_SCALAR vip,viq;
+    LIS_INT i, j, p, q, sweep;
+    LIS_INT max_sweeps;
+    LIS_REAL app, aqq;
+    LIS_REAL mag, tau, t, c, sabs;
+    LIS_REAL off, maxoff, scale, threshold;
+    LIS_SCALAR apq, phase, s;
+    LIS_SCALAR akp, akq;
+    LIS_SCALAR vip, viq;
 
-        LIS_DEBUG_FUNC_IN;
+    LIS_DEBUG_FUNC_IN;
 
-        if( n<=0 || a==NULL || eval==NULL || evec==NULL )
-        {
-                LIS_SETERR(
-                        LIS_ERR_ILL_ARG,
-                        "invalid projected eigensystem arguments\n");
-                return LIS_ERR_ILL_ARG;
+    if(n <= 0 || a == NULL || eval == NULL || evec == NULL) {
+        LIS_SETERR(
+            LIS_ERR_ILL_ARG,
+            "invalid projected eigensystem arguments\n"
+        );
+        return LIS_ERR_ILL_ARG;
+    }
+
+    for(i = 0; i < n * n; i++) {
+        evec[i] = 0.0;
+    }
+
+    for(i = 0; i < n; i++) {
+        evec[i * n + i] = 1.0;
+    }
+
+    scale = 0.0;
+
+    for(i = 0; i < n; i++) {
+        app = creal(a[i * n + i]);
+
+        if(fabs(app) > scale) {
+            scale = fabs(app);
         }
+    }
 
-        for(i=0;i<n*n;i++)
-        {
-                evec[i] = 0.0;
-        }
+    if(scale < 1.0) {
+        scale = 1.0;
+    }
 
-        for(i=0;i<n;i++)
-        {
-                evec[i*n+i] = 1.0;
-        }
+    threshold = 1.0e-14 * scale;
+    max_sweeps = 50;
+    maxoff = 0.0;
 
-        scale = 0.0;
-
-        for(i=0;i<n;i++)
-        {
-                app = creal(a[i*n+i]);
-
-                if( fabs(app)>scale )
-                {
-                        scale = fabs(app);
-                }
-        }
-
-        if( scale<1.0 )
-        {
-                scale = 1.0;
-        }
-
-        threshold = 1.0e-14*scale;
-        max_sweeps = 50;
+    for(sweep = 0; sweep < max_sweeps; sweep++) {
         maxoff = 0.0;
 
-        for(sweep=0;sweep<max_sweeps;sweep++)
-        {
-                maxoff = 0.0;
+        for(p = 0; p < n - 1; p++) {
+            for(q = p + 1; q < n; q++) {
+                apq = a[p * n + q];
+                off = cabs(apq);
 
-                for(p=0;p<n-1;p++)
-                {
-                        for(q=p+1;q<n;q++)
-                        {
-                                apq = a[p*n+q];
-                                off = cabs(apq);
-
-                                if( off>maxoff )
-                                {
-                                        maxoff = off;
-                                }
-
-                                if( off<=threshold )
-                                {
-                                        continue;
-                                }
-
-                                app = creal(a[p*n+p]);
-                                aqq = creal(a[q*n+q]);
-
-                                mag = off;
-                                phase = apq/mag;
-
-                                tau =
-                                        (aqq-app)/
-                                        (2.0*mag);
-
-                                if( tau>=0.0 )
-                                {
-                                        t =
-                                                1.0/
-                                                (
-                                                        tau+
-                                                        sqrt(
-                                                                1.0+
-                                                                tau*tau)
-                                                );
-                                }
-                                else
-                                {
-                                        t =
-                                                -1.0/
-                                                (
-                                                        -tau+
-                                                        sqrt(
-                                                                1.0+
-                                                                tau*tau)
-                                                );
-                                }
-
-                                c =
-                                        1.0/
-                                        sqrt(
-                                                1.0+
-                                                t*t);
-
-                                sabs = t*c;
-                                s = sabs*phase;
-
-                                for(j=0;j<n;j++)
-                                {
-                                        if( j==p || j==q )
-                                        {
-                                                continue;
-                                        }
-
-                                        akp =
-                                                a[j*n+p];
-
-                                        akq =
-                                                a[j*n+q];
-
-                                        a[j*n+p] =
-                                                c*akp-
-                                                conj(s)*akq;
-
-                                        a[p*n+j] =
-                                                conj(
-                                                        a[j*n+p]);
-
-                                        a[j*n+q] =
-                                                s*akp+
-                                                c*akq;
-
-                                        a[q*n+j] =
-                                                conj(
-                                                        a[j*n+q]);
-                                }
-
-                                a[p*n+p] =
-                                        app-t*mag;
-
-                                a[q*n+q] =
-                                        aqq+t*mag;
-
-                                a[p*n+q] = 0.0;
-                                a[q*n+p] = 0.0;
-
-                                for(j=0;j<n;j++)
-                                {
-                                        vip =
-                                                evec[j*n+p];
-
-                                        viq =
-                                                evec[j*n+q];
-
-                                        evec[j*n+p] =
-                                                c*vip-
-                                                conj(s)*viq;
-
-                                        evec[j*n+q] =
-                                                s*vip+
-                                                c*viq;
-                                }
-                        }
+                if(off > maxoff) {
+                    maxoff = off;
                 }
 
-                if( maxoff<=threshold )
-                {
-                        break;
+                if(off <= threshold) {
+                    continue;
                 }
+
+                app = creal(a[p * n + p]);
+                aqq = creal(a[q * n + q]);
+
+                mag = off;
+                phase = apq / mag;
+
+                tau =
+                    (aqq - app) /
+                    (2.0 * mag);
+
+                if(tau >= 0.0) {
+                    t =
+                        1.0 /
+                        (tau +
+                         sqrt(
+                             1.0 +
+                             tau * tau
+                         ));
+                }
+                else {
+                    t =
+                        -1.0 /
+                        (-tau +
+                         sqrt(
+                             1.0 +
+                             tau * tau
+                         ));
+                }
+
+                c =
+                    1.0 /
+                    sqrt(
+                        1.0 +
+                        t * t
+                    );
+
+                sabs = t * c;
+                s = sabs * phase;
+
+                for(j = 0; j < n; j++) {
+                    if(j == p || j == q) {
+                        continue;
+                    }
+
+                    akp =
+                        a[j * n + p];
+
+                    akq =
+                        a[j * n + q];
+
+                    a[j * n + p] =
+                        c * akp -
+                        conj(s) * akq;
+
+                    a[p * n + j] =
+                        conj(
+                            a[j * n + p]
+                        );
+
+                    a[j * n + q] =
+                        s * akp +
+                        c * akq;
+
+                    a[q * n + j] =
+                        conj(
+                            a[j * n + q]
+                        );
+                }
+
+                a[p * n + p] =
+                    app - t * mag;
+
+                a[q * n + q] =
+                    aqq + t * mag;
+
+                a[p * n + q] = 0.0;
+                a[q * n + p] = 0.0;
+
+                for(j = 0; j < n; j++) {
+                    vip =
+                        evec[j * n + p];
+
+                    viq =
+                        evec[j * n + q];
+
+                    evec[j * n + p] =
+                        c * vip -
+                        conj(s) * viq;
+
+                    evec[j * n + q] =
+                        s * vip +
+                        c * viq;
+                }
+            }
         }
 
-        for(i=0;i<n;i++)
-        {
-                eval[i] =
-                        creal(
-                                a[i*n+i]);
+        if(maxoff <= threshold) {
+            break;
         }
+    }
 
-        if( niter )
-        {
-                *niter = sweep+1;
-        }
+    for(i = 0; i < n; i++) {
+        eval[i] =
+            creal(
+                a[i * n + i]
+            );
+    }
 
-        if( error )
-        {
-                *error = maxoff;
-        }
+    if(niter) {
+        *niter = sweep + 1;
+    }
 
-        if( maxoff>threshold )
-        {
-                LIS_SETERR(
-                        LIS_MAXITER,
-                        "projected Hermitian Jacobi eigensolver "
-                        "did not converge\n");
+    if(error) {
+        *error = maxoff;
+    }
 
-                return LIS_MAXITER;
-        }
+    if(maxoff > threshold) {
+        LIS_SETERR(
+            LIS_MAXITER,
+            "projected Hermitian Jacobi eigensolver "
+            "did not converge\n"
+        );
 
-        LIS_DEBUG_FUNC_OUT;
+        return LIS_MAXITER;
+    }
 
-        return LIS_SUCCESS;
+    LIS_DEBUG_FUNC_OUT;
+
+    return LIS_SUCCESS;
 #else
-	LIS_INT i,j,p,q,sweep;
-	LIS_INT max_sweeps;
-	LIS_REAL app,aqq,apq;
-	LIS_REAL akp,akq;
-	LIS_REAL vip,viq;
-	LIS_REAL tau,t,c,s;
-	LIS_REAL off,maxoff,scale,threshold;
+    LIS_INT i, j, p, q, sweep;
+    LIS_INT max_sweeps;
+    LIS_REAL app, aqq, apq;
+    LIS_REAL akp, akq;
+    LIS_REAL vip, viq;
+    LIS_REAL tau, t, c, s;
+    LIS_REAL off, maxoff, scale, threshold;
 
-	LIS_DEBUG_FUNC_IN;
+    LIS_DEBUG_FUNC_IN;
 
-	if( n<=0 || a==NULL || eval==NULL || evec==NULL )
-	{
-		LIS_SETERR(
-			LIS_ERR_ILL_ARG,
-			"invalid projected eigensystem arguments\n");
-		return LIS_ERR_ILL_ARG;
-	}
+    if(n <= 0 || a == NULL || eval == NULL || evec == NULL) {
+        LIS_SETERR(
+            LIS_ERR_ILL_ARG,
+            "invalid projected eigensystem arguments\n"
+        );
+        return LIS_ERR_ILL_ARG;
+    }
 
-	for(i=0;i<n*n;i++)
-	{
-		evec[i] = 0.0;
-	}
+    for(i = 0; i < n * n; i++) {
+        evec[i] = 0.0;
+    }
 
-	for(i=0;i<n;i++)
-	{
-		evec[i*n+i] = 1.0;
-	}
+    for(i = 0; i < n; i++) {
+        evec[i * n + i] = 1.0;
+    }
 
-	scale = 0.0;
-	for(i=0;i<n;i++)
-	{
-		if( fabs(a[i*n+i]) > scale )
-		{
-			scale = fabs(a[i*n+i]);
-		}
-	}
+    scale = 0.0;
+    for(i = 0; i < n; i++) {
+        if(fabs(a[i * n + i]) > scale) {
+            scale = fabs(a[i * n + i]);
+        }
+    }
 
-	if( scale < 1.0 )
-	{
-		scale = 1.0;
-	}
+    if(scale < 1.0) {
+        scale = 1.0;
+    }
 
-	threshold = 1.0e-14*scale;
-	max_sweeps = 50;
+    threshold = 1.0e-14 * scale;
+    max_sweeps = 50;
 
-	maxoff = 0.0;
+    maxoff = 0.0;
 
-	for(sweep=0;sweep<max_sweeps;sweep++)
-	{
-		maxoff = 0.0;
+    for(sweep = 0; sweep < max_sweeps; sweep++) {
+        maxoff = 0.0;
 
-		for(p=0;p<n-1;p++)
-		{
-			for(q=p+1;q<n;q++)
-			{
-				apq = a[p*n+q];
-				off = fabs(apq);
+        for(p = 0; p < n - 1; p++) {
+            for(q = p + 1; q < n; q++) {
+                apq = a[p * n + q];
+                off = fabs(apq);
 
-				if( off > maxoff )
-				{
-					maxoff = off;
-				}
+                if(off > maxoff) {
+                    maxoff = off;
+                }
 
-				if( off <= threshold )
-				{
-					continue;
-				}
+                if(off <= threshold) {
+                    continue;
+                }
 
-				app = a[p*n+p];
-				aqq = a[q*n+q];
+                app = a[p * n + p];
+                aqq = a[q * n + q];
 
-				tau = (aqq-app)/(2.0*apq);
+                tau = (aqq - app) / (2.0 * apq);
 
-				if( tau>=0.0 )
-				{
-					t = 1.0/
-						(tau+sqrt(1.0+tau*tau));
-				}
-				else
-				{
-					t = -1.0/
-						(-tau+sqrt(1.0+tau*tau));
-				}
+                if(tau >= 0.0) {
+                    t = 1.0 /
+                        (tau + sqrt(1.0 + tau * tau));
+                }
+                else {
+                    t = -1.0 /
+                        (-tau + sqrt(1.0 + tau * tau));
+                }
 
-				c = 1.0/sqrt(1.0+t*t);
-				s = t*c;
+                c = 1.0 / sqrt(1.0 + t * t);
+                s = t * c;
 
-				for(j=0;j<n;j++)
-				{
-					if( j==p || j==q )
-					{
-						continue;
-					}
+                for(j = 0; j < n; j++) {
+                    if(j == p || j == q) {
+                        continue;
+                    }
 
-					akp = a[j*n+p];
-					akq = a[j*n+q];
+                    akp = a[j * n + p];
+                    akq = a[j * n + q];
 
-					a[j*n+p] = c*akp-s*akq;
-					a[p*n+j] = a[j*n+p];
+                    a[j * n + p] = c * akp - s * akq;
+                    a[p * n + j] = a[j * n + p];
 
-					a[j*n+q] = s*akp+c*akq;
-					a[q*n+j] = a[j*n+q];
-				}
+                    a[j * n + q] = s * akp + c * akq;
+                    a[q * n + j] = a[j * n + q];
+                }
 
-				a[p*n+p] = app-t*apq;
-				a[q*n+q] = aqq+t*apq;
-				a[p*n+q] = 0.0;
-				a[q*n+p] = 0.0;
+                a[p * n + p] = app - t * apq;
+                a[q * n + q] = aqq + t * apq;
+                a[p * n + q] = 0.0;
+                a[q * n + p] = 0.0;
 
-				for(j=0;j<n;j++)
-				{
-					vip = evec[j*n+p];
-					viq = evec[j*n+q];
+                for(j = 0; j < n; j++) {
+                    vip = evec[j * n + p];
+                    viq = evec[j * n + q];
 
-					evec[j*n+p] = c*vip-s*viq;
-					evec[j*n+q] = s*vip+c*viq;
-				}
-			}
-		}
+                    evec[j * n + p] = c * vip - s * viq;
+                    evec[j * n + q] = s * vip + c * viq;
+                }
+            }
+        }
 
-		if( maxoff <= threshold )
-		{
-			break;
-		}
-	}
+        if(maxoff <= threshold) {
+            break;
+        }
+    }
 
-	for(i=0;i<n;i++)
-	{
-		eval[i] = a[i*n+i];
-	}
+    for(i = 0; i < n; i++) {
+        eval[i] = a[i * n + i];
+    }
 
-	if( niter )
-	{
-		*niter = sweep+1;
-	}
+    if(niter) {
+        *niter = sweep + 1;
+    }
 
-	if( error )
-	{
-		*error = maxoff;
-	}
+    if(error) {
+        *error = maxoff;
+    }
 
-	if( maxoff > threshold )
-	{
-		LIS_SETERR(
-			LIS_MAXITER,
-			"projected Jacobi eigensolver did not converge\n");
-		return LIS_MAXITER;
-	}
+    if(maxoff > threshold) {
+        LIS_SETERR(
+            LIS_MAXITER,
+            "projected Jacobi eigensolver did not converge\n"
+        );
+        return LIS_MAXITER;
+    }
 
-	LIS_DEBUG_FUNC_OUT;
-	return LIS_SUCCESS;
+    LIS_DEBUG_FUNC_OUT;
+    return LIS_SUCCESS;
 #endif
 }
-
 
 #undef __FUNC__
 #define __FUNC__ "lis_eigen_block_gram"
@@ -429,58 +392,54 @@ LIS_INT lis_eigen_block_gram(
     LIS_VECTOR X[],
     LIS_INT ny,
     LIS_VECTOR Y[],
-    LIS_SCALAR *gram)
-{
-    LIS_INT i,j,err;
+    LIS_SCALAR* gram
+) {
+    LIS_INT i, j, err;
 
     LIS_DEBUG_FUNC_IN;
 
-    if( nx<=0 || ny<=0 ||
-        X==NULL || Y==NULL ||
-        gram==NULL )
-    {
+    if(nx <= 0 || ny <= 0 ||
+       X == NULL || Y == NULL ||
+       gram == NULL) {
         LIS_SETERR(
             LIS_ERR_ILL_ARG,
-            "invalid block Gram arguments\n");
+            "invalid block Gram arguments\n"
+        );
 
         return LIS_ERR_ILL_ARG;
     }
 
-    for(i=0;i<nx;i++)
-    {
-        if( X[i]==NULL )
-        {
+    for(i = 0; i < nx; i++) {
+        if(X[i] == NULL) {
             LIS_SETERR(
                 LIS_ERR_ILL_ARG,
-                "null left block vector\n");
+                "null left block vector\n"
+            );
 
             return LIS_ERR_ILL_ARG;
         }
     }
 
-    for(j=0;j<ny;j++)
-    {
-        if( Y[j]==NULL )
-        {
+    for(j = 0; j < ny; j++) {
+        if(Y[j] == NULL) {
             LIS_SETERR(
                 LIS_ERR_ILL_ARG,
-                "null right block vector\n");
+                "null right block vector\n"
+            );
 
             return LIS_ERR_ILL_ARG;
         }
     }
 
-    for(i=0;i<nx;i++)
-    {
-        for(j=0;j<ny;j++)
-        {
+    for(i = 0; i < nx; i++) {
+        for(j = 0; j < ny; j++) {
             err = lis_vector_dot(
                 X[i],
                 Y[j],
-                &gram[i*ny+j]);
+                &gram[i * ny + j]
+            );
 
-            if( err )
-            {
+            if(err) {
                 return err;
             }
         }
@@ -491,7 +450,6 @@ LIS_INT lis_eigen_block_gram(
     return LIS_SUCCESS;
 }
 
-
 #undef __FUNC__
 #define __FUNC__ "lis_eigen_block_bgram"
 LIS_INT lis_eigen_block_bgram(
@@ -501,61 +459,59 @@ LIS_INT lis_eigen_block_bgram(
     LIS_INT ny,
     LIS_VECTOR Y[],
     LIS_VECTOR BY[],
-    LIS_SCALAR *gram)
-{
-    LIS_INT i,j,err;
+    LIS_SCALAR* gram
+) {
+    LIS_INT i, j, err;
 
     LIS_DEBUG_FUNC_IN;
 
-    if( nx<=0 || ny<=0 ||
-        X==NULL || Y==NULL ||
-        gram==NULL )
-    {
+    if(nx <= 0 || ny <= 0 ||
+       X == NULL || Y == NULL ||
+       gram == NULL) {
         LIS_SETERR(
             LIS_ERR_ILL_ARG,
-            "invalid block B-Gram arguments\n");
+            "invalid block B-Gram arguments\n"
+        );
 
         return LIS_ERR_ILL_ARG;
     }
 
-    if( B==NULL )
-    {
+    if(B == NULL) {
         return lis_eigen_block_gram(
             nx,
             X,
             ny,
             Y,
-            gram);
+            gram
+        );
     }
 
-    if( BY==NULL )
-    {
+    if(BY == NULL) {
         LIS_SETERR(
             LIS_ERR_ILL_ARG,
-            "missing B-Gram work vectors\n");
+            "missing B-Gram work vectors\n"
+        );
 
         return LIS_ERR_ILL_ARG;
     }
 
-    for(i=0;i<nx;i++)
-    {
-        if( X[i]==NULL )
-        {
+    for(i = 0; i < nx; i++) {
+        if(X[i] == NULL) {
             LIS_SETERR(
                 LIS_ERR_ILL_ARG,
-                "null left block vector\n");
+                "null left block vector\n"
+            );
 
             return LIS_ERR_ILL_ARG;
         }
     }
 
-    for(j=0;j<ny;j++)
-    {
-        if( Y[j]==NULL || BY[j]==NULL )
-        {
+    for(j = 0; j < ny; j++) {
+        if(Y[j] == NULL || BY[j] == NULL) {
             LIS_SETERR(
                 LIS_ERR_ILL_ARG,
-                "null right or B-work block vector\n");
+                "null right or B-work block vector\n"
+            );
 
             return LIS_ERR_ILL_ARG;
         }
@@ -565,24 +521,22 @@ LIS_INT lis_eigen_block_bgram(
         B,
         ny,
         Y,
-        BY);
+        BY
+    );
 
-    if( err )
-    {
+    if(err) {
         return err;
     }
 
-    for(i=0;i<nx;i++)
-    {
-        for(j=0;j<ny;j++)
-        {
+    for(i = 0; i < nx; i++) {
+        for(j = 0; j < ny; j++) {
             err = lis_vector_dot(
                 X[i],
                 BY[j],
-                &gram[i*ny+j]);
+                &gram[i * ny + j]
+            );
 
-            if( err )
-            {
+            if(err) {
                 return err;
             }
         }
@@ -601,75 +555,69 @@ LIS_INT lis_eigen_block_orthogonalize(
     LIS_INT nw,
     LIS_VECTOR W[],
     LIS_INT passes,
-    LIS_SCALAR *coeff,
-    LIS_SCALAR *work)
-{
-    LIS_INT i,j,k,p,err;
+    LIS_SCALAR* coeff,
+    LIS_SCALAR* work
+) {
+    LIS_INT i, j, k, p, err;
     LIS_SCALAR alpha;
 
     LIS_DEBUG_FUNC_IN;
 
-    if( nq<=0 || nw<=0 ||
-        Q==NULL || W==NULL ||
-        passes<=0 ||
-        coeff==NULL || work==NULL ||
-        coeff==work )
-    {
+    if(nq <= 0 || nw <= 0 ||
+       Q == NULL || W == NULL ||
+       passes <= 0 ||
+       coeff == NULL || work == NULL ||
+       coeff == work) {
         LIS_SETERR(
             LIS_ERR_ILL_ARG,
-            "invalid block orthogonalization arguments\n");
+            "invalid block orthogonalization arguments\n"
+        );
 
         return LIS_ERR_ILL_ARG;
     }
 
-    for(i=0;i<nq;i++)
-    {
-        if( Q[i]==NULL )
-        {
+    for(i = 0; i < nq; i++) {
+        if(Q[i] == NULL) {
             LIS_SETERR(
                 LIS_ERR_ILL_ARG,
-                "null orthogonalization basis vector\n");
+                "null orthogonalization basis vector\n"
+            );
 
             return LIS_ERR_ILL_ARG;
         }
     }
 
-    for(j=0;j<nw;j++)
-    {
-        if( W[j]==NULL )
-        {
+    for(j = 0; j < nw; j++) {
+        if(W[j] == NULL) {
             LIS_SETERR(
                 LIS_ERR_ILL_ARG,
-                "null orthogonalization candidate vector\n");
+                "null orthogonalization candidate vector\n"
+            );
 
             return LIS_ERR_ILL_ARG;
         }
     }
 
-    for(k=0;k<nq*nw;k++)
-    {
+    for(k = 0; k < nq * nw; k++) {
         coeff[k] = 0.0;
     }
 
-    for(p=0;p<passes;p++)
-    {
+    for(p = 0; p < passes; p++) {
         err = lis_eigen_block_gram(
             nq,
             Q,
             nw,
             W,
-            work);
+            work
+        );
 
-        if( err )
-        {
+        if(err) {
             return err;
         }
 
-        for(i=0;i<nq;i++)
-        {
-            for(j=0;j<nw;j++)
-            {
-                k = i*nw+j;
+        for(i = 0; i < nq; i++) {
+            for(j = 0; j < nw; j++) {
+                k = i * nw + j;
 
                 coeff[k] += work[k];
 
@@ -678,10 +626,10 @@ LIS_INT lis_eigen_block_orthogonalize(
                 err = lis_vector_axpy(
                     alpha,
                     Q[i],
-                    W[j]);
+                    W[j]
+                );
 
-                if( err )
-                {
+                if(err) {
                     return err;
                 }
             }
@@ -693,7 +641,6 @@ LIS_INT lis_eigen_block_orthogonalize(
     return LIS_SUCCESS;
 }
 
-
 #undef __FUNC__
 #define __FUNC__ "lis_eigen_block_borthogonalize"
 LIS_INT lis_eigen_block_borthogonalize(
@@ -704,16 +651,15 @@ LIS_INT lis_eigen_block_borthogonalize(
     LIS_VECTOR W[],
     LIS_VECTOR BW[],
     LIS_INT passes,
-    LIS_SCALAR *coeff,
-    LIS_SCALAR *work)
-{
-    LIS_INT i,j,k,p,err;
+    LIS_SCALAR* coeff,
+    LIS_SCALAR* work
+) {
+    LIS_INT i, j, k, p, err;
     LIS_SCALAR alpha;
 
     LIS_DEBUG_FUNC_IN;
 
-    if( B==NULL )
-    {
+    if(B == NULL) {
         return lis_eigen_block_orthogonalize(
             nq,
             Q,
@@ -721,54 +667,51 @@ LIS_INT lis_eigen_block_borthogonalize(
             W,
             passes,
             coeff,
-            work);
+            work
+        );
     }
 
-    if( nq<=0 || nw<=0 ||
-        Q==NULL || W==NULL ||
-        BW==NULL ||
-        passes<=0 ||
-        coeff==NULL || work==NULL ||
-        coeff==work )
-    {
+    if(nq <= 0 || nw <= 0 ||
+       Q == NULL || W == NULL ||
+       BW == NULL ||
+       passes <= 0 ||
+       coeff == NULL || work == NULL ||
+       coeff == work) {
         LIS_SETERR(
             LIS_ERR_ILL_ARG,
-            "invalid block B-orthogonalization arguments\n");
+            "invalid block B-orthogonalization arguments\n"
+        );
 
         return LIS_ERR_ILL_ARG;
     }
 
-    for(i=0;i<nq;i++)
-    {
-        if( Q[i]==NULL )
-        {
+    for(i = 0; i < nq; i++) {
+        if(Q[i] == NULL) {
             LIS_SETERR(
                 LIS_ERR_ILL_ARG,
-                "null B-orthogonalization basis vector\n");
+                "null B-orthogonalization basis vector\n"
+            );
 
             return LIS_ERR_ILL_ARG;
         }
     }
 
-    for(j=0;j<nw;j++)
-    {
-        if( W[j]==NULL || BW[j]==NULL )
-        {
+    for(j = 0; j < nw; j++) {
+        if(W[j] == NULL || BW[j] == NULL) {
             LIS_SETERR(
                 LIS_ERR_ILL_ARG,
-                "null B-orthogonalization candidate or work vector\n");
+                "null B-orthogonalization candidate or work vector\n"
+            );
 
             return LIS_ERR_ILL_ARG;
         }
     }
 
-    for(k=0;k<nq*nw;k++)
-    {
+    for(k = 0; k < nq * nw; k++) {
         coeff[k] = 0.0;
     }
 
-    for(p=0;p<passes;p++)
-    {
+    for(p = 0; p < passes; p++) {
         err = lis_eigen_block_bgram(
             B,
             nq,
@@ -776,18 +719,16 @@ LIS_INT lis_eigen_block_borthogonalize(
             nw,
             W,
             BW,
-            work);
+            work
+        );
 
-        if( err )
-        {
+        if(err) {
             return err;
         }
 
-        for(i=0;i<nq;i++)
-        {
-            for(j=0;j<nw;j++)
-            {
-                k = i*nw+j;
+        for(i = 0; i < nq; i++) {
+            for(j = 0; j < nw; j++) {
+                k = i * nw + j;
 
                 coeff[k] += work[k];
 
@@ -796,10 +737,10 @@ LIS_INT lis_eigen_block_borthogonalize(
                 err = lis_vector_axpy(
                     alpha,
                     Q[i],
-                    W[j]);
+                    W[j]
+                );
 
-                if( err )
-                {
+                if(err) {
                     return err;
                 }
             }
@@ -813,10 +754,10 @@ LIS_INT lis_eigen_block_borthogonalize(
         B,
         nw,
         W,
-        BW);
+        BW
+    );
 
-    if( err )
-    {
+    if(err) {
         return err;
     }
 
@@ -827,15 +768,14 @@ LIS_INT lis_eigen_block_borthogonalize(
 
 static LIS_REAL
 lis_eigen_block_scalar_real(
-    LIS_SCALAR value)
-{
+    LIS_SCALAR value
+) {
 #ifdef _COMPLEX
     return (LIS_REAL)creal(value);
 #else
     return (LIS_REAL)value;
 #endif
 }
-
 
 #undef __FUNC__
 #define __FUNC__ "lis_eigen_block_linear_combination"
@@ -844,104 +784,98 @@ LIS_INT lis_eigen_block_linear_combination(
     LIS_VECTOR X[],
     LIS_INT ny,
     LIS_VECTOR Y[],
-    LIS_SCALAR *coeff,
-    LIS_INT ldcoeff)
-{
-    LIS_INT i,j,k,err;
+    LIS_SCALAR* coeff,
+    LIS_INT ldcoeff
+) {
+    LIS_INT i, j, k, err;
 
     LIS_DEBUG_FUNC_IN;
 
-    if( nx<=0 || ny<=0 ||
-        X==NULL || Y==NULL ||
-        coeff==NULL ||
-        ldcoeff<ny )
-    {
+    if(nx <= 0 || ny <= 0 ||
+       X == NULL || Y == NULL ||
+       coeff == NULL ||
+       ldcoeff < ny) {
         LIS_SETERR(
             LIS_ERR_ILL_ARG,
-            "invalid block linear-combination arguments\n");
+            "invalid block linear-combination arguments\n"
+        );
 
         return LIS_ERR_ILL_ARG;
     }
 
-    for(i=0;i<nx;i++)
-    {
-        if( X[i]==NULL )
-        {
+    for(i = 0; i < nx; i++) {
+        if(X[i] == NULL) {
             LIS_SETERR(
                 LIS_ERR_ILL_ARG,
-                "null block linear-combination input vector\n");
+                "null block linear-combination input vector\n"
+            );
 
             return LIS_ERR_ILL_ARG;
         }
     }
 
-    for(j=0;j<ny;j++)
-    {
-        if( Y[j]==NULL )
-        {
+    for(j = 0; j < ny; j++) {
+        if(Y[j] == NULL) {
             LIS_SETERR(
                 LIS_ERR_ILL_ARG,
-                "null block linear-combination output vector\n");
+                "null block linear-combination output vector\n"
+            );
 
             return LIS_ERR_ILL_ARG;
         }
 
-        for(k=0;k<nx;k++)
-        {
-            if( Y[j]==X[k] )
-            {
+        for(k = 0; k < nx; k++) {
+            if(Y[j] == X[k]) {
                 LIS_SETERR(
                     LIS_ERR_ILL_ARG,
                     "block linear combination requires "
-                    "out-of-place output vectors\n");
+                    "out-of-place output vectors\n"
+                );
 
                 return LIS_ERR_ILL_ARG;
             }
         }
 
-        for(k=0;k<j;k++)
-        {
-            if( Y[j]==Y[k] )
-            {
+        for(k = 0; k < j; k++) {
+            if(Y[j] == Y[k]) {
                 LIS_SETERR(
                     LIS_ERR_ILL_ARG,
                     "block linear combination requires "
-                    "distinct output vectors\n");
+                    "distinct output vectors\n"
+                );
 
                 return LIS_ERR_ILL_ARG;
             }
         }
     }
 
-    for(j=0;j<ny;j++)
-    {
+    for(j = 0; j < ny; j++) {
         err = lis_vector_copy(
             X[0],
-            Y[j]);
+            Y[j]
+        );
 
-        if( err )
-        {
+        if(err) {
             return err;
         }
 
         err = lis_vector_scale(
             coeff[j],
-            Y[j]);
+            Y[j]
+        );
 
-        if( err )
-        {
+        if(err) {
             return err;
         }
 
-        for(i=1;i<nx;i++)
-        {
+        for(i = 1; i < nx; i++) {
             err = lis_vector_axpy(
-                coeff[i*ldcoeff+j],
+                coeff[i * ldcoeff + j],
                 X[i],
-                Y[j]);
+                Y[j]
+            );
 
-            if( err )
-            {
+            if(err) {
                 return err;
             }
         }
@@ -952,18 +886,17 @@ LIS_INT lis_eigen_block_linear_combination(
     return LIS_SUCCESS;
 }
 
-
 static LIS_INT
 lis_eigen_block_rank_transform(
     LIS_INT n,
     LIS_REAL rank_tol,
-    LIS_SCALAR *gram,
-    LIS_SCALAR *eval,
-    LIS_SCALAR *evec,
-    LIS_SCALAR *transform,
-    LIS_INT *active_rank)
-{
-    LIS_INT i,j,k,best;
+    LIS_SCALAR* gram,
+    LIS_SCALAR* eval,
+    LIS_SCALAR* evec,
+    LIS_SCALAR* transform,
+    LIS_INT* active_rank
+) {
+    LIS_INT i, j, k, best;
     LIS_INT niter;
     LIS_INT err;
     LIS_INT rank;
@@ -977,19 +910,19 @@ lis_eigen_block_rank_transform(
 
     LIS_SCALAR swap;
 
-    if( n<=0 ||
-        !isfinite((double)rank_tol) ||
-        rank_tol<0.0 ||
-        rank_tol>=1.0 ||
-        gram==NULL ||
-        eval==NULL ||
-        evec==NULL ||
-        transform==NULL ||
-        active_rank==NULL )
-    {
+    if(n <= 0 ||
+       !isfinite((double)rank_tol) ||
+       rank_tol < 0.0 ||
+       rank_tol >= 1.0 ||
+       gram == NULL ||
+       eval == NULL ||
+       evec == NULL ||
+       transform == NULL ||
+       active_rank == NULL) {
         LIS_SETERR(
             LIS_ERR_ILL_ARG,
-            "invalid block rank-transform arguments\n");
+            "invalid block rank-transform arguments\n"
+        );
 
         return LIS_ERR_ILL_ARG;
     }
@@ -1005,10 +938,10 @@ lis_eigen_block_rank_transform(
         eval,
         evec,
         &niter,
-        &error);
+        &error
+    );
 
-    if( err )
-    {
+    if(err) {
         return err;
     }
 
@@ -1018,60 +951,57 @@ lis_eigen_block_rank_transform(
      * Keeping the retained eigenpairs at the front gives the
      * following stages a deterministic active subspace layout.
      */
-    for(i=0;i<n-1;i++)
-    {
+    for(i = 0; i < n - 1; i++) {
         best = i;
 
         best_value =
             lis_eigen_block_scalar_real(
-                eval[i]);
+                eval[i]
+            );
 
-        if( !isfinite((double)best_value) )
-        {
+        if(!isfinite((double)best_value)) {
             LIS_SETERR(
                 LIS_BREAKDOWN,
-                "non-finite block Gram eigenvalue\n");
+                "non-finite block Gram eigenvalue\n"
+            );
 
             return LIS_BREAKDOWN;
         }
 
-        for(j=i+1;j<n;j++)
-        {
+        for(j = i + 1; j < n; j++) {
             value =
                 lis_eigen_block_scalar_real(
-                    eval[j]);
+                    eval[j]
+                );
 
-            if( !isfinite((double)value) )
-            {
+            if(!isfinite((double)value)) {
                 LIS_SETERR(
                     LIS_BREAKDOWN,
-                    "non-finite block Gram eigenvalue\n");
+                    "non-finite block Gram eigenvalue\n"
+                );
 
                 return LIS_BREAKDOWN;
             }
 
-            if( value>best_value )
-            {
+            if(value > best_value) {
                 best = j;
                 best_value = value;
             }
         }
 
-        if( best!=i )
-        {
+        if(best != i) {
             swap = eval[i];
             eval[i] = eval[best];
             eval[best] = swap;
 
-            for(k=0;k<n;k++)
-            {
+            for(k = 0; k < n; k++) {
                 swap =
-                    evec[k*n+i];
+                    evec[k * n + i];
 
-                evec[k*n+i] =
-                    evec[k*n+best];
+                evec[k * n + i] =
+                    evec[k * n + best];
 
-                evec[k*n+best] =
+                evec[k * n + best] =
                     swap;
             }
         }
@@ -1079,104 +1009,101 @@ lis_eigen_block_rank_transform(
 
     value =
         lis_eigen_block_scalar_real(
-            eval[n-1]);
+            eval[n - 1]
+        );
 
-    if( !isfinite((double)value) )
-    {
+    if(!isfinite((double)value)) {
         LIS_SETERR(
             LIS_BREAKDOWN,
-            "non-finite block Gram eigenvalue\n");
+            "non-finite block Gram eigenvalue\n"
+        );
 
         return LIS_BREAKDOWN;
     }
 
-    for(i=0;i<n*n;i++)
-    {
+    for(i = 0; i < n * n; i++) {
         transform[i] = 0.0;
     }
 
     lambda_max =
         lis_eigen_block_scalar_real(
-            eval[0]);
+            eval[0]
+        );
 
-    if( !isfinite((double)lambda_max) )
-    {
+    if(!isfinite((double)lambda_max)) {
         LIS_SETERR(
             LIS_BREAKDOWN,
-            "non-finite maximum block Gram eigenvalue\n");
+            "non-finite maximum block Gram eigenvalue\n"
+        );
 
         return LIS_BREAKDOWN;
     }
 
-    if( lambda_max<=0.0 )
-    {
+    if(lambda_max <= 0.0) {
         *active_rank = 0;
 
         return LIS_SUCCESS;
     }
 
     threshold =
-        rank_tol*lambda_max;
+        rank_tol * lambda_max;
 
-    if( !isfinite((double)threshold) )
-    {
+    if(!isfinite((double)threshold)) {
         LIS_SETERR(
             LIS_BREAKDOWN,
-            "block rank threshold overflowed\n");
+            "block rank threshold overflowed\n"
+        );
 
         return LIS_BREAKDOWN;
     }
 
     rank = 0;
 
-    for(j=0;j<n;j++)
-    {
+    for(j = 0; j < n; j++) {
         value =
             lis_eigen_block_scalar_real(
-                eval[j]);
+                eval[j]
+            );
 
-        if( !isfinite((double)value) )
-        {
+        if(!isfinite((double)value)) {
             LIS_SETERR(
                 LIS_BREAKDOWN,
-                "non-finite block Gram eigenvalue\n");
+                "non-finite block Gram eigenvalue\n"
+            );
 
             return LIS_BREAKDOWN;
         }
 
-        if( value>threshold &&
-            value>0.0 )
-        {
+        if(value > threshold &&
+           value > 0.0) {
             rank++;
         }
-        else
-        {
+        else {
             break;
         }
     }
 
-    for(j=0;j<rank;j++)
-    {
+    for(j = 0; j < rank; j++) {
         value =
             lis_eigen_block_scalar_real(
-                eval[j]);
+                eval[j]
+            );
 
         inverse_root =
-            1.0/sqrt(value);
+            1.0 / sqrt(value);
 
-        if( !isfinite((double)inverse_root) )
-        {
+        if(!isfinite((double)inverse_root)) {
             LIS_SETERR(
                 LIS_BREAKDOWN,
-                "block rank normalization overflowed\n");
+                "block rank normalization overflowed\n"
+            );
 
             return LIS_BREAKDOWN;
         }
 
-        for(i=0;i<n;i++)
-        {
-            transform[i*n+j] =
-                evec[i*n+j] *
+        for(i = 0; i < n; i++) {
+            transform[i * n + j] =
+                evec[i * n + j] *
                 inverse_root;
         }
     }
@@ -1186,62 +1113,59 @@ lis_eigen_block_rank_transform(
     return LIS_SUCCESS;
 }
 
-
 static LIS_INT
 lis_eigen_block_zero_outputs(
     LIS_INT capacity,
     LIS_INT start,
     LIS_VECTOR source,
-    LIS_VECTOR Y[])
-{
-    LIS_INT j,err;
+    LIS_VECTOR Y[]
+) {
+    LIS_INT j, err;
 
-    if( capacity<0 ||
-        start<0 ||
-        start>capacity ||
-        source==NULL ||
-        Y==NULL )
-    {
+    if(capacity < 0 ||
+       start < 0 ||
+       start > capacity ||
+       source == NULL ||
+       Y == NULL) {
         LIS_SETERR(
             LIS_ERR_ILL_ARG,
-            "invalid block zero-output arguments\n");
+            "invalid block zero-output arguments\n"
+        );
 
         return LIS_ERR_ILL_ARG;
     }
 
-    for(j=start;j<capacity;j++)
-    {
-        if( Y[j]==NULL )
-        {
+    for(j = start; j < capacity; j++) {
+        if(Y[j] == NULL) {
             LIS_SETERR(
                 LIS_ERR_ILL_ARG,
-                "null inactive block output vector\n");
+                "null inactive block output vector\n"
+            );
 
             return LIS_ERR_ILL_ARG;
         }
 
         err = lis_vector_copy(
             source,
-            Y[j]);
+            Y[j]
+        );
 
-        if( err )
-        {
+        if(err) {
             return err;
         }
 
         err = lis_vector_scale(
             0.0,
-            Y[j]);
+            Y[j]
+        );
 
-        if( err )
-        {
+        if(err) {
             return err;
         }
     }
 
     return LIS_SUCCESS;
 }
-
 
 #undef __FUNC__
 #define __FUNC__ "lis_eigen_block_rank_deflate"
@@ -1251,71 +1175,68 @@ LIS_INT lis_eigen_block_rank_deflate(
     LIS_VECTOR W[],
     LIS_VECTOR Q[],
     LIS_REAL rank_tol,
-    LIS_INT *active_rank,
-    LIS_SCALAR *gram,
-    LIS_SCALAR *eval,
-    LIS_SCALAR *evec,
-    LIS_SCALAR *transform)
-{
-    LIS_INT i,j,err;
+    LIS_INT* active_rank,
+    LIS_SCALAR* gram,
+    LIS_SCALAR* eval,
+    LIS_SCALAR* evec,
+    LIS_SCALAR* transform
+) {
+    LIS_INT i, j, err;
     LIS_INT rank;
 
     LIS_DEBUG_FUNC_IN;
 
-    if( capacity<=0 ||
-        nominal_rank<=0 ||
-        nominal_rank>capacity ||
-        W==NULL ||
-        Q==NULL ||
-        active_rank==NULL ||
-        gram==NULL ||
-        eval==NULL ||
-        evec==NULL ||
-        transform==NULL ||
-        !isfinite((double)rank_tol) ||
-        rank_tol<0.0 ||
-        rank_tol>=1.0 )
-    {
+    if(capacity <= 0 ||
+       nominal_rank <= 0 ||
+       nominal_rank > capacity ||
+       W == NULL ||
+       Q == NULL ||
+       active_rank == NULL ||
+       gram == NULL ||
+       eval == NULL ||
+       evec == NULL ||
+       transform == NULL ||
+       !isfinite((double)rank_tol) ||
+       rank_tol < 0.0 ||
+       rank_tol >= 1.0) {
         LIS_SETERR(
             LIS_ERR_ILL_ARG,
-            "invalid block rank-deflation arguments\n");
+            "invalid block rank-deflation arguments\n"
+        );
 
         return LIS_ERR_ILL_ARG;
     }
 
     *active_rank = 0;
 
-    for(i=0;i<nominal_rank;i++)
-    {
-        if( W[i]==NULL )
-        {
+    for(i = 0; i < nominal_rank; i++) {
+        if(W[i] == NULL) {
             LIS_SETERR(
                 LIS_ERR_ILL_ARG,
-                "null rank-deflation candidate vector\n");
+                "null rank-deflation candidate vector\n"
+            );
 
             return LIS_ERR_ILL_ARG;
         }
     }
 
-    for(j=0;j<capacity;j++)
-    {
-        if( Q[j]==NULL )
-        {
+    for(j = 0; j < capacity; j++) {
+        if(Q[j] == NULL) {
             LIS_SETERR(
                 LIS_ERR_ILL_ARG,
-                "null rank-deflation output vector\n");
+                "null rank-deflation output vector\n"
+            );
 
             return LIS_ERR_ILL_ARG;
         }
 
-        for(i=0;i<nominal_rank;i++)
-        {
-            if( Q[j]==W[i] )
-            {
+        for(i = 0; i < nominal_rank; i++) {
+            if(Q[j] == W[i]) {
                 LIS_SETERR(
                     LIS_ERR_ILL_ARG,
                     "block rank deflation requires "
-                    "out-of-place output vectors\n");
+                    "out-of-place output vectors\n"
+                );
 
                 return LIS_ERR_ILL_ARG;
             }
@@ -1327,10 +1248,10 @@ LIS_INT lis_eigen_block_rank_deflate(
         W,
         nominal_rank,
         W,
-        gram);
+        gram
+    );
 
-    if( err )
-    {
+    if(err) {
         return err;
     }
 
@@ -1341,15 +1262,14 @@ LIS_INT lis_eigen_block_rank_deflate(
         eval,
         evec,
         transform,
-        &rank);
+        &rank
+    );
 
-    if( err )
-    {
+    if(err) {
         return err;
     }
 
-    if( rank>0 )
-    {
+    if(rank > 0) {
         err =
             lis_eigen_block_linear_combination(
                 nominal_rank,
@@ -1357,10 +1277,10 @@ LIS_INT lis_eigen_block_rank_deflate(
                 rank,
                 Q,
                 transform,
-                nominal_rank);
+                nominal_rank
+            );
 
-        if( err )
-        {
+        if(err) {
             return err;
         }
     }
@@ -1369,10 +1289,10 @@ LIS_INT lis_eigen_block_rank_deflate(
         capacity,
         rank,
         W[0],
-        Q);
+        Q
+    );
 
-    if( err )
-    {
+    if(err) {
         return err;
     }
 
@@ -1382,7 +1302,6 @@ LIS_INT lis_eigen_block_rank_deflate(
 
     return LIS_SUCCESS;
 }
-
 
 #undef __FUNC__
 #define __FUNC__ "lis_eigen_block_brank_deflate"
@@ -1395,115 +1314,110 @@ LIS_INT lis_eigen_block_brank_deflate(
     LIS_VECTOR Q[],
     LIS_VECTOR BQ[],
     LIS_REAL rank_tol,
-    LIS_INT *active_rank,
-    LIS_SCALAR *gram,
-    LIS_SCALAR *eval,
-    LIS_SCALAR *evec,
-    LIS_SCALAR *transform)
-{
-    LIS_INT i,j,k,err;
+    LIS_INT* active_rank,
+    LIS_SCALAR* gram,
+    LIS_SCALAR* eval,
+    LIS_SCALAR* evec,
+    LIS_SCALAR* transform
+) {
+    LIS_INT i, j, k, err;
     LIS_INT rank;
 
     LIS_DEBUG_FUNC_IN;
 
-    if( B==NULL ||
-        capacity<=0 ||
-        nominal_rank<=0 ||
-        nominal_rank>capacity ||
-        W==NULL ||
-        BW==NULL ||
-        Q==NULL ||
-        BQ==NULL ||
-        active_rank==NULL ||
-        gram==NULL ||
-        eval==NULL ||
-        evec==NULL ||
-        transform==NULL ||
-        !isfinite((double)rank_tol) ||
-        rank_tol<0.0 ||
-        rank_tol>=1.0 )
-    {
+    if(B == NULL ||
+       capacity <= 0 ||
+       nominal_rank <= 0 ||
+       nominal_rank > capacity ||
+       W == NULL ||
+       BW == NULL ||
+       Q == NULL ||
+       BQ == NULL ||
+       active_rank == NULL ||
+       gram == NULL ||
+       eval == NULL ||
+       evec == NULL ||
+       transform == NULL ||
+       !isfinite((double)rank_tol) ||
+       rank_tol < 0.0 ||
+       rank_tol >= 1.0) {
         LIS_SETERR(
             LIS_ERR_ILL_ARG,
-            "invalid block B-rank-deflation arguments\n");
+            "invalid block B-rank-deflation arguments\n"
+        );
 
         return LIS_ERR_ILL_ARG;
     }
 
     *active_rank = 0;
 
-    for(i=0;i<nominal_rank;i++)
-    {
-        if( W[i]==NULL ||
-            BW[i]==NULL )
-        {
+    for(i = 0; i < nominal_rank; i++) {
+        if(W[i] == NULL ||
+           BW[i] == NULL) {
             LIS_SETERR(
                 LIS_ERR_ILL_ARG,
-                "null B-rank-deflation candidate or work vector\n");
+                "null B-rank-deflation candidate or work vector\n"
+            );
 
             return LIS_ERR_ILL_ARG;
         }
 
-        for(k=0;k<nominal_rank;k++)
-        {
-            if( BW[i]==W[k] )
-            {
+        for(k = 0; k < nominal_rank; k++) {
+            if(BW[i] == W[k]) {
                 LIS_SETERR(
                     LIS_ERR_ILL_ARG,
-                    "B-rank deflation requires separate BW vectors\n");
+                    "B-rank deflation requires separate BW vectors\n"
+                );
 
                 return LIS_ERR_ILL_ARG;
             }
         }
     }
 
-    for(j=0;j<capacity;j++)
-    {
-        if( Q[j]==NULL ||
-            BQ[j]==NULL )
-        {
+    for(j = 0; j < capacity; j++) {
+        if(Q[j] == NULL ||
+           BQ[j] == NULL) {
             LIS_SETERR(
                 LIS_ERR_ILL_ARG,
-                "null B-rank-deflation output vector\n");
+                "null B-rank-deflation output vector\n"
+            );
 
             return LIS_ERR_ILL_ARG;
         }
 
-        if( Q[j]==BQ[j] )
-        {
+        if(Q[j] == BQ[j]) {
             LIS_SETERR(
                 LIS_ERR_ILL_ARG,
-                "B-rank deflation requires separate Q and BQ vectors\n");
+                "B-rank deflation requires separate Q and BQ vectors\n"
+            );
 
             return LIS_ERR_ILL_ARG;
         }
 
-        for(i=0;i<nominal_rank;i++)
-        {
-            if( Q[j]==W[i] ||
-                Q[j]==BW[i] ||
-                BQ[j]==W[i] ||
-                BQ[j]==BW[i] )
-            {
+        for(i = 0; i < nominal_rank; i++) {
+            if(Q[j] == W[i] ||
+               Q[j] == BW[i] ||
+               BQ[j] == W[i] ||
+               BQ[j] == BW[i]) {
                 LIS_SETERR(
                     LIS_ERR_ILL_ARG,
                     "B-rank deflation requires "
-                    "out-of-place output vectors\n");
+                    "out-of-place output vectors\n"
+                );
 
                 return LIS_ERR_ILL_ARG;
             }
         }
 
-        for(k=0;k<j;k++)
-        {
-            if( Q[j]==Q[k] ||
-                BQ[j]==BQ[k] ||
-                Q[j]==BQ[k] ||
-                BQ[j]==Q[k] )
-            {
+        for(k = 0; k < j; k++) {
+            if(Q[j] == Q[k] ||
+               BQ[j] == BQ[k] ||
+               Q[j] == BQ[k] ||
+               BQ[j] == Q[k]) {
                 LIS_SETERR(
                     LIS_ERR_ILL_ARG,
-                    "B-rank deflation requires distinct outputs\n");
+                    "B-rank deflation requires distinct outputs\n"
+                );
 
                 return LIS_ERR_ILL_ARG;
             }
@@ -1520,10 +1434,10 @@ LIS_INT lis_eigen_block_brank_deflate(
         nominal_rank,
         W,
         BW,
-        gram);
+        gram
+    );
 
-    if( err )
-    {
+    if(err) {
         return err;
     }
 
@@ -1534,15 +1448,14 @@ LIS_INT lis_eigen_block_brank_deflate(
         eval,
         evec,
         transform,
-        &rank);
+        &rank
+    );
 
-    if( err )
-    {
+    if(err) {
         return err;
     }
 
-    if( rank>0 )
-    {
+    if(rank > 0) {
         err =
             lis_eigen_block_linear_combination(
                 nominal_rank,
@@ -1550,10 +1463,10 @@ LIS_INT lis_eigen_block_brank_deflate(
                 rank,
                 Q,
                 transform,
-                nominal_rank);
+                nominal_rank
+            );
 
-        if( err )
-        {
+        if(err) {
             return err;
         }
 
@@ -1569,10 +1482,10 @@ LIS_INT lis_eigen_block_brank_deflate(
                 rank,
                 BQ,
                 transform,
-                nominal_rank);
+                nominal_rank
+            );
 
-        if( err )
-        {
+        if(err) {
             return err;
         }
     }
@@ -1581,10 +1494,10 @@ LIS_INT lis_eigen_block_brank_deflate(
         capacity,
         rank,
         W[0],
-        Q);
+        Q
+    );
 
-    if( err )
-    {
+    if(err) {
         return err;
     }
 
@@ -1592,10 +1505,10 @@ LIS_INT lis_eigen_block_brank_deflate(
         capacity,
         rank,
         BW[0],
-        BQ);
+        BQ
+    );
 
-    if( err )
-    {
+    if(err) {
         return err;
     }
 
@@ -1608,8 +1521,8 @@ LIS_INT lis_eigen_block_brank_deflate(
 
 static LIS_SCALAR
 lis_eigen_block_scalar_conjugate(
-    LIS_SCALAR value)
-{
+    LIS_SCALAR value
+) {
 #ifdef _COMPLEX
     return conj(value);
 #else
@@ -1617,33 +1530,32 @@ lis_eigen_block_scalar_conjugate(
 #endif
 }
 
-
 #undef __FUNC__
 #define __FUNC__ "lis_eigen_block_rectangular_coupling"
 LIS_INT lis_eigen_block_rectangular_coupling(
     LIS_INT nominal_rank,
     LIS_INT active_rank,
-    LIS_SCALAR *eval,
-    LIS_SCALAR *evec,
-    LIS_SCALAR *coupling)
-{
-    LIS_INT i,j;
+    LIS_SCALAR* eval,
+    LIS_SCALAR* evec,
+    LIS_SCALAR* coupling
+) {
+    LIS_INT i, j;
 
     LIS_REAL value;
     LIS_REAL root;
 
     LIS_DEBUG_FUNC_IN;
 
-    if( nominal_rank<=0 ||
-        active_rank<0 ||
-        active_rank>nominal_rank ||
-        eval==NULL ||
-        evec==NULL ||
-        coupling==NULL )
-    {
+    if(nominal_rank <= 0 ||
+       active_rank < 0 ||
+       active_rank > nominal_rank ||
+       eval == NULL ||
+       evec == NULL ||
+       coupling == NULL) {
         LIS_SETERR(
             LIS_ERR_ILL_ARG,
-            "invalid rectangular coupling arguments\n");
+            "invalid rectangular coupling arguments\n"
+        );
 
         return LIS_ERR_ILL_ARG;
     }
@@ -1669,44 +1581,43 @@ LIS_INT lis_eigen_block_rectangular_coupling(
      *
      * on the retained candidate subspace.
      */
-    for(i=0;i<nominal_rank*nominal_rank;i++)
-    {
+    for(i = 0; i < nominal_rank * nominal_rank; i++) {
         coupling[i] = 0.0;
     }
 
-    for(j=0;j<active_rank;j++)
-    {
+    for(j = 0; j < active_rank; j++) {
         value =
             lis_eigen_block_scalar_real(
-                eval[j]);
+                eval[j]
+            );
 
-        if( !isfinite((double)value) ||
-            value<=0.0 )
-        {
+        if(!isfinite((double)value) ||
+           value <= 0.0) {
             LIS_SETERR(
                 LIS_BREAKDOWN,
-                "invalid retained block Gram eigenvalue\n");
+                "invalid retained block Gram eigenvalue\n"
+            );
 
             return LIS_BREAKDOWN;
         }
 
         root = sqrt(value);
 
-        if( !isfinite((double)root) )
-        {
+        if(!isfinite((double)root)) {
             LIS_SETERR(
                 LIS_BREAKDOWN,
-                "rectangular coupling normalization overflowed\n");
+                "rectangular coupling normalization overflowed\n"
+            );
 
             return LIS_BREAKDOWN;
         }
 
-        for(i=0;i<nominal_rank;i++)
-        {
-            coupling[j*nominal_rank+i] =
+        for(i = 0; i < nominal_rank; i++) {
+            coupling[j * nominal_rank + i] =
                 root *
                 lis_eigen_block_scalar_conjugate(
-                    evec[i*nominal_rank+j]);
+                    evec[i * nominal_rank + j]
+                );
         }
     }
 
@@ -1721,24 +1632,24 @@ LIS_INT lis_eigen_ritz_reconstruct(
     LIS_INT basis_rank,
     LIS_VECTOR basis[],
     LIS_INT nritz,
-    LIS_SCALAR *coeff,
+    LIS_SCALAR* coeff,
     LIS_INT ldcoeff,
-    LIS_VECTOR ritz[])
-{
+    LIS_VECTOR ritz[]
+) {
     LIS_INT err;
 
     LIS_DEBUG_FUNC_IN;
 
-    if( basis_rank<=0 ||
-        nritz<=0 ||
-        basis==NULL ||
-        coeff==NULL ||
-        ritz==NULL ||
-        ldcoeff<nritz )
-    {
+    if(basis_rank <= 0 ||
+       nritz <= 0 ||
+       basis == NULL ||
+       coeff == NULL ||
+       ritz == NULL ||
+       ldcoeff < nritz) {
         LIS_SETERR(
             LIS_ERR_ILL_ARG,
-            "invalid Ritz reconstruction arguments\n");
+            "invalid Ritz reconstruction arguments\n"
+        );
 
         return LIS_ERR_ILL_ARG;
     }
@@ -1760,10 +1671,10 @@ LIS_INT lis_eigen_ritz_reconstruct(
         nritz,
         ritz,
         coeff,
-        ldcoeff);
+        ldcoeff
+    );
 
-    if( err )
-    {
+    if(err) {
         return err;
     }
 
@@ -1771,7 +1682,6 @@ LIS_INT lis_eigen_ritz_reconstruct(
 
     return LIS_SUCCESS;
 }
-
 
 /*
  * General complex dense eigensystem support.
@@ -1796,83 +1706,70 @@ LIS_INT lis_eigen_ritz_reconstruct(
 
 static LIS_REAL
 zabs1(
-    LIS_SCALAR z)
-{
+    LIS_SCALAR z
+) {
     return (LIS_REAL)cabs(z);
 }
-
 
 static void
 identity(
     LIS_INT n,
-    LIS_SCALAR *q)
-{
-    LIS_INT i,j;
+    LIS_SCALAR* q
+) {
+    LIS_INT i, j;
 
-    for(j=0;j<n;j++)
-    {
-        for(i=0;i<n;i++)
-        {
-            q[i+j*n] =
-                (i==j)
-                ? 1.0
-                : 0.0;
+    for(j = 0; j < n; j++) {
+        for(i = 0; i < n; i++) {
+            q[i + j * n] =
+                (i == j) ? 1.0 : 0.0;
         }
     }
 }
-
 
 static void
 matmul(
     LIS_INT n,
-    const LIS_SCALAR *a,
-    const LIS_SCALAR *b,
-    LIS_SCALAR *c)
-{
-    LIS_INT i,j,k;
+    const LIS_SCALAR* a,
+    const LIS_SCALAR* b,
+    LIS_SCALAR* c
+) {
+    LIS_INT i, j, k;
 
-    for(j=0;j<n;j++)
-    {
-        for(i=0;i<n;i++)
-        {
+    for(j = 0; j < n; j++) {
+        for(i = 0; i < n; i++) {
             LIS_SCALAR s = 0.0;
 
-            for(k=0;k<n;k++)
-            {
+            for(k = 0; k < n; k++) {
                 s +=
-                    a[i+k*n]
-                    *b[k+j*n];
+                    a[i + k * n] * b[k + j * n];
             }
 
-            c[i+j*n] = s;
+            c[i + j * n] = s;
         }
     }
 }
 
-
 static LIS_REAL
 subdiag_norm(
     LIS_INT n,
-    const LIS_SCALAR *a)
-{
-    LIS_INT i,j;
+    const LIS_SCALAR* a
+) {
+    LIS_INT i, j;
     LIS_REAL s = 0.0;
 
-    for(j=0;j<n;j++)
-    {
-        for(i=j+1;i<n;i++)
-        {
+    for(j = 0; j < n; j++) {
+        for(i = j + 1; i < n; i++) {
             LIS_REAL v =
                 zabs1(
-                    a[i+j*n]);
+                    a[i + j * n]
+                );
 
-            s += v*v;
+            s += v * v;
         }
     }
 
     return sqrt(s);
 }
-
 
 /*
  * Build a unitary Householder vector for x.
@@ -1886,10 +1783,10 @@ subdiag_norm(
 static LIS_INT
 householder(
     LIS_INT n,
-    const LIS_SCALAR *x,
-    LIS_SCALAR *v,
-    LIS_REAL *tau)
-{
+    const LIS_SCALAR* x,
+    LIS_SCALAR* v,
+    LIS_REAL* tau
+) {
     LIS_INT i;
 
     LIS_REAL sigma;
@@ -1900,27 +1797,25 @@ householder(
     LIS_SCALAR beta;
     LIS_SCALAR denom;
 
-    if( n<=0 )
+    if(n <= 0)
         return LIS_ERR_ILL_ARG;
 
     sigma = 0.0;
 
-    for(i=1;i<n;i++)
-    {
+    for(i = 1; i < n; i++) {
         LIS_REAL a =
             zabs1(x[i]);
 
-        sigma += a*a;
+        sigma += a * a;
     }
 
     x0abs =
         zabs1(x[0]);
 
-    if( sigma==0.0 )
-    {
+    if(sigma == 0.0) {
         v[0] = 1.0;
 
-        for(i=1;i<n;i++)
+        for(i = 1; i < n; i++)
             v[i] = 0.0;
 
         *tau = 0.0;
@@ -1930,54 +1825,49 @@ householder(
 
     norm =
         sqrt(
-            x0abs*x0abs
-            +sigma);
+            x0abs * x0abs + sigma
+        );
 
-    if( x0abs==0.0 )
-    {
+    if(x0abs == 0.0) {
         alpha = 1.0;
     }
-    else
-    {
+    else {
         alpha =
-            x[0]/x0abs;
+            x[0] / x0abs;
     }
 
     beta =
-        -alpha*norm;
+        -alpha * norm;
 
     denom =
-        x[0]-beta;
+        x[0] - beta;
 
-    if( zabs1(denom)==0.0 )
+    if(zabs1(denom) == 0.0)
         return LIS_BREAKDOWN;
 
     v[0] = 1.0;
 
-    for(i=1;i<n;i++)
-    {
+    for(i = 1; i < n; i++) {
         v[i] =
-            x[i]/denom;
+            x[i] / denom;
     }
 
     {
         LIS_REAL vv = 1.0;
 
-        for(i=1;i<n;i++)
-        {
+        for(i = 1; i < n; i++) {
             LIS_REAL a =
                 zabs1(v[i]);
 
-            vv += a*a;
+            vv += a * a;
         }
 
         *tau =
-            2.0/vv;
+            2.0 / vv;
     }
 
     return LIS_SUCCESS;
 }
-
 
 /*
  * QR factorization using unitary complex Householder reflectors.
@@ -1987,28 +1877,29 @@ householder(
 static LIS_INT
 complex_householder_qr(
     LIS_INT n,
-    const LIS_SCALAR *a,
-    LIS_SCALAR *q,
-    LIS_SCALAR *r)
-{
-    LIS_INT i,j,k,m;
+    const LIS_SCALAR* a,
+    LIS_SCALAR* q,
+    LIS_SCALAR* r
+) {
+    LIS_INT i, j, k, m;
     LIS_INT err;
 
-    LIS_SCALAR *x;
-    LIS_SCALAR *v;
+    LIS_SCALAR* x;
+    LIS_SCALAR* v;
 
     LIS_REAL tau;
 
     x =
-        (LIS_SCALAR *)malloc(
-            (size_t)n*sizeof(*x));
+        (LIS_SCALAR*)malloc(
+            (size_t)n * sizeof(*x)
+        );
 
     v =
-        (LIS_SCALAR *)malloc(
-            (size_t)n*sizeof(*v));
+        (LIS_SCALAR*)malloc(
+            (size_t)n * sizeof(*v)
+        );
 
-    if( x==NULL || v==NULL )
-    {
+    if(x == NULL || v == NULL) {
         free(x);
         free(v);
         return LIS_OUT_OF_MEMORY;
@@ -2017,20 +1908,19 @@ complex_householder_qr(
     memcpy(
         r,
         a,
-        (size_t)n*n*sizeof(*r));
+        (size_t)n * n * sizeof(*r)
+    );
 
-    identity(n,q);
+    identity(n, q);
 
-    for(k=0;k<n;k++)
-    {
+    for(k = 0; k < n; k++) {
         LIS_INT row;
 
-        m = n-k;
+        m = n - k;
 
-        for(i=0;i<m;i++)
-        {
+        for(i = 0; i < m; i++) {
             x[i] =
-                r[(k+i)+k*n];
+                r[(k + i) + k * n];
         }
 
         err =
@@ -2038,38 +1928,34 @@ complex_householder_qr(
                 m,
                 x,
                 v,
-                &tau);
+                &tau
+            );
 
-        if( err )
-        {
+        if(err) {
             free(x);
             free(v);
             return err;
         }
 
-        if( tau==0.0 )
+        if(tau == 0.0)
             continue;
 
         /*
          * R <- H R
          */
-        for(j=k;j<n;j++)
-        {
+        for(j = k; j < n; j++) {
             LIS_SCALAR dot = 0.0;
 
-            for(i=0;i<m;i++)
-            {
+            for(i = 0; i < m; i++) {
                 dot +=
-                    conj(v[i])
-                    *r[(k+i)+j*n];
+                    conj(v[i]) * r[(k + i) + j * n];
             }
 
             dot *= tau;
 
-            for(i=0;i<m;i++)
-            {
-                r[(k+i)+j*n] -=
-                    v[i]*dot;
+            for(i = 0; i < m; i++) {
+                r[(k + i) + j * n] -=
+                    v[i] * dot;
             }
         }
 
@@ -2078,23 +1964,19 @@ complex_householder_qr(
          *
          * H is Hermitian and unitary.
          */
-        for(row=0;row<n;row++)
-        {
+        for(row = 0; row < n; row++) {
             LIS_SCALAR dot = 0.0;
 
-            for(i=0;i<m;i++)
-            {
+            for(i = 0; i < m; i++) {
                 dot +=
-                    q[row+(k+i)*n]
-                    *v[i];
+                    q[row + (k + i) * n] * v[i];
             }
 
             dot *= tau;
 
-            for(i=0;i<m;i++)
-            {
-                q[row+(k+i)*n] -=
-                    dot*conj(v[i]);
+            for(i = 0; i < m; i++) {
+                q[row + (k + i) * n] -=
+                    dot * conj(v[i]);
             }
         }
     }
@@ -2105,12 +1987,11 @@ complex_householder_qr(
     return LIS_SUCCESS;
 }
 
-
 static LIS_SCALAR
 wilkinson_shift_complex(
     LIS_INT n,
-    const LIS_SCALAR *a)
-{
+    const LIS_SCALAR* a
+) {
     LIS_SCALAR aa;
     LIS_SCALAR bb;
     LIS_SCALAR cc;
@@ -2123,60 +2004,58 @@ wilkinson_shift_complex(
     LIS_SCALAR l1;
     LIS_SCALAR l2;
 
-    if( n<2 )
+    if(n < 2)
         return a[0];
 
     aa =
-        a[(n-2)+(n-2)*n];
+        a[(n - 2) + (n - 2) * n];
 
     bb =
-        a[(n-2)+(n-1)*n];
+        a[(n - 2) + (n - 1) * n];
 
     cc =
-        a[(n-1)+(n-2)*n];
+        a[(n - 1) + (n - 2) * n];
 
     dd =
-        a[(n-1)+(n-1)*n];
+        a[(n - 1) + (n - 1) * n];
 
     tr =
-        aa+dd;
+        aa + dd;
 
     det =
-        aa*dd-bb*cc;
+        aa * dd - bb * cc;
 
     disc =
         csqrt(
-            tr*tr
-            -4.0*det);
+            tr * tr - 4.0 * det
+        );
 
     l1 =
-        0.5*(tr+disc);
+        0.5 * (tr + disc);
 
     l2 =
-        0.5*(tr-disc);
+        0.5 * (tr - disc);
 
     if(
-        zabs1(l1-dd)
-        <
-        zabs1(l2-dd) )
-    {
+        zabs1(l1 - dd) <
+        zabs1(l2 - dd)
+    ) {
         return l1;
     }
 
     return l2;
 }
 
-
 static LIS_INT
 complex_shifted_qr_schur(
     LIS_INT n,
-    LIS_SCALAR *a,
-    LIS_SCALAR *z,
+    LIS_SCALAR* a,
+    LIS_SCALAR* z,
     LIS_INT maxiter,
-    LIS_INT *niter,
-    LIS_REAL *final_resid)
-{
-    LIS_INT i,j,iter;
+    LIS_INT* niter,
+    LIS_REAL* final_resid
+) {
+    LIS_INT i, j, iter;
     LIS_INT err;
 
     LIS_REAL scale;
@@ -2185,47 +2064,52 @@ complex_shifted_qr_schur(
 
     LIS_SCALAR mu;
 
-    LIS_SCALAR *work;
-    LIS_SCALAR *q;
-    LIS_SCALAR *r;
-    LIS_SCALAR *rq;
-    LIS_SCALAR *znew;
+    LIS_SCALAR* work;
+    LIS_SCALAR* q;
+    LIS_SCALAR* r;
+    LIS_SCALAR* rq;
+    LIS_SCALAR* znew;
 
     if(
-        n<=0 ||
-        a==NULL ||
-        z==NULL )
-    {
+        n <= 0 ||
+        a == NULL ||
+        z == NULL
+    ) {
         return LIS_ERR_ILL_ARG;
     }
 
     work =
-        (LIS_SCALAR *)malloc(
-            (size_t)n*n*sizeof(*work));
+        (LIS_SCALAR*)malloc(
+            (size_t)n * n * sizeof(*work)
+        );
 
     q =
-        (LIS_SCALAR *)malloc(
-            (size_t)n*n*sizeof(*q));
+        (LIS_SCALAR*)malloc(
+            (size_t)n * n * sizeof(*q)
+        );
 
     r =
-        (LIS_SCALAR *)malloc(
-            (size_t)n*n*sizeof(*r));
+        (LIS_SCALAR*)malloc(
+            (size_t)n * n * sizeof(*r)
+        );
 
     rq =
-        (LIS_SCALAR *)malloc(
-            (size_t)n*n*sizeof(*rq));
+        (LIS_SCALAR*)malloc(
+            (size_t)n * n * sizeof(*rq)
+        );
 
     znew =
-        (LIS_SCALAR *)malloc(
-            (size_t)n*n*sizeof(*znew));
+        (LIS_SCALAR*)malloc(
+            (size_t)n * n * sizeof(*znew)
+        );
 
     if(
-        work==NULL ||
-        q==NULL ||
-        r==NULL ||
-        rq==NULL ||
-        znew==NULL )
-    {
+        work == NULL ||
+        q == NULL ||
+        r == NULL ||
+        rq == NULL ||
+        znew == NULL
+    ) {
         free(work);
         free(q);
         free(r);
@@ -2235,69 +2119,66 @@ complex_shifted_qr_schur(
         return LIS_OUT_OF_MEMORY;
     }
 
-    identity(n,z);
+    identity(n, z);
 
     scale = 1.0;
 
-    for(i=0;i<n*n;i++)
-    {
+    for(i = 0; i < n * n; i++) {
         LIS_REAL v =
             zabs1(a[i]);
 
-        if( v>scale )
+        if(v > scale)
             scale = v;
     }
 
     tol =
-        1.0e-12*scale;
+        1.0e-12 * scale;
 
     resid =
         subdiag_norm(
             n,
-            a);
+            a
+        );
 
-    for(iter=0;iter<maxiter;iter++)
-    {
+    for(iter = 0; iter < maxiter; iter++) {
         /*
          * Deflate all sufficiently small subdiagonal entries.
          */
-        for(i=1;i<n;i++)
-        {
+        for(i = 1; i < n; i++) {
             LIS_REAL local_scale =
-                1.0
-                +zabs1(a[(i-1)+(i-1)*n])
-                +zabs1(a[i+i*n]);
+                1.0 + zabs1(a[(i - 1) + (i - 1) * n]) + zabs1(a[i + i * n]);
 
             if(
-                zabs1(a[i+(i-1)*n])
-                <=
-                1.0e-12*local_scale )
-            {
-                a[i+(i-1)*n] = 0.0;
+                zabs1(a[i + (i - 1) * n]) <=
+                1.0e-12 * local_scale
+            ) {
+                a[i + (i - 1) * n] = 0.0;
             }
         }
 
         resid =
             subdiag_norm(
                 n,
-                a);
+                a
+            );
 
-        if( resid<=tol )
+        if(resid <= tol)
             break;
 
         mu =
             wilkinson_shift_complex(
                 n,
-                a);
+                a
+            );
 
         memcpy(
             work,
             a,
-            (size_t)n*n*sizeof(*work));
+            (size_t)n * n * sizeof(*work)
+        );
 
-        for(i=0;i<n;i++)
-        {
-            work[i+i*n] -=
+        for(i = 0; i < n; i++) {
+            work[i + i * n] -=
                 mu;
         }
 
@@ -2306,10 +2187,10 @@ complex_shifted_qr_schur(
                 n,
                 work,
                 q,
-                r);
+                r
+            );
 
-        if( err )
-        {
+        if(err) {
             free(work);
             free(q);
             free(r);
@@ -2323,20 +2204,18 @@ complex_shifted_qr_schur(
             n,
             r,
             q,
-            rq);
+            rq
+        );
 
-        for(j=0;j<n;j++)
-        {
-            for(i=0;i<n;i++)
-            {
-                a[i+j*n] =
-                    rq[i+j*n];
+        for(j = 0; j < n; j++) {
+            for(i = 0; i < n; i++) {
+                a[i + j * n] =
+                    rq[i + j * n];
             }
         }
 
-        for(i=0;i<n;i++)
-        {
-            a[i+i*n] +=
+        for(i = 0; i < n; i++) {
+            a[i + i * n] +=
                 mu;
         }
 
@@ -2344,18 +2223,20 @@ complex_shifted_qr_schur(
             n,
             z,
             q,
-            znew);
+            znew
+        );
 
         memcpy(
             z,
             znew,
-            (size_t)n*n*sizeof(*z));
+            (size_t)n * n * sizeof(*z)
+        );
     }
 
-    if( niter )
+    if(niter)
         *niter = iter;
 
-    if( final_resid )
+    if(final_resid)
         *final_resid = resid;
 
     free(work);
@@ -2364,53 +2245,47 @@ complex_shifted_qr_schur(
     free(rq);
     free(znew);
 
-    if( resid>tol )
+    if(resid > tol)
         return LIS_MAXITER;
 
     return LIS_SUCCESS;
 }
 
-
-
 static LIS_REAL
 matrix_frobenius_norm(
     LIS_INT n,
-    const LIS_SCALAR *a)
-{
+    const LIS_SCALAR* a
+) {
     LIS_INT i;
     LIS_REAL sum = 0.0;
 
-    for(i=0;i<n*n;i++)
-    {
+    for(i = 0; i < n * n; i++) {
         LIS_REAL v =
             zabs1(a[i]);
 
-        sum += v*v;
+        sum += v * v;
     }
 
     return sqrt(sum);
 }
-
 
 static LIS_REAL
 vector_norm2_local(
     LIS_INT n,
-    const LIS_SCALAR *x)
-{
+    const LIS_SCALAR* x
+) {
     LIS_INT i;
     LIS_REAL sum = 0.0;
 
-    for(i=0;i<n;i++)
-    {
+    for(i = 0; i < n; i++) {
         LIS_REAL v =
             zabs1(x[i]);
 
-        sum += v*v;
+        sum += v * v;
     }
 
     return sqrt(sum);
 }
-
 
 /*
  * Compute one right eigenvector of an upper triangular
@@ -2425,90 +2300,78 @@ vector_norm2_local(
 static LIS_INT
 triangular_right_eigenvector(
     LIS_INT n,
-    const LIS_SCALAR *t,
+    const LIS_SCALAR* t,
     LIS_INT k,
-    LIS_SCALAR *y)
-{
-    LIS_INT i,j;
+    LIS_SCALAR* y
+) {
+    LIS_INT i, j;
 
     LIS_SCALAR lambda;
 
     if(
-        n<=0 ||
-        t==NULL ||
-        y==NULL ||
-        k<0 ||
-        k>=n )
-    {
+        n <= 0 ||
+        t == NULL ||
+        y == NULL ||
+        k < 0 ||
+        k >= n
+    ) {
         return LIS_ERR_ILL_ARG;
     }
 
-    for(i=0;i<n;i++)
+    for(i = 0; i < n; i++)
         y[i] = 0.0;
 
     lambda =
-        t[k+k*n];
+        t[k + k * n];
 
     y[k] = 1.0;
 
-    for(i=k-1;i>=0;i--)
-    {
+    for(i = k - 1; i >= 0; i--) {
         LIS_SCALAR sum = 0.0;
         LIS_SCALAR denom;
 
         LIS_REAL amag;
         LIS_REAL floor;
 
-        for(j=i+1;j<=k;j++)
-        {
+        for(j = i + 1; j <= k; j++) {
             sum +=
-                t[i+j*n]
-                *y[j];
+                t[i + j * n] * y[j];
         }
 
         denom =
-            t[i+i*n]
-            -lambda;
+            t[i + i * n] - lambda;
 
         amag =
             zabs1(denom);
 
         floor =
-            1.0e-14*
-            (
-                1.0
-                +zabs1(t[i+i*n])
-                +zabs1(lambda)
-            );
+            1.0e-14 *
+            (1.0 + zabs1(t[i + i * n]) + zabs1(lambda));
 
         /*
          * Avoid an uncontrolled division by a nearly zero
          * diagonal difference.  The final eigenpair residual
          * decides whether the regularized vector is acceptable.
          */
-        if( amag<floor )
-        {
-            if( amag>0.0 )
-            {
+        if(amag < floor) {
+            if(amag > 0.0) {
                 denom *=
-                    floor/amag;
+                    floor / amag;
             }
-            else
-            {
+            else {
                 denom = floor;
             }
         }
 
         y[i] =
-            -sum/denom;
+            -sum / denom;
 
         /*
          * Local overflow protection for highly non-normal
          * triangular systems.
          */
-        if( zabs1(y[i])>1.0e100 )
-        {
-            for(j=i;j<=k;j++)
+        if(zabs1(y[i]) > 1.0e100) {
+            for(j = i; j <= k; j++)
                 y[j] *= 1.0e-100;
         }
     }
@@ -2517,50 +2380,47 @@ triangular_right_eigenvector(
         LIS_REAL norm =
             vector_norm2_local(
                 n,
-                y);
+                y
+            );
 
-        if( norm<=0.0 )
+        if(norm <= 0.0)
             return LIS_BREAKDOWN;
 
-        for(i=0;i<n;i++)
+        for(i = 0; i < n; i++)
             y[i] /= norm;
     }
 
     return LIS_SUCCESS;
 }
 
-
 static LIS_REAL
 right_eigenpair_residual(
     LIS_INT n,
-    const LIS_SCALAR *a,
-    const LIS_SCALAR *v,
-    LIS_SCALAR lambda)
-{
-    LIS_INT i,j;
+    const LIS_SCALAR* a,
+    const LIS_SCALAR* v,
+    LIS_SCALAR lambda
+) {
+    LIS_INT i, j;
 
     LIS_REAL nr = 0.0;
     LIS_REAL nv;
     LIS_REAL na;
     LIS_REAL denom;
 
-    for(i=0;i<n;i++)
-    {
+    for(i = 0; i < n; i++) {
         LIS_SCALAR r =
-            -lambda*v[i];
+            -lambda * v[i];
 
-        for(j=0;j<n;j++)
-        {
+        for(j = 0; j < n; j++) {
             r +=
-                a[i+j*n]
-                *v[j];
+                a[i + j * n] * v[j];
         }
 
         {
             LIS_REAL x =
                 zabs1(r);
 
-            nr += x*x;
+            nr += x * x;
         }
     }
 
@@ -2569,76 +2429,74 @@ right_eigenpair_residual(
     nv =
         vector_norm2_local(
             n,
-            v);
+            v
+        );
 
     na =
         matrix_frobenius_norm(
             n,
-            a);
+            a
+        );
 
     denom =
-        (
-            na
-            +zabs1(lambda)
-        )*nv;
+        (na + zabs1(lambda)) * nv;
 
-    if( denom<1.0e-30 )
+    if(denom < 1.0e-30)
         denom = 1.0;
 
-    return nr/denom;
+    return nr / denom;
 }
-
 
 static LIS_INT
 schur_right_eigensystem(
     LIS_INT n,
-    const LIS_SCALAR *a0,
-    const LIS_SCALAR *t,
-    const LIS_SCALAR *q,
-    LIS_SCALAR *eval,
-    LIS_SCALAR *evec,
-    LIS_REAL *max_resid)
-{
-    LIS_INT i,j,k;
+    const LIS_SCALAR* a0,
+    const LIS_SCALAR* t,
+    const LIS_SCALAR* q,
+    LIS_SCALAR* eval,
+    LIS_SCALAR* evec,
+    LIS_REAL* max_resid
+) {
+    LIS_INT i, j, k;
     LIS_INT err;
 
     LIS_REAL worst = 0.0;
 
-    LIS_SCALAR *y;
-    LIS_SCALAR *v;
+    LIS_SCALAR* y;
+    LIS_SCALAR* v;
 
     y =
-        (LIS_SCALAR *)malloc(
-            (size_t)n*sizeof(*y));
+        (LIS_SCALAR*)malloc(
+            (size_t)n * sizeof(*y)
+        );
 
     v =
-        (LIS_SCALAR *)malloc(
-            (size_t)n*sizeof(*v));
+        (LIS_SCALAR*)malloc(
+            (size_t)n * sizeof(*v)
+        );
 
-    if( y==NULL || v==NULL )
-    {
+    if(y == NULL || v == NULL) {
         free(y);
         free(v);
         return LIS_OUT_OF_MEMORY;
     }
 
-    for(k=0;k<n;k++)
-    {
+    for(k = 0; k < n; k++) {
         LIS_REAL resid;
         LIS_REAL norm;
 
         eval[k] =
-            t[k+k*n];
+            t[k + k * n];
 
         err =
             triangular_right_eigenvector(
                 n,
                 t,
                 k,
-                y);
+                y
+            );
 
-        if( err )
-        {
+        if(err) {
             free(y);
             free(v);
             return err;
@@ -2647,15 +2505,12 @@ schur_right_eigensystem(
         /*
          * v = Q y
          */
-        for(i=0;i<n;i++)
-        {
+        for(i = 0; i < n; i++) {
             LIS_SCALAR sum = 0.0;
 
-            for(j=0;j<n;j++)
-            {
+            for(j = 0; j < n; j++) {
                 sum +=
-                    q[i+j*n]
-                    *y[j];
+                    q[i + j * n] * y[j];
             }
 
             v[i] = sum;
@@ -2664,19 +2519,18 @@ schur_right_eigensystem(
         norm =
             vector_norm2_local(
                 n,
-                v);
+                v
+            );
 
-        if( norm<=0.0 )
-        {
+        if(norm <= 0.0) {
             free(y);
             free(v);
             return LIS_BREAKDOWN;
         }
 
-        for(i=0;i<n;i++)
-        {
+        for(i = 0; i < n; i++) {
             v[i] /= norm;
-            evec[i+k*n] = v[i];
+            evec[i + k * n] = v[i];
         }
 
         resid =
@@ -2684,62 +2538,61 @@ schur_right_eigensystem(
                 n,
                 a0,
                 v,
-                eval[k]);
+                eval[k]
+            );
 
-        if( resid>worst )
+        if(resid > worst)
             worst = resid;
-
     }
 
     free(y);
     free(v);
 
-    if( max_resid )
+    if(max_resid)
         *max_resid = worst;
 
     return LIS_SUCCESS;
 }
 
-
 #endif
-
 
 #undef __FUNC__
 #define __FUNC__ "lis_eigen_general_complex_solve"
 LIS_INT
 lis_eigen_general_complex_solve(
     LIS_INT n,
-    LIS_SCALAR *a,
-    LIS_SCALAR *eval,
-    LIS_SCALAR *evec,
-    LIS_INT *niter,
-    LIS_REAL *error)
-{
+    LIS_SCALAR* a,
+    LIS_SCALAR* eval,
+    LIS_SCALAR* evec,
+    LIS_INT* niter,
+    LIS_REAL* error
+) {
 #ifndef _COMPLEX
 
     LIS_DEBUG_FUNC_IN;
 
-    if( n<=0 ||
-        a==NULL ||
-        eval==NULL ||
-        evec==NULL )
-    {
+    if(n <= 0 ||
+       a == NULL ||
+       eval == NULL ||
+       evec == NULL) {
         LIS_SETERR(
             LIS_ERR_ILL_ARG,
-            "invalid general complex eigensystem arguments\n");
+            "invalid general complex eigensystem arguments\n"
+        );
 
         return LIS_ERR_ILL_ARG;
     }
 
-    if( niter )
+    if(niter)
         *niter = 0;
 
-    if( error )
+    if(error)
         *error = 0.0;
 
     LIS_SETERR(
         LIS_ERR_NOT_IMPLEMENTED,
-        "general complex dense eigensystem requires complex arithmetic\n");
+        "general complex dense eigensystem requires complex arithmetic\n"
+    );
 
     LIS_DEBUG_FUNC_OUT;
 
@@ -2754,19 +2607,19 @@ lis_eigen_general_complex_solve(
     LIS_REAL lower;
     LIS_REAL residual;
 
-    LIS_SCALAR *original;
-    LIS_SCALAR *q;
+    LIS_SCALAR* original;
+    LIS_SCALAR* q;
 
     LIS_DEBUG_FUNC_IN;
 
-    if( n<=0 ||
-        a==NULL ||
-        eval==NULL ||
-        evec==NULL )
-    {
+    if(n <= 0 ||
+       a == NULL ||
+       eval == NULL ||
+       evec == NULL) {
         LIS_SETERR(
             LIS_ERR_ILL_ARG,
-            "invalid general complex eigensystem arguments\n");
+            "invalid general complex eigensystem arguments\n"
+        );
 
         return LIS_ERR_ILL_ARG;
     }
@@ -2775,38 +2628,40 @@ lis_eigen_general_complex_solve(
     lower = 0.0;
     residual = 0.0;
 
-    if( niter )
+    if(niter)
         *niter = 0;
 
-    if( error )
+    if(error)
         *error = 0.0;
 
     original =
-        (LIS_SCALAR *)lis_malloc(
-            n*n*sizeof(LIS_SCALAR),
-            "lis_eigen_general_complex_solve::original");
+        (LIS_SCALAR*)lis_malloc(
+            n * n * sizeof(LIS_SCALAR),
+            "lis_eigen_general_complex_solve::original"
+        );
 
     q =
-        (LIS_SCALAR *)lis_malloc(
-            n*n*sizeof(LIS_SCALAR),
-            "lis_eigen_general_complex_solve::q");
+        (LIS_SCALAR*)lis_malloc(
+            n * n * sizeof(LIS_SCALAR),
+            "lis_eigen_general_complex_solve::q"
+        );
 
-    if( original==NULL ||
-        q==NULL )
-    {
-        if( q )
+    if(original == NULL ||
+       q == NULL) {
+        if(q)
             lis_free(q);
 
-        if( original )
+        if(original)
             lis_free(original);
 
         LIS_SETERR_MEM(
-            n*n*sizeof(LIS_SCALAR));
+            n * n * sizeof(LIS_SCALAR)
+        );
 
         return LIS_OUT_OF_MEMORY;
     }
 
-    for(i=0;i<n*n;i++)
+    for(i = 0; i < n * n; i++)
         original[i] = a[i];
 
     err =
@@ -2816,17 +2671,17 @@ lis_eigen_general_complex_solve(
             q,
             20000,
             &iter,
-            &lower);
+            &lower
+        );
 
-    if( err )
-    {
+    if(err) {
         lis_free(q);
         lis_free(original);
 
-        if( niter )
+        if(niter)
             *niter = iter;
 
-        if( error )
+        if(error)
             *error = lower;
 
         return err;
@@ -2840,21 +2695,20 @@ lis_eigen_general_complex_solve(
             q,
             eval,
             evec,
-            &residual);
+            &residual
+        );
 
     lis_free(q);
     lis_free(original);
 
-    if( niter )
+    if(niter)
         *niter = iter;
 
-    if( error )
+    if(error)
         *error =
-            residual>lower
-                ? residual
-                : lower;
+            residual > lower ? residual : lower;
 
-    if( err )
+    if(err)
         return err;
 
     LIS_DEBUG_FUNC_OUT;

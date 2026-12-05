@@ -6,8 +6,7 @@
 #include "lis.h"
 
 #ifdef __cplusplus
-extern "C"
-{
+extern "C" {
 #endif
 
 /*
@@ -23,8 +22,9 @@ extern "C"
  * recycle state are invalidated before the new profile becomes active.
  */
 extern LIS_INT lis_solver_set_option_replace(
-    const char *text,
-    LIS_SOLVER solver);
+    const char* text,
+    LIS_SOLVER solver
+);
 
 /*
  * Replace the complete text-configurable solver profile only when
@@ -32,9 +32,10 @@ extern LIS_INT lis_solver_set_option_replace(
  * An equivalent replacement preserves reusable solver state.
  */
 extern LIS_INT lis_solver_set_option_replace_if_changed(
-    const char *text,
+    const char* text,
     LIS_SOLVER solver,
-    LIS_INT *changed);
+    LIS_INT* changed
+);
 
 /*
  * Typed solve-time controls.  These values are read for each solve and do not
@@ -45,19 +46,23 @@ extern LIS_INT lis_solver_set_option_replace_if_changed(
  */
 extern LIS_INT lis_solver_set_tolerance(
     LIS_SOLVER solver,
-    LIS_REAL tolerance);
+    LIS_REAL tolerance
+);
 
 extern LIS_INT lis_solver_get_tolerance(
     LIS_SOLVER solver,
-    LIS_REAL *tolerance);
+    LIS_REAL* tolerance
+);
 
 extern LIS_INT lis_solver_set_maxiter(
     LIS_SOLVER solver,
-    LIS_INT maxiter);
+    LIS_INT maxiter
+);
 
 extern LIS_INT lis_solver_get_maxiter(
     LIS_SOLVER solver,
-    LIS_INT *maxiter);
+    LIS_INT* maxiter
+);
 
 /*
  * Compact snapshot of diagnostics already exposed by individual getters.
@@ -83,7 +88,8 @@ typedef struct
 
 extern LIS_INT lis_solver_get_report(
     LIS_SOLVER solver,
-    LIS_SOLVE_REPORT *report);
+    LIS_SOLVE_REPORT* report
+);
 
 #ifdef __cplusplus
 }

@@ -9,23 +9,22 @@ extern "C" {
 #endif
 
 #define LIS_ESOLVER_SELECT_ASCENDING_REAL 0x01
-#define LIS_ESOLVER_SELECT_POSITIVE_REAL  0x02
+#define LIS_ESOLVER_SELECT_POSITIVE_REAL 0x02
 
-typedef struct LIS_ESOLVER_SELECTED_PAIR_STRUCT
-{
+typedef struct LIS_ESOLVER_SELECTED_PAIR_STRUCT {
     LIS_INT mode;
     LIS_SCALAR value;
     LIS_REAL residual;
-}
-LIS_ESOLVER_SELECTED_PAIR;
+} LIS_ESOLVER_SELECTED_PAIR;
 
 typedef LIS_INT (*LIS_ESOLVER_SELECTED_PAIR_VISITOR)(
-    void *context,
+    void* context,
     LIS_INT output_index,
     LIS_INT source_mode,
     LIS_SCALAR value,
     LIS_REAL residual,
-    LIS_VECTOR vector);
+    LIS_VECTOR vector
+);
 
 LIS_INT lis_esolver_select_converged_pairs(
     LIS_ESOLVER esolver,
@@ -34,7 +33,8 @@ LIS_INT lis_esolver_select_converged_pairs(
     LIS_REAL residual_tolerance,
     LIS_INT flags,
     LIS_ESOLVER_SELECTED_PAIR pairs[],
-    LIS_INT *available_count);
+    LIS_INT* available_count
+);
 
 LIS_INT lis_esolver_copy_selected_eigenpairs(
     LIS_ESOLVER esolver,
@@ -44,7 +44,8 @@ LIS_INT lis_esolver_copy_selected_eigenpairs(
     LIS_INT flags,
     LIS_SCALAR values[],
     LIS_VECTOR vectors[],
-    LIS_INT *available_count);
+    LIS_INT* available_count
+);
 
 /*
  * Select converged pairs and visit them one at a time using one caller-owned
@@ -61,8 +62,9 @@ LIS_INT lis_esolver_visit_converged_pairs(
     LIS_INT flags,
     LIS_VECTOR work_vector,
     LIS_ESOLVER_SELECTED_PAIR_VISITOR visitor,
-    void *context,
-    LIS_INT *available_count);
+    void* context,
+    LIS_INT* available_count
+);
 
 #ifdef __cplusplus
 }

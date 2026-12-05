@@ -31,14 +31,13 @@ extern "C" {
 #define LIS_ABI_SCALAR_REAL 0u
 #define LIS_ABI_SCALAR_COMPLEX 1u
 
-#define LIS_ABI_FLAG_MPI          UINT32_C(0x00000001)
-#define LIS_ABI_FLAG_OPENMP       UINT32_C(0x00000002)
-#define LIS_ABI_FLAG_QUAD_SOLVER  UINT32_C(0x00000004)
-#define LIS_ABI_FLAG_LONG_DOUBLE  UINT32_C(0x00000008)
-#define LIS_ABI_FLAG_FLOAT128     UINT32_C(0x00000010)
+#define LIS_ABI_FLAG_MPI UINT32_C(0x00000001)
+#define LIS_ABI_FLAG_OPENMP UINT32_C(0x00000002)
+#define LIS_ABI_FLAG_QUAD_SOLVER UINT32_C(0x00000004)
+#define LIS_ABI_FLAG_LONG_DOUBLE UINT32_C(0x00000008)
+#define LIS_ABI_FLAG_FLOAT128 UINT32_C(0x00000010)
 
-typedef struct LIS_ABI_INFO_STRUCT
-{
+typedef struct LIS_ABI_INFO_STRUCT {
     uint32_t version;
     uint32_t struct_size;
     uint32_t lis_int_bytes;
@@ -77,15 +76,13 @@ typedef struct LIS_ABI_INFO_STRUCT
  * Neither this query nor the compatibility helper validates every platform
  * calling convention, Fortran ABI, or external MPI configuration.
  */
-int lis_abi_get_info(LIS_ABI_INFO *info, size_t info_size);
+int lis_abi_get_info(LIS_ABI_INFO* info, size_t info_size);
 
 /* Compare the essential scalar ABI; nonzero means compatible.
  * The client supplies its OWN expected widths and scalar kind.
  * This helper does not inspect feature flags, pointer ABI or endianness.
  */
-int lis_abi_is_compatible(const LIS_ABI_INFO *info,
-    uint32_t lis_int_bytes, uint32_t lis_scalar_bytes,
-    uint32_t lis_real_bytes, uint32_t scalar_kind);
+int lis_abi_is_compatible(const LIS_ABI_INFO* info, uint32_t lis_int_bytes, uint32_t lis_scalar_bytes, uint32_t lis_real_bytes, uint32_t scalar_kind);
 
 /* Compare v3 client and linked-library descriptions. Supply the actual
  * buffer lengths, not merely the struct_size reported by the library.
@@ -104,10 +101,8 @@ int lis_abi_is_compatible(const LIS_ABI_INFO *info,
  *             &local,sizeof(local),LIS_ABI_LAYOUT_FLAGS))
  *       ... reject before using LIS objects ...
  */
-#define LIS_ABI_LAYOUT_FLAGS (LIS_ABI_FLAG_MPI | LIS_ABI_FLAG_QUAD_SOLVER | \
-                              LIS_ABI_FLAG_LONG_DOUBLE | LIS_ABI_FLAG_FLOAT128)
-int lis_abi_is_layout_compatible(const LIS_ABI_INFO *linked,size_t linked_size,
-    const LIS_ABI_INFO *client,size_t client_size,uint32_t flag_mask);
+#define LIS_ABI_LAYOUT_FLAGS (LIS_ABI_FLAG_MPI | LIS_ABI_FLAG_QUAD_SOLVER | LIS_ABI_FLAG_LONG_DOUBLE | LIS_ABI_FLAG_FLOAT128)
+int lis_abi_is_layout_compatible(const LIS_ABI_INFO* linked, size_t linked_size, const LIS_ABI_INFO* client, size_t client_size, uint32_t flag_mask);
 
 #ifdef __cplusplus
 }

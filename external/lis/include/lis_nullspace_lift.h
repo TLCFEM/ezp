@@ -8,15 +8,13 @@
 extern "C" {
 #endif
 
-typedef struct LIS_NULLSPACE_LIFT_DIAGNOSTICS_STRUCT
-{
+typedef struct LIS_NULLSPACE_LIFT_DIAGNOSTICS_STRUCT {
     LIS_INT nullspace_dim;
     LIS_INT active_count;
     LIS_REAL rhs_norm;
     LIS_REAL max_relative_component;
     LIS_REAL lift_norm;
-}
-LIS_NULLSPACE_LIFT_DIAGNOSTICS;
+} LIS_NULLSPACE_LIFT_DIAGNOSTICS;
 
 /*
  * Build a bounded solution lift from the solver's exact right-nullspace.
@@ -36,7 +34,8 @@ LIS_INT lis_solver_build_nullspace_lift(
     LIS_REAL alpha,
     LIS_REAL tolerance,
     LIS_VECTOR lift,
-    LIS_NULLSPACE_LIFT_DIAGNOSTICS *diagnostics);
+    LIS_NULLSPACE_LIFT_DIAGNOSTICS* diagnostics
+);
 
 #ifdef __cplusplus
 }

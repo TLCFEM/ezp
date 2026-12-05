@@ -29,15 +29,12 @@
 #include <complex.h>
 #endif
 
+#define FGCRODR_DEFAULT_RECYCLE_DIM ((LIS_INT)8)
+#define FGCRODR_DEFAULT_KEEP_QUALITY ((LIS_REAL)0.90)
+#define FGCRODR_DEFAULT_REJECT_QUALITY ((LIS_REAL)0.10)
+#define FGCRODR_BUILD_TINY ((LIS_REAL)1.0e-14)
 
-#define FGCRODR_DEFAULT_RECYCLE_DIM      ((LIS_INT)8)
-#define FGCRODR_DEFAULT_KEEP_QUALITY     ((LIS_REAL)0.90)
-#define FGCRODR_DEFAULT_REJECT_QUALITY   ((LIS_REAL)0.10)
-#define FGCRODR_BUILD_TINY               ((LIS_REAL)1.0e-14)
-
-
-struct LIS_FGCRODR_STATE_STRUCT
-{
+struct LIS_FGCRODR_STATE_STRUCT {
     /*
      * Flexible recycle relation used by the numerical core:
      *
@@ -57,9 +54,9 @@ struct LIS_FGCRODR_STATE_STRUCT
      * A later preconditioner must never be applied to W in order to
      * reconstruct Z.  Z is persistent state in its own right.
      */
-    LIS_VECTOR *w;
-    LIS_VECTOR *z;
-    LIS_VECTOR *c;
+    LIS_VECTOR* w;
+    LIS_VECTOR* z;
+    LIS_VECTOR* c;
 
     LIS_INT dim;
     LIS_INT alloc;
@@ -106,12 +103,11 @@ struct LIS_FGCRODR_STATE_STRUCT
     LIS_UNSIGNED_INT policy_rejects;
 };
 
-
 static void
 lis_fgcrodr_state_defaults(
-    LIS_FGCRODR_STATE state)
-{
-    memset(state,0,sizeof(*state));
+    LIS_FGCRODR_STATE state
+) {
+    memset(state, 0, sizeof(*state));
 
     state->target_dim =
         FGCRODR_DEFAULT_RECYCLE_DIM;
@@ -128,35 +124,35 @@ lis_fgcrodr_state_defaults(
         LIS_FGCRODR_RECYCLE_NONE;
 }
 
-
 #undef __FUNC__
 #define __FUNC__ "lis_fgcrodr_state_ensure"
 static LIS_INT
 lis_fgcrodr_state_ensure(
-    LIS_SOLVER solver)
-{
+    LIS_SOLVER solver
+) {
     LIS_FGCRODR_STATE state;
 
-    if( solver==NULL )
-    {
+    if(solver == NULL) {
         LIS_SETERR(
             LIS_ERR_ILL_ARG,
-            "solver is NULL\n");
+            "solver is NULL\n"
+        );
 
         return LIS_ERR_ILL_ARG;
     }
 
-    if( solver->fgcrodr_state!=NULL )
+    if(solver->fgcrodr_state != NULL)
         return LIS_SUCCESS;
 
     state = (LIS_FGCRODR_STATE)lis_malloc(
         sizeof(struct LIS_FGCRODR_STATE_STRUCT),
-        "lis_fgcrodr_state_ensure::state");
+        "lis_fgcrodr_state_ensure::state"
+    );
 
-    if( state==NULL )
-    {
+    if(state == NULL) {
         LIS_SETERR_MEM(
-            sizeof(struct LIS_FGCRODR_STATE_STRUCT));
+            sizeof(struct LIS_FGCRODR_STATE_STRUCT)
+        );
 
         return LIS_OUT_OF_MEMORY;
     }
@@ -168,43 +164,36 @@ lis_fgcrodr_state_ensure(
     return LIS_SUCCESS;
 }
 
-
 static void
 lis_fgcrodr_vectors_destroy(
-    LIS_FGCRODR_STATE state)
-{
+    LIS_FGCRODR_STATE state
+) {
     LIS_INT i;
 
-    if( state==NULL )
+    if(state == NULL)
         return;
 
-    if( state->w!=NULL )
-    {
-        for(i=0;i<state->alloc;i++)
-        {
-            if( state->w[i] )
+    if(state->w != NULL) {
+        for(i = 0; i < state->alloc; i++) {
+            if(state->w[i])
                 lis_vector_destroy(state->w[i]);
         }
 
         lis_free(state->w);
     }
 
-    if( state->z!=NULL )
-    {
-        for(i=0;i<state->alloc;i++)
-        {
-            if( state->z[i] )
+    if(state->z != NULL) {
+        for(i = 0; i < state->alloc; i++) {
+            if(state->z[i])
                 lis_vector_destroy(state->z[i]);
         }
 
         lis_free(state->z);
     }
 
-    if( state->c!=NULL )
-    {
-        for(i=0;i<state->alloc;i++)
-        {
-            if( state->c[i] )
+    if(state->c != NULL) {
+        for(i = 0; i < state->alloc; i++) {
+            if(state->c[i])
                 lis_vector_destroy(state->c[i]);
         }
 
@@ -237,24 +226,23 @@ lis_fgcrodr_vectors_destroy(
         LIS_FGCRODR_RECYCLE_NONE;
 }
 
-
 #undef __FUNC__
 #define __FUNC__ "lis_fgcrodr_clear_recycle"
 LIS_INT
 lis_fgcrodr_clear_recycle(
-    LIS_SOLVER solver)
-{
+    LIS_SOLVER solver
+) {
     LIS_DEBUG_FUNC_IN;
 
     /*
      * A sequence reset is allowed before FGCRO-DR has ever been
      * selected, so an absent private state is not an error.
      */
-    if( solver!=NULL &&
-        solver->fgcrodr_state!=NULL )
-    {
+    if(solver != NULL &&
+       solver->fgcrodr_state != NULL) {
         lis_fgcrodr_vectors_destroy(
-            solver->fgcrodr_state);
+            solver->fgcrodr_state
+        );
     }
 
     LIS_DEBUG_FUNC_OUT;
@@ -262,23 +250,23 @@ lis_fgcrodr_clear_recycle(
     return LIS_SUCCESS;
 }
 
-
 #undef __FUNC__
 #define __FUNC__ "lis_fgcrodr_state_destroy"
 LIS_INT
 lis_fgcrodr_state_destroy(
-    LIS_SOLVER solver)
-{
+    LIS_SOLVER solver
+) {
     LIS_DEBUG_FUNC_IN;
 
-    if( solver!=NULL &&
-        solver->fgcrodr_state!=NULL )
-    {
+    if(solver != NULL &&
+       solver->fgcrodr_state != NULL) {
         lis_fgcrodr_vectors_destroy(
-            solver->fgcrodr_state);
+            solver->fgcrodr_state
+        );
 
         lis_free(
-            solver->fgcrodr_state);
+            solver->fgcrodr_state
+        );
 
         solver->fgcrodr_state = NULL;
     }
@@ -288,7 +276,6 @@ lis_fgcrodr_state_destroy(
     return LIS_SUCCESS;
 }
 
-
 /*
  * The FGCRO-DR private state contains both configuration and owned recycle
  * vectors.  Solver option-profile replacement must transfer only the
@@ -296,39 +283,37 @@ lis_fgcrodr_state_destroy(
  * An absent state is equivalent to the documented default configuration.
  */
 LIS_INT
-lis_fgcrodr_profile_equal(LIS_SOLVER active,LIS_SOLVER fresh)
-{
+lis_fgcrodr_profile_equal(LIS_SOLVER active, LIS_SOLVER fresh) {
     struct LIS_FGCRODR_STATE_STRUCT defaults;
-    LIS_FGCRODR_STATE a,b;
+    LIS_FGCRODR_STATE a, b;
 
-    if( active==NULL || fresh==NULL ) return LIS_FALSE;
+    if(active == NULL || fresh == NULL) return LIS_FALSE;
 
-    a=active->fgcrodr_state;
-    b=fresh->fgcrodr_state;
-    if( a==NULL || b==NULL )
-    {
+    a = active->fgcrodr_state;
+    b = fresh->fgcrodr_state;
+    if(a == NULL || b == NULL) {
         lis_fgcrodr_state_defaults(&defaults);
-        if( a==NULL ) a=&defaults;
-        if( b==NULL ) b=&defaults;
+        if(a == NULL) a = &defaults;
+        if(b == NULL) b = &defaults;
     }
 
-    return (a->target_dim==b->target_dim &&
-            a->keep_threshold==b->keep_threshold &&
-            a->reject_threshold==b->reject_threshold &&
-            a->update==b->update &&
-            a->intra_recycle==b->intra_recycle &&
-            a->intra_trace==b->intra_trace &&
-            a->projected_relative==b->projected_relative)
-            ? LIS_TRUE : LIS_FALSE;
+    return (a->target_dim == b->target_dim &&
+            a->keep_threshold == b->keep_threshold &&
+            a->reject_threshold == b->reject_threshold &&
+            a->update == b->update &&
+            a->intra_recycle == b->intra_recycle &&
+            a->intra_trace == b->intra_trace &&
+            a->projected_relative == b->projected_relative) ?
+               LIS_TRUE :
+               LIS_FALSE;
 }
 
 /* Preflight any allocation before resetting or changing the active profile. */
 LIS_INT
-lis_fgcrodr_profile_prepare(LIS_SOLVER active,LIS_SOLVER fresh)
-{
-    if( active==NULL || fresh==NULL )
+lis_fgcrodr_profile_prepare(LIS_SOLVER active, LIS_SOLVER fresh) {
+    if(active == NULL || fresh == NULL)
         return LIS_ERR_ILL_ARG;
-    if( fresh->fgcrodr_state!=NULL && active->fgcrodr_state==NULL )
+    if(fresh->fgcrodr_state != NULL && active->fgcrodr_state == NULL)
         return lis_fgcrodr_state_ensure(active);
     return LIS_SUCCESS;
 }
@@ -338,37 +323,33 @@ lis_fgcrodr_profile_prepare(LIS_SOLVER active,LIS_SOLVER fresh)
  * state has already been allocated and reset_sequence() has completed.
  * No allocation and no ownership transfer occurs here.
  */
-void
-lis_fgcrodr_profile_copy(LIS_SOLVER active,LIS_SOLVER fresh)
-{
+void lis_fgcrodr_profile_copy(LIS_SOLVER active, LIS_SOLVER fresh) {
     struct LIS_FGCRODR_STATE_STRUCT defaults;
-    LIS_FGCRODR_STATE a,b;
+    LIS_FGCRODR_STATE a, b;
 
-    a=active->fgcrodr_state;
-    b=fresh->fgcrodr_state;
+    a = active->fgcrodr_state;
+    b = fresh->fgcrodr_state;
 
     /* If both states are absent, both carry the implicit default profile. */
-    if( a==NULL )
+    if(a == NULL)
         return;
 
-    if( b==NULL )
-    {
+    if(b == NULL) {
         lis_fgcrodr_state_defaults(&defaults);
-        b=&defaults;
+        b = &defaults;
     }
 
-    if( a->target_dim!=b->target_dim )
+    if(a->target_dim != b->target_dim)
         lis_fgcrodr_vectors_destroy(a);
 
-    a->target_dim=b->target_dim;
-    a->keep_threshold=b->keep_threshold;
-    a->reject_threshold=b->reject_threshold;
-    a->update=b->update;
-    a->intra_recycle=b->intra_recycle;
-    a->intra_trace=b->intra_trace;
-    a->projected_relative=b->projected_relative;
+    a->target_dim = b->target_dim;
+    a->keep_threshold = b->keep_threshold;
+    a->reject_threshold = b->reject_threshold;
+    a->update = b->update;
+    a->intra_recycle = b->intra_recycle;
+    a->intra_trace = b->intra_trace;
+    a->projected_relative = b->projected_relative;
 }
-
 
 #undef __FUNC__
 #define __FUNC__ "lis_solver_set_fgcrodr_recycle"
@@ -377,46 +358,45 @@ lis_solver_set_fgcrodr_recycle(
     LIS_SOLVER solver,
     LIS_INT dim,
     LIS_REAL keep_quality,
-    LIS_REAL reject_quality)
-{
+    LIS_REAL reject_quality
+) {
     LIS_INT err;
     LIS_FGCRODR_STATE state;
 
     LIS_DEBUG_FUNC_IN;
 
-    if( solver==NULL || dim<0 )
-    {
+    if(solver == NULL || dim < 0) {
         LIS_SETERR(
             LIS_ERR_ILL_ARG,
-            "invalid FGCRO-DR recycle configuration\n");
+            "invalid FGCRO-DR recycle configuration\n"
+        );
 
         return LIS_ERR_ILL_ARG;
     }
 
-    if( keep_quality!=keep_quality ||
-        reject_quality!=reject_quality ||
-        keep_quality<0.0 ||
-        keep_quality>1.0 ||
-        reject_quality<0.0 ||
-        reject_quality>1.0 ||
-        reject_quality>keep_quality )
-    {
+    if(keep_quality != keep_quality ||
+       reject_quality != reject_quality ||
+       keep_quality < 0.0 ||
+       keep_quality > 1.0 ||
+       reject_quality < 0.0 ||
+       reject_quality > 1.0 ||
+       reject_quality > keep_quality) {
         LIS_SETERR(
             LIS_ERR_ILL_ARG,
             "FGCRO-DR quality thresholds must satisfy "
-            "0 <= reject <= keep <= 1\n");
+            "0 <= reject <= keep <= 1\n"
+        );
 
         return LIS_ERR_ILL_ARG;
     }
 
     err = lis_fgcrodr_state_ensure(solver);
-    if( err )
+    if(err)
         return err;
 
     state = solver->fgcrodr_state;
 
-    if( state->target_dim!=dim )
-    {
+    if(state->target_dim != dim) {
         lis_fgcrodr_vectors_destroy(state);
     }
 
@@ -429,47 +409,46 @@ lis_solver_set_fgcrodr_recycle(
     return LIS_SUCCESS;
 }
 
-
 #undef __FUNC__
 #define __FUNC__ "lis_solver_get_fgcrodr_recycle_config"
 LIS_INT
 lis_solver_get_fgcrodr_recycle_config(
     LIS_SOLVER solver,
-    LIS_INT *dim,
-    LIS_REAL *keep_quality,
-    LIS_REAL *reject_quality,
-    LIS_INT *update)
-{
+    LIS_INT* dim,
+    LIS_REAL* keep_quality,
+    LIS_REAL* reject_quality,
+    LIS_INT* update
+) {
     LIS_INT err;
     LIS_FGCRODR_STATE state;
 
     LIS_DEBUG_FUNC_IN;
 
-    if( solver==NULL )
-    {
+    if(solver == NULL) {
         LIS_SETERR(
             LIS_ERR_ILL_ARG,
-            "solver is NULL\n");
+            "solver is NULL\n"
+        );
 
         return LIS_ERR_ILL_ARG;
     }
 
     err = lis_fgcrodr_state_ensure(solver);
-    if( err )
+    if(err)
         return err;
 
     state = solver->fgcrodr_state;
 
-    if( dim )
+    if(dim)
         *dim = state->target_dim;
 
-    if( keep_quality )
+    if(keep_quality)
         *keep_quality = state->keep_threshold;
 
-    if( reject_quality )
+    if(reject_quality)
         *reject_quality = state->reject_threshold;
 
-    if( update )
+    if(update)
         *update = state->update;
 
     LIS_DEBUG_FUNC_OUT;
@@ -477,47 +456,46 @@ lis_solver_get_fgcrodr_recycle_config(
     return LIS_SUCCESS;
 }
 
-
 #undef __FUNC__
 #define __FUNC__ "lis_solver_get_fgcrodr_recycle"
 LIS_INT
 lis_solver_get_fgcrodr_recycle(
     LIS_SOLVER solver,
-    LIS_INT *dim,
-    LIS_INT *action,
-    LIS_REAL *quality,
-    LIS_REAL *quality_min)
-{
+    LIS_INT* dim,
+    LIS_INT* action,
+    LIS_REAL* quality,
+    LIS_REAL* quality_min
+) {
     LIS_INT err;
     LIS_FGCRODR_STATE state;
 
     LIS_DEBUG_FUNC_IN;
 
-    if( solver==NULL )
-    {
+    if(solver == NULL) {
         LIS_SETERR(
             LIS_ERR_ILL_ARG,
-            "solver is NULL\n");
+            "solver is NULL\n"
+        );
 
         return LIS_ERR_ILL_ARG;
     }
 
     err = lis_fgcrodr_state_ensure(solver);
-    if( err )
+    if(err)
         return err;
 
     state = solver->fgcrodr_state;
 
-    if( dim )
+    if(dim)
         *dim = state->dim;
 
-    if( action )
+    if(action)
         *action = state->last_action;
 
-    if( quality )
+    if(quality)
         *quality = state->quality;
 
-    if( quality_min )
+    if(quality_min)
         *quality_min = state->quality_min;
 
     LIS_DEBUG_FUNC_OUT;
@@ -525,31 +503,30 @@ lis_solver_get_fgcrodr_recycle(
     return LIS_SUCCESS;
 }
 
-
 #undef __FUNC__
 #define __FUNC__ "lis_solver_set_fgcrodr_recycle_update"
 LIS_INT
 lis_solver_set_fgcrodr_recycle_update(
     LIS_SOLVER solver,
-    LIS_INT update)
-{
+    LIS_INT update
+) {
     LIS_INT err;
 
     LIS_DEBUG_FUNC_IN;
 
-    if( solver==NULL ||
-        (update!=LIS_FALSE &&
-         update!=LIS_TRUE) )
-    {
+    if(solver == NULL ||
+       (update != LIS_FALSE &&
+        update != LIS_TRUE)) {
         LIS_SETERR(
             LIS_ERR_ILL_ARG,
-            "FGCRO-DR recycle update must be true or false\n");
+            "FGCRO-DR recycle update must be true or false\n"
+        );
 
         return LIS_ERR_ILL_ARG;
     }
 
     err = lis_fgcrodr_state_ensure(solver);
-    if( err )
+    if(err)
         return err;
 
     solver->fgcrodr_state->update = update;
@@ -559,29 +536,28 @@ lis_solver_set_fgcrodr_recycle_update(
     return LIS_SUCCESS;
 }
 
-
 #undef __FUNC__
 #define __FUNC__ "lis_solver_get_fgcrodr_recycle_update"
 LIS_INT
 lis_solver_get_fgcrodr_recycle_update(
     LIS_SOLVER solver,
-    LIS_INT *update)
-{
+    LIS_INT* update
+) {
     LIS_INT err;
 
     LIS_DEBUG_FUNC_IN;
 
-    if( solver==NULL || update==NULL )
-    {
+    if(solver == NULL || update == NULL) {
         LIS_SETERR(
             LIS_ERR_ILL_ARG,
-            "invalid FGCRO-DR update query\n");
+            "invalid FGCRO-DR update query\n"
+        );
 
         return LIS_ERR_ILL_ARG;
     }
 
     err = lis_fgcrodr_state_ensure(solver);
-    if( err )
+    if(err)
         return err;
 
     *update =
@@ -592,15 +568,14 @@ lis_solver_get_fgcrodr_recycle_update(
     return LIS_SUCCESS;
 }
 
-
 #undef __FUNC__
 #define __FUNC__ "lis_fgcrodr_set_option"
 LIS_INT
 lis_fgcrodr_set_option(
     LIS_SOLVER solver,
-    const char *name,
-    const char *value)
-{
+    const char* name,
+    const char* value
+) {
     LIS_INT err;
     LIS_INT ivalue;
     LIS_FGCRODR_STATE state;
@@ -610,56 +585,56 @@ lis_fgcrodr_set_option(
 
     LIS_DEBUG_FUNC_IN;
 
-    if( solver==NULL ||
-        name==NULL ||
-        value==NULL )
-    {
+    if(solver == NULL ||
+       name == NULL ||
+       value == NULL) {
         LIS_SETERR(
             LIS_ERR_ILL_ARG,
-            "invalid FGCRO-DR option\n");
+            "invalid FGCRO-DR option\n"
+        );
 
         return LIS_ERR_ILL_ARG;
     }
 
     err = lis_fgcrodr_state_ensure(solver);
-    if( err )
+    if(err)
         return err;
 
     state = solver->fgcrodr_state;
-
 
     /* -------------------------------------------------------- */
     /* -fgcrodr_k                                               */
     /* -------------------------------------------------------- */
 
-    if( strcmp(name,"-fgcrodr_k")==0 )
-    {
+    if(strcmp(name, "-fgcrodr_k") == 0) {
 #ifdef _LONG__LONG
-        if( sscanf(
-                value,
-                "%lld %c",
-                &ivalue,
-                &extra)!=1 ||
-            ivalue<0 )
+        if(sscanf(
+               value,
+               "%lld %c",
+               &ivalue,
+               &extra
+           ) != 1 ||
+           ivalue < 0)
 #else
-        if( sscanf(
-                value,
-                "%d %c",
-                &ivalue,
-                &extra)!=1 ||
-            ivalue<0 )
+        if(sscanf(
+               value,
+               "%d %c",
+               &ivalue,
+               &extra
+           ) != 1 ||
+           ivalue < 0)
 #endif
         {
             LIS_SETERR(
                 LIS_ERR_ILL_ARG,
                 "Parameter -fgcrodr_k must be a "
-                "nonnegative integer\n");
+                "nonnegative integer\n"
+            );
 
             return LIS_ERR_ILL_ARG;
         }
 
-        if( state->target_dim!=ivalue )
-        {
+        if(state->target_dim != ivalue) {
             lis_fgcrodr_vectors_destroy(state);
         }
 
@@ -670,26 +645,25 @@ lis_fgcrodr_set_option(
         return LIS_SUCCESS;
     }
 
-
     /* -------------------------------------------------------- */
     /* -fgcrodr_keep                                            */
     /* -------------------------------------------------------- */
 
-    if( strcmp(name,"-fgcrodr_keep")==0 )
-    {
-        if( sscanf(
-                value,
-                "%lg %c",
-                &rvalue,
-                &extra)!=1 ||
-            rvalue!=rvalue ||
-            rvalue<0.0 ||
-            rvalue>1.0 )
-        {
+    if(strcmp(name, "-fgcrodr_keep") == 0) {
+        if(sscanf(
+               value,
+               "%lg %c",
+               &rvalue,
+               &extra
+           ) != 1 ||
+           rvalue != rvalue ||
+           rvalue < 0.0 ||
+           rvalue > 1.0) {
             LIS_SETERR(
                 LIS_ERR_ILL_ARG,
                 "Parameter -fgcrodr_keep must satisfy "
-                "0 <= value <= 1\n");
+                "0 <= value <= 1\n"
+            );
 
             return LIS_ERR_ILL_ARG;
         }
@@ -702,26 +676,25 @@ lis_fgcrodr_set_option(
         return LIS_SUCCESS;
     }
 
-
     /* -------------------------------------------------------- */
     /* -fgcrodr_reject                                          */
     /* -------------------------------------------------------- */
 
-    if( strcmp(name,"-fgcrodr_reject")==0 )
-    {
-        if( sscanf(
-                value,
-                "%lg %c",
-                &rvalue,
-                &extra)!=1 ||
-            rvalue!=rvalue ||
-            rvalue<0.0 ||
-            rvalue>1.0 )
-        {
+    if(strcmp(name, "-fgcrodr_reject") == 0) {
+        if(sscanf(
+               value,
+               "%lg %c",
+               &rvalue,
+               &extra
+           ) != 1 ||
+           rvalue != rvalue ||
+           rvalue < 0.0 ||
+           rvalue > 1.0) {
             LIS_SETERR(
                 LIS_ERR_ILL_ARG,
                 "Parameter -fgcrodr_reject must satisfy "
-                "0 <= value <= 1\n");
+                "0 <= value <= 1\n"
+            );
 
             return LIS_ERR_ILL_ARG;
         }
@@ -734,32 +707,29 @@ lis_fgcrodr_set_option(
         return LIS_SUCCESS;
     }
 
-
     /* -------------------------------------------------------- */
     /* -fgcrodr_update                                          */
     /* -------------------------------------------------------- */
 
-    if( strcmp(name,"-fgcrodr_update")==0 )
-    {
-        if( strcmp(value,"true")==0 ||
-            strcmp(value,"TRUE")==0 ||
-            strcmp(value,"1")==0 )
-        {
+    if(strcmp(name, "-fgcrodr_update") == 0) {
+        if(strcmp(value, "true") == 0 ||
+           strcmp(value, "TRUE") == 0 ||
+           strcmp(value, "1") == 0) {
             state->update = LIS_TRUE;
         }
         else if(
-            strcmp(value,"false")==0 ||
-            strcmp(value,"FALSE")==0 ||
-            strcmp(value,"0")==0 )
-        {
+            strcmp(value, "false") == 0 ||
+            strcmp(value, "FALSE") == 0 ||
+            strcmp(value, "0") == 0
+        ) {
             state->update = LIS_FALSE;
         }
-        else
-        {
+        else {
             LIS_SETERR(
                 LIS_ERR_ILL_ARG,
                 "Parameter -fgcrodr_update must be "
-                "true or false\n");
+                "true or false\n"
+            );
 
             return LIS_ERR_ILL_ARG;
         }
@@ -769,28 +739,24 @@ lis_fgcrodr_set_option(
         return LIS_SUCCESS;
     }
 
-
     /* Explicit per-solver switches. Invalid values must not
      * silently turn safety-sensitive numerical options off. */
-    if( strcmp(name,"-fgcrodr_intra")==0 ||
-        strcmp(name,"-fgcrodr_intra_trace")==0 ||
-        strcmp(name,"-fgcrodr_projected_relative")==0 )
-    {
+    if(strcmp(name, "-fgcrodr_intra") == 0 ||
+       strcmp(name, "-fgcrodr_intra_trace") == 0 ||
+       strcmp(name, "-fgcrodr_projected_relative") == 0) {
         LIS_INT enabled;
-        if( strcmp(value,"0")==0 )
+        if(strcmp(value, "0") == 0)
             enabled = LIS_FALSE;
-        else if( strcmp(value,"1")==0 )
+        else if(strcmp(value, "1") == 0)
             enabled = LIS_TRUE;
-        else
-        {
-            LIS_SETERR(LIS_ERR_ILL_ARG,
-                       "FGCRO-DR switches must be 0 or 1\n");
+        else {
+            LIS_SETERR(LIS_ERR_ILL_ARG, "FGCRO-DR switches must be 0 or 1\n");
             return LIS_ERR_ILL_ARG;
         }
 
-        if( strcmp(name,"-fgcrodr_intra")==0 )
+        if(strcmp(name, "-fgcrodr_intra") == 0)
             state->intra_recycle = enabled;
-        else if( strcmp(name,"-fgcrodr_intra_trace")==0 )
+        else if(strcmp(name, "-fgcrodr_intra_trace") == 0)
             state->intra_trace = enabled;
         else
             state->projected_relative = enabled;
@@ -800,71 +766,70 @@ lis_fgcrodr_set_option(
     LIS_SETERR1(
         LIS_ERR_ILL_ARG,
         "unknown FGCRO-DR option %s\n",
-        name);
+        name
+    );
 
     return LIS_ERR_ILL_ARG;
 }
-
 
 #undef __FUNC__
 #define __FUNC__ "lis_fgcrodr_check_params"
 LIS_INT
 lis_fgcrodr_check_params(
-    LIS_SOLVER solver)
-{
+    LIS_SOLVER solver
+) {
     LIS_INT err;
     LIS_FGCRODR_STATE state;
 
     LIS_DEBUG_FUNC_IN;
 
     err = lis_fgmres_check_params(solver);
-    if( err )
+    if(err)
         return err;
 
     err = lis_fgcrodr_state_ensure(solver);
-    if( err )
+    if(err)
         return err;
 
     state = solver->fgcrodr_state;
 
-
-/* Complex recycling is supported by the native harmonic core. */
-
+    /* Complex recycling is supported by the native harmonic core. */
 
     if(
-        state->target_dim>0 &&
-        solver->options[LIS_OPTIONS_RESTART]<2 )
-    {
+        state->target_dim > 0 &&
+        solver->options[LIS_OPTIONS_RESTART] < 2
+    ) {
         LIS_SETERR1(
             LIS_ERR_ILL_ARG,
             "Parameter LIS_OPTIONS_RESTART(=%D) must be "
             "at least 2 for FGCRO-DR recycling\n",
-            solver->options[LIS_OPTIONS_RESTART]);
+            solver->options[LIS_OPTIONS_RESTART]
+        );
 
         return LIS_ERR_ILL_ARG;
     }
 
-    if( state->target_dim<0 )
-    {
+    if(state->target_dim < 0) {
         LIS_SETERR1(
             LIS_ERR_ILL_ARG,
             "FGCRO-DR recycle dimension %D is negative\n",
-            state->target_dim);
+            state->target_dim
+        );
 
         return LIS_ERR_ILL_ARG;
     }
 
-    if( state->keep_threshold<0.0 ||
-        state->keep_threshold>1.0 ||
-        state->reject_threshold<0.0 ||
-        state->reject_threshold>1.0 ||
-        state->reject_threshold >
-            state->keep_threshold )
-    {
+    if(state->keep_threshold < 0.0 ||
+       state->keep_threshold > 1.0 ||
+       state->reject_threshold < 0.0 ||
+       state->reject_threshold > 1.0 ||
+       state->reject_threshold >
+           state->keep_threshold) {
         LIS_SETERR(
             LIS_ERR_ILL_ARG,
             "FGCRO-DR quality thresholds must satisfy "
-            "0 <= reject <= keep <= 1\n");
+            "0 <= reject <= keep <= 1\n"
+        );
 
         return LIS_ERR_ILL_ARG;
     }
@@ -874,22 +839,18 @@ lis_fgcrodr_check_params(
     return LIS_SUCCESS;
 }
 
-
-
-
 #undef __FUNC__
 #define __FUNC__ "lis_fgcrodr_malloc_work"
 LIS_INT
 lis_fgcrodr_malloc_work(
-    LIS_SOLVER solver)
-{
+    LIS_SOLVER solver
+) {
     /*
      * Until the augmented Arnoldi core is installed, the working
      * vectors have exactly the FGMRES layout.
      */
     return lis_fgmres_malloc_work(solver);
 }
-
 
 /*
  * Flexible Arnoldi core used before recycle augmentation is applied.
@@ -910,46 +871,41 @@ lis_fgcrodr_malloc_work(
 static LIS_INT
 lis_fgcrodr_ensure_recycle_vectors(
     LIS_SOLVER solver,
-    LIS_INT nvec)
-{
+    LIS_INT nvec
+) {
     LIS_FGCRODR_STATE state;
 
     LIS_INT i;
     LIS_INT err;
 
-
-    if( solver==NULL || nvec<0 )
-    {
+    if(solver == NULL || nvec < 0) {
         LIS_SETERR(
             LIS_ERR_ILL_ARG,
-            "invalid FGCRO-DR recycle allocation request\n");
+            "invalid FGCRO-DR recycle allocation request\n"
+        );
 
         return LIS_ERR_ILL_ARG;
     }
-
 
     state =
         solver->fgcrodr_state;
 
-
-    if( state==NULL )
-    {
+    if(state == NULL) {
         LIS_SETERR(
             LIS_ERR_ILL_ARG,
-            "FGCRO-DR state is not initialized\n");
+            "FGCRO-DR state is not initialized\n"
+        );
 
         return LIS_ERR_ILL_ARG;
     }
 
-
-    if( nvec==0 )
-    {
+    if(nvec == 0) {
         lis_fgcrodr_vectors_destroy(
-            state);
+            state
+        );
 
         return LIS_SUCCESS;
     }
-
 
     /*
      * Reuse a completely allocated empty recycle container.
@@ -959,117 +915,113 @@ lis_fgcrodr_ensure_recycle_vectors(
      * cross-system policy.
      */
     if(
-        state->alloc==nvec &&
-        state->w!=NULL &&
-        state->z!=NULL &&
-        state->c!=NULL )
-    {
+        state->alloc == nvec &&
+        state->w != NULL &&
+        state->z != NULL &&
+        state->c != NULL
+    ) {
         return LIS_SUCCESS;
     }
 
-
     lis_fgcrodr_vectors_destroy(
-        state);
-
+        state
+    );
 
     state->w =
-        (LIS_VECTOR *)lis_malloc(
-            (size_t)nvec*sizeof(LIS_VECTOR),
-            "lis_fgcrodr_ensure_recycle_vectors::w");
+        (LIS_VECTOR*)lis_malloc(
+            (size_t)nvec * sizeof(LIS_VECTOR),
+            "lis_fgcrodr_ensure_recycle_vectors::w"
+        );
 
     state->z =
-        (LIS_VECTOR *)lis_malloc(
-            (size_t)nvec*sizeof(LIS_VECTOR),
-            "lis_fgcrodr_ensure_recycle_vectors::z");
+        (LIS_VECTOR*)lis_malloc(
+            (size_t)nvec * sizeof(LIS_VECTOR),
+            "lis_fgcrodr_ensure_recycle_vectors::z"
+        );
 
     state->c =
-        (LIS_VECTOR *)lis_malloc(
-            (size_t)nvec*sizeof(LIS_VECTOR),
-            "lis_fgcrodr_ensure_recycle_vectors::c");
-
+        (LIS_VECTOR*)lis_malloc(
+            (size_t)nvec * sizeof(LIS_VECTOR),
+            "lis_fgcrodr_ensure_recycle_vectors::c"
+        );
 
     if(
-        state->w==NULL ||
-        state->z==NULL ||
-        state->c==NULL )
-    {
+        state->w == NULL ||
+        state->z == NULL ||
+        state->c == NULL
+    ) {
         state->alloc = nvec;
 
-        if( state->w )
-            for(i=0;i<nvec;i++)
+        if(state->w)
+            for(i = 0; i < nvec; i++)
                 state->w[i] = NULL;
 
-        if( state->z )
-            for(i=0;i<nvec;i++)
+        if(state->z)
+            for(i = 0; i < nvec; i++)
                 state->z[i] = NULL;
 
-        if( state->c )
-            for(i=0;i<nvec;i++)
+        if(state->c)
+            for(i = 0; i < nvec; i++)
                 state->c[i] = NULL;
 
         lis_fgcrodr_vectors_destroy(
-            state);
+            state
+        );
 
         LIS_SETERR_MEM(
-            (size_t)3*nvec*sizeof(LIS_VECTOR));
+            (size_t)3 * nvec * sizeof(LIS_VECTOR)
+        );
 
         return LIS_ERR_OUT_OF_MEMORY;
     }
 
-
     state->alloc = nvec;
 
-
-    for(i=0;i<nvec;i++)
-    {
+    for(i = 0; i < nvec; i++) {
         state->w[i] = NULL;
         state->z[i] = NULL;
         state->c[i] = NULL;
     }
 
-
-    for(i=0;i<nvec;i++)
-    {
+    for(i = 0; i < nvec; i++) {
         err = lis_vector_duplicate(
             solver->A,
-            &state->w[i]);
+            &state->w[i]
+        );
 
-        if( err )
+        if(err)
             goto fail;
 
-
         err = lis_vector_duplicate(
             solver->A,
-            &state->z[i]);
+            &state->z[i]
+        );
 
-        if( err )
+        if(err)
             goto fail;
 
-
         err = lis_vector_duplicate(
             solver->A,
-            &state->c[i]);
+            &state->c[i]
+        );
 
-        if( err )
+        if(err)
             goto fail;
     }
-
 
     state->dim = 0;
     state->valid = LIS_FALSE;
 
     return LIS_SUCCESS;
 
-
 fail:
 
     lis_fgcrodr_vectors_destroy(
-        state);
+        state
+    );
 
     return err;
 }
-
-
 
 /* ---------------------------------------------------------------------- */
 
@@ -1081,24 +1033,21 @@ fail:
 static LIS_INT
 lis_fgcrodr_dense_finite(
     LIS_INT n,
-    const LIS_SCALAR *a)
-{
+    const LIS_SCALAR* a
+) {
     LIS_INT i;
 
-    for(i=0;i<n*n;i++)
-    {
+    for(i = 0; i < n * n; i++) {
         LIS_SCALAR d =
-            a[i]-a[i];
+            a[i] - a[i];
 
-        if( d!=d )
-        {
+        if(d != d) {
             return LIS_FALSE;
         }
     }
 
     return LIS_TRUE;
 }
-
 
 /* Harmonic Ritz support for the flexible recycle basis                    */
 /* ---------------------------------------------------------------------- */
@@ -1109,7 +1058,6 @@ typedef struct
     LIS_REAL i;
 } LIS_FGCRODR_CPX;
 
-
 typedef struct
 {
     LIS_REAL lr;
@@ -1118,12 +1066,11 @@ typedef struct
     LIS_INT pair;
 } LIS_FGCRODR_EIG;
 
-
 static LIS_FGCRODR_CPX
 lis_fgcrodr_cpx(
     LIS_REAL r,
-    LIS_REAL i)
-{
+    LIS_REAL i
+) {
     LIS_FGCRODR_CPX z;
 
     z.r = r;
@@ -1132,77 +1079,68 @@ lis_fgcrodr_cpx(
     return z;
 }
 
-
 static LIS_REAL
 lis_fgcrodr_cabs2(
-    LIS_FGCRODR_CPX z)
-{
-    return
-        z.r*z.r
-        + z.i*z.i;
+    LIS_FGCRODR_CPX z
+) {
+    return z.r * z.r + z.i * z.i;
 }
-
 
 static LIS_FGCRODR_CPX
 lis_fgcrodr_csub(
     LIS_FGCRODR_CPX a,
-    LIS_FGCRODR_CPX b)
-{
-    return
-        lis_fgcrodr_cpx(
-            a.r-b.r,
-            a.i-b.i);
+    LIS_FGCRODR_CPX b
+) {
+    return lis_fgcrodr_cpx(
+        a.r - b.r,
+        a.i - b.i
+    );
 }
-
 
 static LIS_FGCRODR_CPX
 lis_fgcrodr_cmul(
     LIS_FGCRODR_CPX a,
-    LIS_FGCRODR_CPX b)
-{
-    return
-        lis_fgcrodr_cpx(
-            a.r*b.r-a.i*b.i,
-            a.r*b.i+a.i*b.r);
+    LIS_FGCRODR_CPX b
+) {
+    return lis_fgcrodr_cpx(
+        a.r * b.r - a.i * b.i,
+        a.r * b.i + a.i * b.r
+    );
 }
-
 
 static LIS_FGCRODR_CPX
 lis_fgcrodr_cdiv(
     LIS_FGCRODR_CPX a,
-    LIS_FGCRODR_CPX b)
-{
+    LIS_FGCRODR_CPX b
+) {
     LIS_REAL d;
 
     d =
-        b.r*b.r
-        + b.i*b.i;
+        b.r * b.r + b.i * b.i;
 
     if(
-        d<=
-        FGCRODR_BUILD_TINY
-        *FGCRODR_BUILD_TINY )
-    {
-        return
-            lis_fgcrodr_cpx(
-                0.0,
-                0.0);
+        d <=
+        FGCRODR_BUILD_TINY * FGCRODR_BUILD_TINY
+    ) {
+        return lis_fgcrodr_cpx(
+            0.0,
+            0.0
+        );
     }
 
-    return
-        lis_fgcrodr_cpx(
-            (a.r*b.r+a.i*b.i)/d,
-            (a.i*b.r-a.r*b.i)/d);
+    return lis_fgcrodr_cpx(
+        (a.r * b.r + a.i * b.i) / d,
+        (a.i * b.r - a.r * b.i) / d
+    );
 }
-
 
 static LIS_INT
 lis_fgcrodr_csolve(
     LIS_INT n,
-    LIS_FGCRODR_CPX *a,
-    LIS_FGCRODR_CPX *b,
-    LIS_FGCRODR_CPX *x)
-{
+    LIS_FGCRODR_CPX* a,
+    LIS_FGCRODR_CPX* b,
+    LIS_FGCRODR_CPX* x
+) {
     LIS_INT i;
     LIS_INT j;
     LIS_INT k;
@@ -1215,50 +1153,42 @@ lis_fgcrodr_csolve(
     LIS_FGCRODR_CPX factor;
     LIS_FGCRODR_CPX sum;
 
-
-    for(k=0;k<n;k++)
-    {
+    for(k = 0; k < n; k++) {
         p = k;
 
         vmax =
             lis_fgcrodr_cabs2(
-                a[k*n+k]);
+                a[k * n + k]
+            );
 
-
-        for(i=k+1;i<n;i++)
-        {
+        for(i = k + 1; i < n; i++) {
             v =
                 lis_fgcrodr_cabs2(
-                    a[i*n+k]);
+                    a[i * n + k]
+                );
 
-            if( v>vmax )
-            {
+            if(v > vmax) {
                 vmax = v;
                 p = i;
             }
         }
 
-
         if(
-            vmax<=
-            FGCRODR_BUILD_TINY
-            *FGCRODR_BUILD_TINY )
-        {
+            vmax <=
+            FGCRODR_BUILD_TINY * FGCRODR_BUILD_TINY
+        ) {
             return LIS_BREAKDOWN;
         }
 
-
-        if( p!=k )
-        {
-            for(j=k;j<n;j++)
-            {
+        if(p != k) {
+            for(j = k; j < n; j++) {
                 tmp =
-                    a[k*n+j];
+                    a[k * n + j];
 
-                a[k*n+j] =
-                    a[p*n+j];
+                a[k * n + j] =
+                    a[p * n + j];
 
-                a[p*n+j] =
+                a[p * n + j] =
                     tmp;
             }
 
@@ -1267,123 +1197,112 @@ lis_fgcrodr_csolve(
             b[p] = tmp;
         }
 
-
-        for(i=k+1;i<n;i++)
-        {
+        for(i = k + 1; i < n; i++) {
             factor =
                 lis_fgcrodr_cdiv(
-                    a[i*n+k],
-                    a[k*n+k]);
+                    a[i * n + k],
+                    a[k * n + k]
+                );
 
-            a[i*n+k] =
+            a[i * n + k] =
                 lis_fgcrodr_cpx(
                     0.0,
-                    0.0);
+                    0.0
+                );
 
-
-            for(j=k+1;j<n;j++)
-            {
-                a[i*n+j] =
+            for(j = k + 1; j < n; j++) {
+                a[i * n + j] =
                     lis_fgcrodr_csub(
-                        a[i*n+j],
+                        a[i * n + j],
                         lis_fgcrodr_cmul(
                             factor,
-                            a[k*n+j]));
+                            a[k * n + j]
+                        )
+                    );
             }
-
 
             b[i] =
                 lis_fgcrodr_csub(
                     b[i],
                     lis_fgcrodr_cmul(
                         factor,
-                        b[k]));
+                        b[k]
+                    )
+                );
         }
     }
 
-
-    for(i=n-1;i>=0;i--)
-    {
+    for(i = n - 1; i >= 0; i--) {
         sum = b[i];
 
-
-        for(j=i+1;j<n;j++)
-        {
+        for(j = i + 1; j < n; j++) {
             sum =
                 lis_fgcrodr_csub(
                     sum,
                     lis_fgcrodr_cmul(
-                        a[i*n+j],
-                        x[j]));
+                        a[i * n + j],
+                        x[j]
+                    )
+                );
         }
-
 
         if(
             lis_fgcrodr_cabs2(
-                a[i*n+i])
-            <=
-            FGCRODR_BUILD_TINY
-            *FGCRODR_BUILD_TINY )
-        {
+                a[i * n + i]
+            ) <=
+            FGCRODR_BUILD_TINY * FGCRODR_BUILD_TINY
+        ) {
             return LIS_BREAKDOWN;
         }
-
 
         x[i] =
             lis_fgcrodr_cdiv(
                 sum,
-                a[i*n+i]);
+                a[i * n + i]
+            );
     }
-
 
     return LIS_SUCCESS;
 }
 
-
 static void
 lis_fgcrodr_sort_eigs(
-    LIS_FGCRODR_EIG *eig,
-    LIS_INT n)
-{
+    LIS_FGCRODR_EIG* eig,
+    LIS_INT n
+) {
     LIS_INT i;
     LIS_INT j;
 
     LIS_FGCRODR_EIG x;
 
-
-    for(i=1;i<n;i++)
-    {
+    for(i = 1; i < n; i++) {
         x =
             eig[i];
 
         j =
-            i-1;
-
+            i - 1;
 
         while(
-            j>=0 &&
-            eig[j].score<x.score )
-        {
-            eig[j+1] =
+            j >= 0 &&
+            eig[j].score < x.score) {
+            eig[j + 1] =
                 eig[j];
 
             j--;
         }
 
-
-        eig[j+1] =
+        eig[j + 1] =
             x;
     }
 }
 
-
 static LIS_INT
 lis_fgcrodr_extract_eigs(
     LIS_INT n,
-    LIS_SCALAR *tqr,
-    LIS_FGCRODR_EIG *eig,
-    LIS_INT *neig)
-{
+    LIS_SCALAR* tqr,
+    LIS_FGCRODR_EIG* eig,
+    LIS_INT* neig
+) {
     LIS_INT i;
     LIS_INT m;
 
@@ -1400,119 +1319,101 @@ lis_fgcrodr_extract_eigs(
     LIS_REAL sub;
     LIS_REAL scale;
 
-
     m = 0;
     i = 0;
 
-
-    while( i<n )
-    {
+    while(i < n) {
         scale =
-            (LIS_REAL)1.0
-            + fabs(
-                (LIS_REAL)
-                tqr[i+i*n]);
+            (LIS_REAL)1.0 + fabs(
+                                (LIS_REAL)
+                                    tqr[i + i * n]
+                            );
 
         sub =
-            (i+1<n)
-            ? fabs(
-                (LIS_REAL)
-                tqr[(i+1)+i*n])
-            : 0.0;
-
+            (i + 1 < n) ? fabs(
+                              (LIS_REAL)
+                                  tqr[(i + 1) + i * n]
+                          ) :
+                          0.0;
 
         if(
-            i+1<n &&
-            sub>
-            (LIS_REAL)1.0e-10
-            *scale )
-        {
+            i + 1 < n &&
+            sub >
+                (LIS_REAL)1.0e-10 * scale
+        ) {
             a =
                 (LIS_REAL)
-                tqr[i+i*n];
+                    tqr[i + i * n];
 
             b =
                 (LIS_REAL)
-                tqr[i+(i+1)*n];
+                    tqr[i + (i + 1) * n];
 
             c =
                 (LIS_REAL)
-                tqr[(i+1)+i*n];
+                    tqr[(i + 1) + i * n];
 
             d =
                 (LIS_REAL)
-                tqr[
-                    (i+1)
-                    +(i+1)*n];
-
+                    tqr[(i + 1) + (i + 1) * n];
 
             tr =
-                a+d;
+                a + d;
 
             det =
-                a*d-b*c;
+                a * d - b * c;
 
             disc =
-                tr*tr
-                -(LIS_REAL)4.0*det;
+                tr * tr - (LIS_REAL)4.0 * det;
 
-
-            if( disc>=0.0 )
-            {
+            if(disc >= 0.0) {
                 s =
                     sqrt(disc);
 
-
                 eig[m].lr =
-                    ((LIS_REAL)0.5)
-                    *(tr+s);
+                    ((LIS_REAL)0.5) * (tr + s);
 
                 eig[m].li =
                     0.0;
 
                 eig[m].score =
                     fabs(
-                        eig[m].lr);
+                        eig[m].lr
+                    );
 
                 eig[m].pair =
                     0;
 
                 m++;
 
-
                 eig[m].lr =
-                    ((LIS_REAL)0.5)
-                    *(tr-s);
+                    ((LIS_REAL)0.5) * (tr - s);
 
                 eig[m].li =
                     0.0;
 
                 eig[m].score =
                     fabs(
-                        eig[m].lr);
+                        eig[m].lr
+                    );
 
                 eig[m].pair =
                     0;
 
                 m++;
             }
-            else
-            {
+            else {
                 eig[m].lr =
-                    ((LIS_REAL)0.5)
-                    *tr;
+                    ((LIS_REAL)0.5) * tr;
 
                 eig[m].li =
-                    ((LIS_REAL)0.5)
-                    *sqrt(-disc);
+                    ((LIS_REAL)0.5) * sqrt(-disc);
 
                 eig[m].score =
                     sqrt(
-                        eig[m].lr
-                        *eig[m].lr
-                        +
-                        eig[m].li
-                        *eig[m].li);
+                        eig[m].lr * eig[m].lr +
+                        eig[m].li * eig[m].li
+                    );
 
                 eig[m].pair =
                     1;
@@ -1520,21 +1421,20 @@ lis_fgcrodr_extract_eigs(
                 m++;
             }
 
-
             i += 2;
         }
-        else
-        {
+        else {
             eig[m].lr =
                 (LIS_REAL)
-                tqr[i+i*n];
+                    tqr[i + i * n];
 
             eig[m].li =
                 0.0;
 
             eig[m].score =
                 fabs(
-                    eig[m].lr);
+                    eig[m].lr
+                );
 
             eig[m].pair =
                 0;
@@ -1544,32 +1444,29 @@ lis_fgcrodr_extract_eigs(
         }
     }
 
-
     *neig =
         m;
 
-
     lis_fgcrodr_sort_eigs(
         eig,
-        m);
-
+        m
+    );
 
     return LIS_SUCCESS;
 }
 
-
 static LIS_INT
 lis_fgcrodr_inverse_eigenvector(
     LIS_INT n,
-    const LIS_SCALAR *T,
+    const LIS_SCALAR* T,
     LIS_REAL lr,
     LIS_REAL li,
-    LIS_REAL *vr,
-    LIS_REAL *vi)
-{
-    LIS_FGCRODR_CPX *a = NULL;
-    LIS_FGCRODR_CPX *rhs = NULL;
-    LIS_FGCRODR_CPX *x = NULL;
+    LIS_REAL* vr,
+    LIS_REAL* vi
+) {
+    LIS_FGCRODR_CPX* a = NULL;
+    LIS_FGCRODR_CPX* rhs = NULL;
+    LIS_FGCRODR_CPX* x = NULL;
 
     LIS_FGCRODR_CPX sigma;
 
@@ -1582,32 +1479,29 @@ lis_fgcrodr_inverse_eigenvector(
     LIS_INT it;
     LIS_INT err;
 
-
     a =
-        (LIS_FGCRODR_CPX *)lis_malloc(
-            (size_t)n
-            *(size_t)n
-            *sizeof(*a),
-            "lis_fgcrodr_inverse_eigenvector::a");
+        (LIS_FGCRODR_CPX*)lis_malloc(
+            (size_t)n * (size_t)n * sizeof(*a),
+            "lis_fgcrodr_inverse_eigenvector::a"
+        );
 
     rhs =
-        (LIS_FGCRODR_CPX *)lis_malloc(
-            (size_t)n
-            *sizeof(*rhs),
-            "lis_fgcrodr_inverse_eigenvector::rhs");
+        (LIS_FGCRODR_CPX*)lis_malloc(
+            (size_t)n * sizeof(*rhs),
+            "lis_fgcrodr_inverse_eigenvector::rhs"
+        );
 
     x =
-        (LIS_FGCRODR_CPX *)lis_malloc(
-            (size_t)n
-            *sizeof(*x),
-            "lis_fgcrodr_inverse_eigenvector::x");
-
+        (LIS_FGCRODR_CPX*)lis_malloc(
+            (size_t)n * sizeof(*x),
+            "lis_fgcrodr_inverse_eigenvector::x"
+        );
 
     if(
-        a==NULL ||
-        rhs==NULL ||
-        x==NULL )
-    {
+        a == NULL ||
+        rhs == NULL ||
+        x == NULL
+    ) {
         lis_free(a);
         lis_free(rhs);
         lis_free(x);
@@ -1615,129 +1509,100 @@ lis_fgcrodr_inverse_eigenvector(
         return LIS_ERR_OUT_OF_MEMORY;
     }
 
-
     mag =
         sqrt(
-            lr*lr
-            + li*li);
+            lr * lr + li * li
+        );
 
     delta =
-        (LIS_REAL)1.0e-8
-        *((LIS_REAL)1.0+mag);
-
+        (LIS_REAL)1.0e-8 * ((LIS_REAL)1.0 + mag);
 
     sigma.r =
-        lr+delta;
+        lr + delta;
 
     sigma.i =
-        (li==0.0)
-        ? 0.0
-        : li
-          + (
-              (li>0.0)
-              ? (LIS_REAL)0.125*delta
-              : -(LIS_REAL)0.125*delta
-            );
+        (li == 0.0) ? 0.0 : li + ((li > 0.0) ? (LIS_REAL)0.125 * delta : -(LIS_REAL)0.125 * delta);
 
-
-    for(i=0;i<n;i++)
-    {
+    for(i = 0; i < n; i++) {
         rhs[i].r =
-            (LIS_REAL)1.0
-            /(LIS_REAL)(i+1);
+            (LIS_REAL)1.0 / (LIS_REAL)(i + 1);
 
         rhs[i].i =
-            (li!=0.0)
-            ? (LIS_REAL)0.125
-              /(LIS_REAL)(n-i)
-            : 0.0;
+            (li != 0.0) ? (LIS_REAL)0.125 / (LIS_REAL)(n - i) : 0.0;
     }
-
 
     err =
         LIS_SUCCESS;
 
-
-    for(it=0;it<5;it++)
-    {
-        for(i=0;i<n;i++)
-        {
-            for(j=0;j<n;j++)
-            {
-                a[i*n+j].r =
+    for(it = 0; it < 5; it++) {
+        for(i = 0; i < n; i++) {
+            for(j = 0; j < n; j++) {
+                a[i * n + j].r =
                     (LIS_REAL)
-                    T[i+j*n];
+                        T[i + j * n];
 
-                a[i*n+j].i =
+                a[i * n + j].i =
                     0.0;
             }
 
-
-            a[i*n+i] =
+            a[i * n + i] =
                 lis_fgcrodr_csub(
-                    a[i*n+i],
-                    sigma);
+                    a[i * n + i],
+                    sigma
+                );
 
             x[i] =
                 lis_fgcrodr_cpx(
                     0.0,
-                    0.0);
+                    0.0
+                );
         }
-
 
         err =
             lis_fgcrodr_csolve(
                 n,
                 a,
                 rhs,
-                x);
+                x
+            );
 
-        if( err )
+        if(err)
             break;
-
 
         nrm =
             0.0;
 
-
-        for(i=0;i<n;i++)
-        {
+        for(i = 0; i < n; i++) {
             nrm +=
                 lis_fgcrodr_cabs2(
-                    x[i]);
+                    x[i]
+                );
         }
-
 
         nrm =
             sqrt(nrm);
 
-
         if(
-            nrm<=FGCRODR_BUILD_TINY ||
-            nrm!=nrm )
-        {
+            nrm <= FGCRODR_BUILD_TINY ||
+            nrm != nrm
+        ) {
             err =
                 LIS_BREAKDOWN;
 
             break;
         }
 
-
-        for(i=0;i<n;i++)
-        {
+        for(i = 0; i < n; i++) {
             rhs[i].r =
-                x[i].r/nrm;
+                x[i].r / nrm;
 
             rhs[i].i =
-                x[i].i/nrm;
+                x[i].i / nrm;
         }
     }
 
-
-    if( err==LIS_SUCCESS )
-    {
-        for(i=0;i<n;i++)
-        {
+    if(err == LIS_SUCCESS) {
+        for(i = 0; i < n; i++) {
             vr[i] =
                 rhs[i].r;
 
@@ -1746,15 +1611,12 @@ lis_fgcrodr_inverse_eigenvector(
         }
     }
 
-
     lis_free(a);
     lis_free(rhs);
     lis_free(x);
 
-
     return err;
 }
-
 
 /*
  * Build a candidate in the real solution-space basis Z.
@@ -1765,87 +1627,81 @@ lis_fgcrodr_inverse_eigenvector(
  */
 static LIS_INT
 lis_fgcrodr_build_harmonic_vector(
-    LIS_VECTOR *v,
-    LIS_VECTOR *z,
+    LIS_VECTOR* v,
+    LIS_VECTOR* z,
     LIS_INT jdim,
-    const LIS_SCALAR *coef,
+    const LIS_SCALAR* coef,
     LIS_VECTOR wout,
-    LIS_VECTOR zout)
-{
+    LIS_VECTOR zout
+) {
     LIS_INT i;
     LIS_INT err;
 
     LIS_REAL nrm;
 
+    err =
+        lis_vector_set_all(
+            0.0,
+            wout
+        );
+
+    if(err)
+        return err;
 
     err =
         lis_vector_set_all(
             0.0,
-            wout);
+            zout
+        );
 
-    if( err )
+    if(err)
         return err;
 
-
-    err =
-        lis_vector_set_all(
-            0.0,
-            zout);
-
-    if( err )
-        return err;
-
-
-    for(i=0;i<jdim;i++)
-    {
+    for(i = 0; i < jdim; i++) {
         err =
             lis_vector_axpy(
                 (LIS_SCALAR)coef[i],
                 v[i],
-                wout);
+                wout
+            );
 
-        if( err )
+        if(err)
             return err;
-
 
         err =
             lis_vector_axpy(
                 (LIS_SCALAR)coef[i],
                 z[i],
-                zout);
+                zout
+            );
 
-        if( err )
+        if(err)
             return err;
     }
-
 
     err =
         lis_vector_nrm2(
             zout,
-            &nrm);
+            &nrm
+        );
 
-    if( err )
+    if(err)
         return err;
 
-
     if(
-        nrm<=FGCRODR_BUILD_TINY ||
-        nrm!=nrm )
-    {
+        nrm <= FGCRODR_BUILD_TINY ||
+        nrm != nrm
+    ) {
         return LIS_BREAKDOWN;
     }
-
 
     return LIS_SUCCESS;
 }
 
-
-
-
 static LIS_SCALAR
 lis_fgcrodr_conj_scalar(
-    LIS_SCALAR value)
-{
+    LIS_SCALAR value
+) {
 #ifdef _COMPLEX
     return conj(value);
 #else
@@ -1858,9 +1714,9 @@ lis_fgcrodr_conj_scalar(
 static void
 lis_fgcrodr_sort_complex_eigenpairs(
     LIS_INT n,
-    LIS_SCALAR *eval,
-    LIS_SCALAR *evec)
-{
+    LIS_SCALAR* eval,
+    LIS_SCALAR* evec
+) {
     LIS_INT i;
     LIS_INT j;
     LIS_INT k;
@@ -1870,45 +1726,34 @@ lis_fgcrodr_sort_complex_eigenpairs(
 
     LIS_SCALAR tmp;
 
-
-    for(i=0;i<n-1;i++)
-    {
+    for(i = 0; i < n - 1; i++) {
         k = i;
         best = cabs(eval[i]);
 
-        for(j=i+1;j<n;j++)
-        {
+        for(j = i + 1; j < n; j++) {
             score = cabs(eval[j]);
 
-            if( score>best )
-            {
+            if(score > best) {
                 best = score;
                 k = j;
             }
         }
 
-        if( k==i )
+        if(k == i)
             continue;
-
 
         tmp = eval[i];
         eval[i] = eval[k];
         eval[k] = tmp;
 
-
-        for(j=0;j<n;j++)
-        {
+        for(j = 0; j < n; j++) {
             tmp =
-                evec[
-                    j+i*n];
+                evec[j + i * n];
 
-            evec[
-                j+i*n] =
-                evec[
-                    j+k*n];
+            evec[j + i * n] =
+                evec[j + k * n];
 
-            evec[
-                j+k*n] =
+            evec[j + k * n] =
                 tmp;
         }
     }
@@ -1920,11 +1765,10 @@ lis_fgcrodr_sort_complex_eigenpairs(
 static LIS_INT
 lis_fgcrodr_install_recycle(
     LIS_SOLVER solver,
-    LIS_VECTOR *v,
-    LIS_VECTOR *z,
-    LIS_INT jdim);
-
-
+    LIS_VECTOR* v,
+    LIS_VECTOR* z,
+    LIS_INT jdim
+);
 
 /*
  * Compute a block of the flexible harmonic overlap F = Q^H Z.
@@ -1949,34 +1793,33 @@ lis_fgcrodr_install_recycle(
 
 LIS_INT
 lis_fgcrodr_flexible_overlap(
-    LIS_VECTOR *q,
+    LIS_VECTOR* q,
     LIS_INT nq,
-    LIS_VECTOR *z,
+    LIS_VECTOR* z,
     LIS_INT nz,
-    LIS_SCALAR *f,
+    LIS_SCALAR* f,
     LIS_INT ld,
     LIS_INT row_offset,
-    LIS_INT col_offset)
-{
-    LIS_INT r,c;
+    LIS_INT col_offset
+) {
+    LIS_INT r, c;
 
-    if(nq<0 || nz<0 || row_offset<0 || col_offset<0 ||
-       ld<row_offset+nq)
+    if(nq < 0 || nz < 0 || row_offset < 0 || col_offset < 0 ||
+       ld < row_offset + nq)
         return LIS_ERR_ILL_ARG;
-    if(nq==0 || nz==0)
+    if(nq == 0 || nz == 0)
         return LIS_SUCCESS;
-    if(q==NULL || z==NULL || f==NULL)
+    if(q == NULL || z == NULL || f == NULL)
         return LIS_ERR_ILL_ARG;
 
 #ifdef USE_MPI
     {
         LIS_INT err;
-        for(c=0;c<nz;c++)
-        {
-            for(r=0;r<nq;r++)
-            {
-                err=lis_vector_dot(
-                    q[r],z[c],&f[row_offset+r+(col_offset+c)*ld]);
+        for(c = 0; c < nz; c++) {
+            for(r = 0; r < nq; r++) {
+                err = lis_vector_dot(
+                    q[r], z[c], &f[row_offset + r + (col_offset + c) * ld]
+                );
                 if(err)
                     return err;
             }
@@ -1984,16 +1827,16 @@ lis_fgcrodr_flexible_overlap(
     }
 #else
     {
-        LIS_INT n,ntiles,nrowtiles,ncoltiles,tile;
+        LIS_INT n, ntiles, nrowtiles, ncoltiles, tile;
 
-        if(q[0]==NULL)
+        if(q[0] == NULL)
             return LIS_ERR_ILL_ARG;
-        n=q[0]->n;
-        for(r=0;r<nq;r++)
-            if(q[r]==NULL || q[r]->n!=n || q[r]->value==NULL)
+        n = q[0]->n;
+        for(r = 0; r < nq; r++)
+            if(q[r] == NULL || q[r]->n != n || q[r]->value == NULL)
                 return LIS_ERR_ILL_ARG;
-        for(c=0;c<nz;c++)
-            if(z[c]==NULL || z[c]->n!=n || z[c]->value==NULL)
+        for(c = 0; c < nz; c++)
+            if(z[c] == NULL || z[c]->n != n || z[c]->value == NULL)
                 return LIS_ERR_ILL_ARG;
 
         /*
@@ -2002,65 +1845,60 @@ lis_fgcrodr_flexible_overlap(
          * per 4 Z columns reuses each streamed Z[i] eight times.
          * Strip boundaries never change each dot product's row order.
          */
-        nrowtiles=(nq+FGCRODR_OVERLAP_ROW_TILE-1)/
-            FGCRODR_OVERLAP_ROW_TILE;
-        ncoltiles=(nz+FGCRODR_OVERLAP_TILE-1)/
-            FGCRODR_OVERLAP_TILE;
-        ntiles=nrowtiles*ncoltiles;
+        nrowtiles = (nq + FGCRODR_OVERLAP_ROW_TILE - 1) /
+                    FGCRODR_OVERLAP_ROW_TILE;
+        ncoltiles = (nz + FGCRODR_OVERLAP_TILE - 1) /
+                    FGCRODR_OVERLAP_TILE;
+        ntiles = nrowtiles * ncoltiles;
 
 #ifdef _OPENMP
 #pragma omp parallel for schedule(static)
 #endif
-        for(tile=0;tile<ntiles;tile++)
-        {
-            LIS_INT rbase,cbase,ir,ic,i,i0,ilimit,nrows,ncols;
-            const LIS_SCALAR *qv[FGCRODR_OVERLAP_ROW_TILE];
-            const LIS_SCALAR *zv[FGCRODR_OVERLAP_TILE];
+        for(tile = 0; tile < ntiles; tile++) {
+            LIS_INT rbase, cbase, ir, ic, i, i0, ilimit, nrows, ncols;
+            const LIS_SCALAR* qv[FGCRODR_OVERLAP_ROW_TILE];
+            const LIS_SCALAR* zv[FGCRODR_OVERLAP_TILE];
             LIS_SCALAR sums[FGCRODR_OVERLAP_TILE]
                            [FGCRODR_OVERLAP_ROW_TILE];
 
-            rbase=(tile%nrowtiles)*FGCRODR_OVERLAP_ROW_TILE;
-            cbase=(tile/nrowtiles)*FGCRODR_OVERLAP_TILE;
-            nrows=nq-rbase;
-            if(nrows>FGCRODR_OVERLAP_ROW_TILE)
-                nrows=FGCRODR_OVERLAP_ROW_TILE;
-            ncols=nz-cbase;
-            if(ncols>FGCRODR_OVERLAP_TILE)
-                ncols=FGCRODR_OVERLAP_TILE;
+            rbase = (tile % nrowtiles) * FGCRODR_OVERLAP_ROW_TILE;
+            cbase = (tile / nrowtiles) * FGCRODR_OVERLAP_TILE;
+            nrows = nq - rbase;
+            if(nrows > FGCRODR_OVERLAP_ROW_TILE)
+                nrows = FGCRODR_OVERLAP_ROW_TILE;
+            ncols = nz - cbase;
+            if(ncols > FGCRODR_OVERLAP_TILE)
+                ncols = FGCRODR_OVERLAP_TILE;
 
-            for(ir=0;ir<nrows;ir++)
-                qv[ir]=q[rbase+ir]->value;
-            for(ic=0;ic<ncols;ic++)
-                zv[ic]=z[cbase+ic]->value;
-            for(ic=0;ic<ncols;ic++)
-                for(ir=0;ir<nrows;ir++)
-                    sums[ic][ir]=(LIS_SCALAR)0.0;
+            for(ir = 0; ir < nrows; ir++)
+                qv[ir] = q[rbase + ir]->value;
+            for(ic = 0; ic < ncols; ic++)
+                zv[ic] = z[cbase + ic]->value;
+            for(ic = 0; ic < ncols; ic++)
+                for(ir = 0; ir < nrows; ir++)
+                    sums[ic][ir] = (LIS_SCALAR)0.0;
 
-            for(i0=0;i0<n;i0+=FGCRODR_OVERLAP_STRIP)
-            {
-                ilimit=n-i0;
-                if(ilimit>FGCRODR_OVERLAP_STRIP)
-                    ilimit=FGCRODR_OVERLAP_STRIP;
-                ilimit+=i0;
+            for(i0 = 0; i0 < n; i0 += FGCRODR_OVERLAP_STRIP) {
+                ilimit = n - i0;
+                if(ilimit > FGCRODR_OVERLAP_STRIP)
+                    ilimit = FGCRODR_OVERLAP_STRIP;
+                ilimit += i0;
 
-                for(i=i0;i<ilimit;i++)
-                {
+                for(i = i0; i < ilimit; i++) {
                     LIS_SCALAR qrow[FGCRODR_OVERLAP_ROW_TILE];
-                    for(ir=0;ir<nrows;ir++)
-                        qrow[ir]=lis_fgcrodr_conj_scalar(qv[ir][i]);
-                    for(ic=0;ic<ncols;ic++)
-                    {
-                        LIS_SCALAR zval=zv[ic][i];
-                        for(ir=0;ir<nrows;ir++)
-                            sums[ic][ir]+=qrow[ir]*zval;
+                    for(ir = 0; ir < nrows; ir++)
+                        qrow[ir] = lis_fgcrodr_conj_scalar(qv[ir][i]);
+                    for(ic = 0; ic < ncols; ic++) {
+                        LIS_SCALAR zval = zv[ic][i];
+                        for(ir = 0; ir < nrows; ir++)
+                            sums[ic][ir] += qrow[ir] * zval;
                     }
                 }
             }
 
-            for(ic=0;ic<ncols;ic++)
-                for(ir=0;ir<nrows;ir++)
-                    f[row_offset+rbase+ir+(col_offset+cbase+ic)*ld]
-                        =sums[ic][ir];
+            for(ic = 0; ic < ncols; ic++)
+                for(ir = 0; ir < nrows; ir++)
+                    f[row_offset + rbase + ir + (col_offset + cbase + ic) * ld] = sums[ic][ir];
         }
     }
 #endif
@@ -2097,34 +1935,34 @@ lis_fgcrodr_flexible_overlap(
 static LIS_INT
 lis_fgcrodr_try_harmonic_build(
     LIS_SOLVER solver,
-    LIS_VECTOR *v,
-    LIS_VECTOR *z,
+    LIS_VECTOR* v,
+    LIS_VECTOR* z,
     LIS_INT jdim,
-    const LIS_SCALAR *hraw,
-    LIS_INT hld)
-{
+    const LIS_SCALAR* hraw,
+    LIS_INT hld
+) {
     LIS_FGCRODR_STATE state;
 
-    LIS_SCALAR *G = NULL;
-    LIS_SCALAR *F = NULL;
+    LIS_SCALAR* G = NULL;
+    LIS_SCALAR* F = NULL;
 
-    LIS_SCALAR *AP = NULL;
-    LIS_SCALAR *BP = NULL;
+    LIS_SCALAR* AP = NULL;
+    LIS_SCALAR* BP = NULL;
 
-    LIS_SCALAR *T = NULL;
-    LIS_SCALAR *TQR = NULL;
+    LIS_SCALAR* T = NULL;
+    LIS_SCALAR* TQR = NULL;
 
-    LIS_SCALAR *QW = NULL;
-    LIS_SCALAR *RW = NULL;
-    LIS_SCALAR *AINV = NULL;
+    LIS_SCALAR* QW = NULL;
+    LIS_SCALAR* RW = NULL;
+    LIS_SCALAR* AINV = NULL;
 
-    LIS_FGCRODR_EIG *eig = NULL;
+    LIS_FGCRODR_EIG* eig = NULL;
 
-    LIS_REAL *vr = NULL;
-    LIS_REAL *vi = NULL;
+    LIS_REAL* vr = NULL;
+    LIS_REAL* vi = NULL;
 
-    LIS_VECTOR *neww = NULL;
-    LIS_VECTOR *newz = NULL;
+    LIS_VECTOR* neww = NULL;
+    LIS_VECTOR* newz = NULL;
 
     LIS_SCALAR ag;
     LIS_SCALAR bg;
@@ -2148,308 +1986,266 @@ lis_fgcrodr_try_harmonic_build(
 
     LIS_INT err;
 
-
     if(
-        solver==NULL ||
-        v==NULL ||
-        z==NULL ||
-        hraw==NULL ||
-        jdim<=0 ||
-        hld<jdim+1 )
-    {
+        solver == NULL ||
+        v == NULL ||
+        z == NULL ||
+        hraw == NULL ||
+        jdim <= 0 ||
+        hld < jdim + 1
+    ) {
         return LIS_SUCCESS;
     }
-
 
     state =
         solver->fgcrodr_state;
 
-
     if(
-        state==NULL ||
+        state == NULL ||
         !state->update ||
         state->valid ||
-        state->target_dim<=0 )
-    {
+        state->target_dim <= 0
+    ) {
         return LIS_SUCCESS;
     }
 
-
     target =
-        solver->options[
-            LIS_OPTIONS_RESTART]
-        - 1;
+        solver->options[LIS_OPTIONS_RESTART] - 1;
 
-    if( target>state->target_dim )
+    if(target > state->target_dim)
         target = state->target_dim;
 
-    if( target>jdim )
+    if(target > jdim)
         target = jdim;
 
-
-    if( target<=0 )
+    if(target <= 0)
         return LIS_SUCCESS;
-
 
     psmall =
         jdim;
 
     qsmall =
-        jdim+1;
-
+        jdim + 1;
 
     G =
-        (LIS_SCALAR *)lis_malloc(
-            (size_t)qsmall
-            *(size_t)psmall
-            *sizeof(LIS_SCALAR),
-            "lis_fgcrodr_try_harmonic_build::G");
+        (LIS_SCALAR*)lis_malloc(
+            (size_t)qsmall * (size_t)psmall * sizeof(LIS_SCALAR),
+            "lis_fgcrodr_try_harmonic_build::G"
+        );
 
     F =
-        (LIS_SCALAR *)lis_malloc(
-            (size_t)qsmall
-            *(size_t)psmall
-            *sizeof(LIS_SCALAR),
-            "lis_fgcrodr_try_harmonic_build::F");
+        (LIS_SCALAR*)lis_malloc(
+            (size_t)qsmall * (size_t)psmall * sizeof(LIS_SCALAR),
+            "lis_fgcrodr_try_harmonic_build::F"
+        );
 
     AP =
-        (LIS_SCALAR *)lis_malloc(
-            (size_t)psmall
-            *(size_t)psmall
-            *sizeof(LIS_SCALAR),
-            "lis_fgcrodr_try_harmonic_build::AP");
+        (LIS_SCALAR*)lis_malloc(
+            (size_t)psmall * (size_t)psmall * sizeof(LIS_SCALAR),
+            "lis_fgcrodr_try_harmonic_build::AP"
+        );
 
     BP =
-        (LIS_SCALAR *)lis_malloc(
-            (size_t)psmall
-            *(size_t)psmall
-            *sizeof(LIS_SCALAR),
-            "lis_fgcrodr_try_harmonic_build::BP");
+        (LIS_SCALAR*)lis_malloc(
+            (size_t)psmall * (size_t)psmall * sizeof(LIS_SCALAR),
+            "lis_fgcrodr_try_harmonic_build::BP"
+        );
 
     T =
-        (LIS_SCALAR *)lis_malloc(
-            (size_t)psmall
-            *(size_t)psmall
-            *sizeof(LIS_SCALAR),
-            "lis_fgcrodr_try_harmonic_build::T");
+        (LIS_SCALAR*)lis_malloc(
+            (size_t)psmall * (size_t)psmall * sizeof(LIS_SCALAR),
+            "lis_fgcrodr_try_harmonic_build::T"
+        );
 
     TQR =
-        (LIS_SCALAR *)lis_malloc(
-            (size_t)psmall
-            *(size_t)psmall
-            *sizeof(LIS_SCALAR),
-            "lis_fgcrodr_try_harmonic_build::TQR");
+        (LIS_SCALAR*)lis_malloc(
+            (size_t)psmall * (size_t)psmall * sizeof(LIS_SCALAR),
+            "lis_fgcrodr_try_harmonic_build::TQR"
+        );
 
     QW =
-        (LIS_SCALAR *)lis_malloc(
-            (size_t)psmall
-            *(size_t)psmall
-            *sizeof(LIS_SCALAR),
-            "lis_fgcrodr_try_harmonic_build::QW");
+        (LIS_SCALAR*)lis_malloc(
+            (size_t)psmall * (size_t)psmall * sizeof(LIS_SCALAR),
+            "lis_fgcrodr_try_harmonic_build::QW"
+        );
 
     RW =
-        (LIS_SCALAR *)lis_malloc(
-            (size_t)psmall
-            *(size_t)psmall
-            *sizeof(LIS_SCALAR),
-            "lis_fgcrodr_try_harmonic_build::RW");
+        (LIS_SCALAR*)lis_malloc(
+            (size_t)psmall * (size_t)psmall * sizeof(LIS_SCALAR),
+            "lis_fgcrodr_try_harmonic_build::RW"
+        );
 
     AINV =
-        (LIS_SCALAR *)lis_malloc(
-            (size_t)psmall
-            *(size_t)psmall
-            *sizeof(LIS_SCALAR),
-            "lis_fgcrodr_try_harmonic_build::AINV");
+        (LIS_SCALAR*)lis_malloc(
+            (size_t)psmall * (size_t)psmall * sizeof(LIS_SCALAR),
+            "lis_fgcrodr_try_harmonic_build::AINV"
+        );
 
     eig =
-        (LIS_FGCRODR_EIG *)lis_malloc(
-            (size_t)psmall
-            *sizeof(*eig),
-            "lis_fgcrodr_try_harmonic_build::eig");
+        (LIS_FGCRODR_EIG*)lis_malloc(
+            (size_t)psmall * sizeof(*eig),
+            "lis_fgcrodr_try_harmonic_build::eig"
+        );
 
     vr =
-        (LIS_REAL *)lis_malloc(
-            (size_t)psmall
-            *sizeof(LIS_REAL),
-            "lis_fgcrodr_try_harmonic_build::vr");
+        (LIS_REAL*)lis_malloc(
+            (size_t)psmall * sizeof(LIS_REAL),
+            "lis_fgcrodr_try_harmonic_build::vr"
+        );
 
     vi =
-        (LIS_REAL *)lis_malloc(
-            (size_t)psmall
-            *sizeof(LIS_REAL),
-            "lis_fgcrodr_try_harmonic_build::vi");
+        (LIS_REAL*)lis_malloc(
+            (size_t)psmall * sizeof(LIS_REAL),
+            "lis_fgcrodr_try_harmonic_build::vi"
+        );
 
     neww =
-        (LIS_VECTOR *)lis_malloc(
-            (size_t)target
-            *sizeof(LIS_VECTOR),
-            "lis_fgcrodr_try_harmonic_build::neww");
+        (LIS_VECTOR*)lis_malloc(
+            (size_t)target * sizeof(LIS_VECTOR),
+            "lis_fgcrodr_try_harmonic_build::neww"
+        );
 
     newz =
-        (LIS_VECTOR *)lis_malloc(
-            (size_t)target
-            *sizeof(LIS_VECTOR),
-            "lis_fgcrodr_try_harmonic_build::newz");
+        (LIS_VECTOR*)lis_malloc(
+            (size_t)target * sizeof(LIS_VECTOR),
+            "lis_fgcrodr_try_harmonic_build::newz"
+        );
 
-
-    if( neww )
-    {
-        for(i=0;i<target;i++)
+    if(neww) {
+        for(i = 0; i < target; i++)
             neww[i] = NULL;
     }
 
-    if( newz )
-    {
-        for(i=0;i<target;i++)
+    if(newz) {
+        for(i = 0; i < target; i++)
             newz[i] = NULL;
     }
 
-
     if(
-        G==NULL ||
-        F==NULL ||
-        AP==NULL ||
-        BP==NULL ||
-        T==NULL ||
-        TQR==NULL ||
-        QW==NULL ||
-        RW==NULL ||
-        AINV==NULL ||
-        eig==NULL ||
-        vr==NULL ||
-        vi==NULL ||
-        neww==NULL ||
-        newz==NULL )
-    {
+        G == NULL ||
+        F == NULL ||
+        AP == NULL ||
+        BP == NULL ||
+        T == NULL ||
+        TQR == NULL ||
+        QW == NULL ||
+        RW == NULL ||
+        AINV == NULL ||
+        eig == NULL ||
+        vr == NULL ||
+        vi == NULL ||
+        neww == NULL ||
+        newz == NULL
+    ) {
         err =
             LIS_ERR_OUT_OF_MEMORY;
 
         goto cleanup;
     }
 
-
     memset(
         G,
         0,
-        (size_t)qsmall
-        *(size_t)psmall
-        *sizeof(LIS_SCALAR));
+        (size_t)qsmall * (size_t)psmall * sizeof(LIS_SCALAR)
+    );
 
     memset(
         F,
         0,
-        (size_t)qsmall
-        *(size_t)psmall
-        *sizeof(LIS_SCALAR));
-
+        (size_t)qsmall * (size_t)psmall * sizeof(LIS_SCALAR)
+    );
 
     /*
      * Unrotated flexible Arnoldi relation:
      *
      *     A Z_m = V_{m+1} Hbar_m
      */
-    for(c=0;c<psmall;c++)
-    {
-        for(r=0;r<qsmall;r++)
-        {
-            G[
-                r+c*qsmall] =
-                hraw[
-                    r+c*hld];
+    for(c = 0; c < psmall; c++) {
+        for(r = 0; r < qsmall; r++) {
+            G[r + c * qsmall] =
+                hraw[r + c * hld];
         }
     }
-
 
     /*
      * Flexible-domain overlap F = V_{m+1}^T Z_m.
      * Blocked serial kernel; MPI keeps the scalar collective path.
      */
-    err=lis_fgcrodr_flexible_overlap(
-        v,qsmall,z,psmall,F,qsmall,0,0);
+    err = lis_fgcrodr_flexible_overlap(
+        v, qsmall, z, psmall, F, qsmall, 0, 0
+    );
     if(err)
         goto cleanup;
-
 
     /*
      * AP = G^T G
      * BP = G^T F
      */
-    for(c=0;c<psmall;c++)
-    {
-        for(r=0;r<psmall;r++)
-        {
+    for(c = 0; c < psmall; c++) {
+        for(r = 0; r < psmall; r++) {
             ag =
                 0.0;
 
             bg =
                 0.0;
 
-
-            for(l=0;l<qsmall;l++)
-            {
+            for(l = 0; l < qsmall; l++) {
                 ag +=
                     lis_fgcrodr_conj_scalar(
-                        G[
-                            l+r*qsmall])
-                    *G[
-                        l+c*qsmall];
+                        G[l + r * qsmall]
+                    ) *
+                    G[l + c * qsmall];
 
                 bg +=
                     lis_fgcrodr_conj_scalar(
-                        G[
-                            l+r*qsmall])
-                    *F[
-                        l+c*qsmall];
+                        G[l + r * qsmall]
+                    ) *
+                    F[l + c * qsmall];
             }
 
-
-            AP[
-                r+c*psmall] =
+            AP[r + c * psmall] =
                 ag;
 
-            BP[
-                r+c*psmall] =
+            BP[r + c * psmall] =
                 bg;
         }
     }
 
-
     if(
         !lis_fgcrodr_dense_finite(
             psmall,
-            AP)
-        ||
+            AP
+        ) ||
         !lis_fgcrodr_dense_finite(
             psmall,
-            BP) )
-    {
+            BP
+        )
+    ) {
         err =
             LIS_SUCCESS;
 
         goto cleanup;
     }
 
-
     memcpy(
         AINV,
         AP,
-        (size_t)psmall
-        *(size_t)psmall
-        *sizeof(LIS_SCALAR));
-
+        (size_t)psmall * (size_t)psmall * sizeof(LIS_SCALAR)
+    );
 
     err =
         lis_array_ge(
             psmall,
-            AINV);
+            AINV
+        );
 
     if(
-        err
-        ||
+        err ||
         !lis_fgcrodr_dense_finite(
             psmall,
-            AINV) )
-    {
+            AINV
+        )
+    ) {
         /*
          * Harmonic selection is optional.  The caller will fall back
          * to the already verified Stage-2B candidate selection.
@@ -2460,55 +2256,42 @@ lis_fgcrodr_try_harmonic_build(
         goto cleanup;
     }
 
-
     /*
      * T = AP^-1 BP
      */
-    for(c=0;c<psmall;c++)
-    {
-        for(r=0;r<psmall;r++)
-        {
+    for(c = 0; c < psmall; c++) {
+        for(r = 0; r < psmall; r++) {
             s =
                 0.0;
 
-
-            for(l=0;l<psmall;l++)
-            {
+            for(l = 0; l < psmall; l++) {
                 s +=
-                    AINV[
-                        r+l*psmall]
-                    *BP[
-                        l+c*psmall];
+                    AINV[r + l * psmall] * BP[l + c * psmall];
             }
 
-
-            T[
-                r+c*psmall] =
+            T[r + c * psmall] =
                 s;
         }
     }
 
-
     if(
         !lis_fgcrodr_dense_finite(
             psmall,
-            T) )
-    {
+            T
+        )
+    ) {
         err =
             LIS_SUCCESS;
 
         goto cleanup;
     }
 
-
 #ifdef _COMPLEX
     memcpy(
         TQR,
         T,
-        (size_t)psmall
-        *(size_t)psmall
-        *sizeof(LIS_SCALAR));
-
+        (size_t)psmall * (size_t)psmall * sizeof(LIS_SCALAR)
+    );
 
     /*
      * General complex harmonic eigensystem.
@@ -2527,48 +2310,45 @@ lis_fgcrodr_try_harmonic_build(
             RW,
             QW,
             &qriter,
-            &qrerr);
+            &qrerr
+        );
 
-    if( err )
-    {
-        if( err==LIS_ERR_OUT_OF_MEMORY )
+    if(err) {
+        if(err == LIS_ERR_OUT_OF_MEMORY)
             goto cleanup;
 
         err = LIS_SUCCESS;
         goto cleanup;
     }
 
-
     if(
         !lis_fgcrodr_dense_finite(
             psmall,
-            TQR)
-        ||
+            TQR
+        ) ||
         !lis_fgcrodr_dense_finite(
             psmall,
-            QW) )
-    {
+            QW
+        )
+    ) {
         err = LIS_SUCCESS;
         goto cleanup;
     }
 
-
     lis_fgcrodr_sort_complex_eigenpairs(
         psmall,
         RW,
-        QW);
+        QW
+    );
 
     neig = psmall;
-
 
 #else
     memcpy(
         TQR,
         T,
-        (size_t)psmall
-        *(size_t)psmall
-        *sizeof(LIS_SCALAR));
-
+        (size_t)psmall * (size_t)psmall * sizeof(LIS_SCALAR)
+    );
 
     /*
      * Harmonic recycle extraction is optional.  Bound the
@@ -2586,109 +2366,98 @@ lis_fgcrodr_try_harmonic_build(
             RW,
             qriter,
             &qriter,
-            &qrerr);
+            &qrerr
+        );
 
-    if( err )
-    {
+    if(err) {
         err =
             LIS_SUCCESS;
 
         goto cleanup;
     }
 
-
     (void)qriter;
     (void)qrerr;
-
 
     err =
         lis_fgcrodr_extract_eigs(
             psmall,
             TQR,
             eig,
-            &neig);
+            &neig
+        );
 
-    if( err )
-    {
+    if(err) {
         err =
             LIS_SUCCESS;
 
         goto cleanup;
     }
 
-
 #endif
 
-    for(i=0;i<target;i++)
-    {
+    for(i = 0; i < target; i++) {
         err =
             lis_vector_duplicate(
                 solver->A,
-                &neww[i]);
+                &neww[i]
+            );
 
-        if( err )
+        if(err)
             goto cleanup;
 
-
         err =
             lis_vector_duplicate(
                 solver->A,
-                &newz[i]);
+                &newz[i]
+            );
 
-        if( err )
+        if(err)
             goto cleanup;
     }
-
 
 #ifdef _COMPLEX
     nsel = 0;
 
-
     for(
-        eidx=0;
-        eidx<neig && nsel<target;
-        eidx++ )
-    {
+        eidx = 0;
+        eidx < neig && nsel < target;
+        eidx++) {
         err =
             lis_fgcrodr_build_harmonic_vector(
                 v,
                 z,
                 jdim,
-                &QW[eidx*psmall],
+                &QW[eidx * psmall],
                 neww[nsel],
-                newz[nsel]);
+                newz[nsel]
+            );
 
-        if( err )
-        {
-            if( err==LIS_ERR_OUT_OF_MEMORY )
+        if(err) {
+            if(err == LIS_ERR_OUT_OF_MEMORY)
                 goto cleanup;
 
             err = LIS_SUCCESS;
             continue;
         }
 
-
         nsel++;
     }
-
 
 #else
     nsel =
         0;
 
-
     for(
-        eidx=0;
-        eidx<neig && nsel<target;
-        eidx++ )
-    {
+        eidx = 0;
+        eidx < neig && nsel < target;
+        eidx++) {
         if(
             eig[eidx].pair &&
-            nsel+2>target )
-        {
+            nsel + 2 > target
+        ) {
             continue;
         }
-
 
         err =
             lis_fgcrodr_inverse_eigenvector(
@@ -2697,23 +2466,20 @@ lis_fgcrodr_try_harmonic_build(
                 eig[eidx].lr,
                 eig[eidx].li,
                 vr,
-                vi);
+                vi
+            );
 
-
-        if( err==LIS_ERR_OUT_OF_MEMORY )
+        if(err == LIS_ERR_OUT_OF_MEMORY)
             goto cleanup;
 
-        if( err )
-        {
+        if(err) {
             err =
                 LIS_SUCCESS;
 
             continue;
         }
 
-
-        if( eig[eidx].pair )
-        {
+        if(eig[eidx].pair) {
             err =
                 lis_fgcrodr_build_harmonic_vector(
                     v,
@@ -2721,14 +2487,14 @@ lis_fgcrodr_try_harmonic_build(
                     jdim,
                     vr,
                     neww[nsel],
-                    newz[nsel]);
+                    newz[nsel]
+                );
 
-            if( err )
-            {
+            if(err) {
                 if(
-                    err==
-                    LIS_ERR_OUT_OF_MEMORY )
-                {
+                    err ==
+                    LIS_ERR_OUT_OF_MEMORY
+                ) {
                     goto cleanup;
                 }
 
@@ -2737,7 +2503,6 @@ lis_fgcrodr_try_harmonic_build(
 
                 continue;
             }
-
 
             err =
                 lis_fgcrodr_build_harmonic_vector(
@@ -2745,15 +2510,15 @@ lis_fgcrodr_try_harmonic_build(
                     z,
                     jdim,
                     vi,
-                    neww[nsel+1],
-                    newz[nsel+1]);
+                    neww[nsel + 1],
+                    newz[nsel + 1]
+                );
 
-            if( err )
-            {
+            if(err) {
                 if(
-                    err==
-                    LIS_ERR_OUT_OF_MEMORY )
-                {
+                    err ==
+                    LIS_ERR_OUT_OF_MEMORY
+                ) {
                     goto cleanup;
                 }
 
@@ -2763,12 +2528,10 @@ lis_fgcrodr_try_harmonic_build(
                 continue;
             }
 
-
             nsel +=
                 2;
         }
-        else
-        {
+        else {
             err =
                 lis_fgcrodr_build_harmonic_vector(
                     v,
@@ -2776,14 +2539,14 @@ lis_fgcrodr_try_harmonic_build(
                     jdim,
                     vr,
                     neww[nsel],
-                    newz[nsel]);
+                    newz[nsel]
+                );
 
-            if( err )
-            {
+            if(err) {
                 if(
-                    err==
-                    LIS_ERR_OUT_OF_MEMORY )
-                {
+                    err ==
+                    LIS_ERR_OUT_OF_MEMORY
+                ) {
                     goto cleanup;
                 }
 
@@ -2793,11 +2556,9 @@ lis_fgcrodr_try_harmonic_build(
                 continue;
             }
 
-
             nsel++;
         }
     }
-
 
 #endif
 
@@ -2808,61 +2569,53 @@ lis_fgcrodr_try_harmonic_build(
      * cannot be filled because only complex pairs remain, retain the
      * proven Stage-2B fallback.
      */
-    if( nsel!=target )
-    {
+    if(nsel != target) {
         err =
             LIS_SUCCESS;
 
         goto cleanup;
     }
 
-
     err =
         lis_fgcrodr_install_recycle(
             solver,
             neww,
             newz,
-            nsel);
+            nsel
+        );
 
-    if( err )
+    if(err)
         goto cleanup;
-
 
     state =
         solver->fgcrodr_state;
 
-
     if(
-        state!=NULL &&
+        state != NULL &&
         state->valid &&
-        state->dim>0 )
-    {
+        state->dim > 0
+    ) {
     }
-
 
 cleanup:
 
-    if( neww )
-    {
-        for(i=0;i<target;i++)
-        {
-            if( neww[i] )
+    if(neww) {
+        for(i = 0; i < target; i++) {
+            if(neww[i])
                 lis_vector_destroy(
-                    neww[i]);
+                    neww[i]
+                );
         }
     }
 
-
-    if( newz )
-    {
-        for(i=0;i<target;i++)
-        {
-            if( newz[i] )
+    if(newz) {
+        for(i = 0; i < target; i++) {
+            if(newz[i])
                 lis_vector_destroy(
-                    newz[i]);
+                    newz[i]
+                );
         }
     }
-
 
     lis_free(neww);
     lis_free(newz);
@@ -2885,7 +2638,6 @@ cleanup:
     lis_free(vr);
     lis_free(vi);
 
-
     return err;
 }
 
@@ -2894,10 +2646,10 @@ cleanup:
 static LIS_INT
 lis_fgcrodr_install_recycle(
     LIS_SOLVER solver,
-    LIS_VECTOR *v,
-    LIS_VECTOR *z,
-    LIS_INT jdim)
-{
+    LIS_VECTOR* v,
+    LIS_VECTOR* z,
+    LIS_INT jdim
+) {
     LIS_FGCRODR_STATE state;
 
     LIS_INT err;
@@ -2912,38 +2664,32 @@ lis_fgcrodr_install_recycle(
 
     LIS_REAL nrm;
 
-
     if(
-        solver==NULL ||
-        v==NULL ||
-        z==NULL ||
-        jdim<0 )
-    {
+        solver == NULL ||
+        v == NULL ||
+        z == NULL ||
+        jdim < 0
+    ) {
         LIS_SETERR(
             LIS_ERR_ILL_ARG,
-            "invalid FGCRO-DR recycle install arguments\n");
+            "invalid FGCRO-DR recycle install arguments\n"
+        );
 
         return LIS_ERR_ILL_ARG;
     }
 
-
     state =
         solver->fgcrodr_state;
 
-
-    if( state==NULL )
+    if(state == NULL)
         return LIS_SUCCESS;
-
-
-
 
     /*
      * update=false means that the current solve is not allowed to
      * create or replace the persistent recycle space.
      */
-    if( !state->update )
+    if(!state->update)
         return LIS_SUCCESS;
-
 
     /*
      * Installation is only allowed when no persistent recycle space
@@ -2952,63 +2698,56 @@ lis_fgcrodr_install_recycle(
      */
     if(
         state->valid &&
-        state->dim>0 )
-    {
+        state->dim > 0
+    ) {
         return LIS_SUCCESS;
     }
-
 
     if(
-        state->target_dim<=0 ||
-        jdim<=0 )
-    {
+        state->target_dim <= 0 ||
+        jdim <= 0
+    ) {
         return LIS_SUCCESS;
     }
-
 
     /*
      * Reserve at least one Arnoldi direction outside the requested
      * recycle space, matching the existing GCRO-DR dimensional rule.
      */
     target =
-        solver->options[LIS_OPTIONS_RESTART]-1;
+        solver->options[LIS_OPTIONS_RESTART] - 1;
 
-    if( target>state->target_dim )
+    if(target > state->target_dim)
         target = state->target_dim;
 
-    if( target>jdim )
+    if(target > jdim)
         target = jdim;
 
-
-    if( target<=0 )
+    if(target <= 0)
         return LIS_SUCCESS;
-
 
     err =
         lis_fgcrodr_ensure_recycle_vectors(
             solver,
-            target);
+            target
+        );
 
-    if( err )
+    if(err)
         return err;
-
 
     state =
         solver->fgcrodr_state;
 
-
     keep = 0;
-
 
     /*
      * Install the supplied candidate pairs.  They may come from the
      * harmonic-Ritz selector or from the provisional fallback.
      */
     for(
-        candidate=0;
-        candidate<jdim && keep<target;
-        candidate++ )
-    {
+        candidate = 0;
+        candidate < jdim && keep < target;
+        candidate++) {
         /*
          * W is retained as the corresponding Arnoldi-space
          * representation.
@@ -3019,20 +2758,20 @@ lis_fgcrodr_install_recycle(
         err =
             lis_vector_copy(
                 v[candidate],
-                state->w[keep]);
+                state->w[keep]
+            );
 
-        if( err )
+        if(err)
             goto fail;
-
 
         err =
             lis_vector_copy(
                 z[candidate],
-                state->z[keep]);
+                state->z[keep]
+            );
 
-        if( err )
+        if(err)
             goto fail;
-
 
         /*
          * Start with the exact operator image.
@@ -3042,9 +2781,9 @@ lis_fgcrodr_install_recycle(
         err = lis_matvec(
             solver->A,
             state->z[keep],
-            state->c[keep]);
+            state->c[keep]
+        );
         if(err) goto fail;
-
 
         /*
          * Two-pass modified Gram-Schmidt.
@@ -3059,87 +2798,75 @@ lis_fgcrodr_install_recycle(
          * W receives the same small-space transformation but is
          * never used to reconstruct Z.
          */
-        for(pass=0;pass<2;pass++)
-        {
-            for(j=0;j<keep;j++)
-            {
+        for(pass = 0; pass < 2; pass++) {
+            for(j = 0; j < keep; j++) {
                 lis_vector_dot(
                     state->c[keep],
                     state->c[j],
-                    &alpha);
-
+                    &alpha
+                );
 
                 lis_vector_axpy(
                     -alpha,
                     state->c[j],
-                    state->c[keep]);
-
+                    state->c[keep]
+                );
 
                 lis_vector_axpy(
                     -alpha,
                     state->z[j],
-                    state->z[keep]);
-
+                    state->z[keep]
+                );
 
                 lis_vector_axpy(
                     -alpha,
                     state->w[j],
-                    state->w[keep]);
+                    state->w[keep]
+                );
             }
         }
 
-
         lis_vector_nrm2(
             state->c[keep],
-            &nrm);
-
+            &nrm
+        );
 
         /*
          * Drop rank-deficient candidates rather than poisoning the
          * persistent space.
          */
         if(
-            nrm<=FGCRODR_BUILD_TINY ||
-            nrm!=nrm )
-        {
-
+            nrm <= FGCRODR_BUILD_TINY ||
+            nrm != nrm
+        ) {
             continue;
         }
 
+        lis_vector_scale(
+            1.0 / nrm,
+            state->c[keep]
+        );
 
         lis_vector_scale(
-            1.0/nrm,
-            state->c[keep]);
-
-
-        lis_vector_scale(
-            1.0/nrm,
-            state->z[keep]);
-
+            1.0 / nrm,
+            state->z[keep]
+        );
 
         lis_vector_scale(
-            1.0/nrm,
-            state->w[keep]);
-
+            1.0 / nrm,
+            state->w[keep]
+        );
 
         keep++;
-
     }
-
-
-
 
     state->dim =
         keep;
 
     state->valid =
-        (keep>0)
-        ? LIS_TRUE
-        : LIS_FALSE;
+        (keep > 0) ? LIS_TRUE : LIS_FALSE;
 
-
-    if( keep>0 )
-    {
+    if(keep > 0) {
         state->matrix =
             solver->A;
 
@@ -3150,9 +2877,7 @@ lis_fgcrodr_install_recycle(
             solver->A->value_generation;
     }
 
-
-    if( keep>0 )
-    {
+    if(keep > 0) {
         state->last_action =
             LIS_FGCRODR_RECYCLE_BUILD;
 
@@ -3170,8 +2895,7 @@ lis_fgcrodr_install_recycle(
         state->quality_min =
             1.0;
     }
-    else
-    {
+    else {
         state->last_action =
             LIS_FGCRODR_RECYCLE_REJECT;
 
@@ -3184,14 +2908,13 @@ lis_fgcrodr_install_recycle(
             0.0;
     }
 
-
     return LIS_SUCCESS;
-
 
 fail:
 
     lis_fgcrodr_vectors_destroy(
-        state);
+        state
+    );
 
     state->last_action =
         LIS_FGCRODR_RECYCLE_REJECT;
@@ -3200,10 +2923,6 @@ fail:
 
     return err;
 }
-
-
-
-
 
 /*
  * Build one harmonic candidate from the augmented flexible domain basis
@@ -3216,106 +2935,102 @@ fail:
 static LIS_INT
 lis_fgcrodr_build_augmented_vector(
     LIS_FGCRODR_STATE state,
-    LIS_VECTOR *v,
-    LIS_VECTOR *z,
+    LIS_VECTOR* v,
+    LIS_VECTOR* z,
     LIS_INT jdim,
     LIS_INT oldk,
-    const LIS_SCALAR *coef,
+    const LIS_SCALAR* coef,
     LIS_VECTOR wout,
-    LIS_VECTOR zout)
-{
+    LIS_VECTOR zout
+) {
     LIS_INT i;
     LIS_INT err;
 
     LIS_REAL nrm;
 
+    err =
+        lis_vector_set_all(
+            0.0,
+            wout
+        );
+
+    if(err)
+        return err;
 
     err =
         lis_vector_set_all(
             0.0,
-            wout);
+            zout
+        );
 
-    if( err )
+    if(err)
         return err;
-
-
-    err =
-        lis_vector_set_all(
-            0.0,
-            zout);
-
-    if( err )
-        return err;
-
 
     /*
      * Persistent part.
      */
-    for(i=0;i<oldk;i++)
-    {
+    for(i = 0; i < oldk; i++) {
         err =
             lis_vector_axpy(
                 (LIS_SCALAR)coef[i],
                 state->w[i],
-                wout);
+                wout
+            );
 
-        if( err )
+        if(err)
             return err;
-
 
         err =
             lis_vector_axpy(
                 (LIS_SCALAR)coef[i],
                 state->z[i],
-                zout);
+                zout
+            );
 
-        if( err )
+        if(err)
             return err;
     }
-
 
     /*
      * Current flexible Krylov part.
      */
-    for(i=0;i<jdim;i++)
-    {
+    for(i = 0; i < jdim; i++) {
         err =
             lis_vector_axpy(
-                (LIS_SCALAR)coef[oldk+i],
+                (LIS_SCALAR)coef[oldk + i],
                 v[i],
-                wout);
+                wout
+            );
 
-        if( err )
+        if(err)
             return err;
 
-
         err =
             lis_vector_axpy(
-                (LIS_SCALAR)coef[oldk+i],
+                (LIS_SCALAR)coef[oldk + i],
                 z[i],
-                zout);
+                zout
+            );
 
-        if( err )
+        if(err)
             return err;
     }
-
 
     err =
         lis_vector_nrm2(
             zout,
-            &nrm);
+            &nrm
+        );
 
-    if( err )
+    if(err)
         return err;
 
-
     if(
-        nrm<=FGCRODR_BUILD_TINY ||
-        nrm!=nrm )
-    {
+        nrm <= FGCRODR_BUILD_TINY ||
+        nrm != nrm
+    ) {
         return LIS_BREAKDOWN;
     }
-
 
     return LIS_SUCCESS;
 }
@@ -3330,14 +3045,14 @@ lis_fgcrodr_build_augmented_vector(
 static LIS_INT
 lis_fgcrodr_replace_recycle_basis(
     LIS_SOLVER solver,
-    LIS_VECTOR *neww,
-    LIS_VECTOR *newz,
+    LIS_VECTOR* neww,
+    LIS_VECTOR* newz,
     LIS_INT nsel,
     LIS_INT count_update,
     LIS_INT action,
     LIS_REAL quality,
-    LIS_REAL quality_min)
-{
+    LIS_REAL quality_min
+) {
     LIS_FGCRODR_STATE oldstate;
     LIS_FGCRODR_STATE trial;
 
@@ -3348,54 +3063,46 @@ lis_fgcrodr_replace_recycle_basis(
 
     LIS_INT err;
 
-
     oldstate =
         solver->fgcrodr_state;
 
-
     saved_cross_action =
-        oldstate
-        ? oldstate->cross_action
-        : LIS_FGCRODR_RECYCLE_NONE;
+        oldstate ? oldstate->cross_action : LIS_FGCRODR_RECYCLE_NONE;
 
     saved_quality =
-        oldstate
-        ? oldstate->quality
-        : 0.0;
+        oldstate ? oldstate->quality : 0.0;
 
     saved_quality_min =
-        oldstate
-        ? oldstate->quality_min
-        : 0.0;
-
+        oldstate ? oldstate->quality_min : 0.0;
 
     if(
-        oldstate==NULL ||
-        nsel<=0 )
-    {
+        oldstate == NULL ||
+        nsel <= 0
+    ) {
         return LIS_SUCCESS;
     }
-
 
     trial =
         (LIS_FGCRODR_STATE)lis_malloc(
             sizeof(
-                struct LIS_FGCRODR_STATE_STRUCT),
-            "lis_fgcrodr_replace_recycle_basis::trial");
+                struct LIS_FGCRODR_STATE_STRUCT
+            ),
+            "lis_fgcrodr_replace_recycle_basis::trial"
+        );
 
-    if( trial==NULL )
-    {
+    if(trial == NULL) {
         LIS_SETERR_MEM(
             sizeof(
-                struct LIS_FGCRODR_STATE_STRUCT));
+                struct LIS_FGCRODR_STATE_STRUCT
+            )
+        );
 
         return LIS_ERR_OUT_OF_MEMORY;
     }
 
-
     lis_fgcrodr_state_defaults(
-        trial);
-
+        trial
+    );
 
     /*
      * Preserve user configuration in the trial installer.
@@ -3412,37 +3119,34 @@ lis_fgcrodr_replace_recycle_basis(
     trial->update =
         oldstate->update;
 
-
     /*
      * Install candidates into an isolated state.
      */
     solver->fgcrodr_state =
         trial;
 
-
     err =
         lis_fgcrodr_install_recycle(
             solver,
             neww,
             newz,
-            nsel);
-
+            nsel
+        );
 
     solver->fgcrodr_state =
         oldstate;
 
-
-    if( err )
-    {
+    if(err) {
         lis_fgcrodr_vectors_destroy(
-            trial);
+            trial
+        );
 
         lis_free(
-            trial);
+            trial
+        );
 
         return err;
     }
-
 
     /*
      * A failed/rank-deficient harmonic candidate is nonfatal.
@@ -3450,17 +3154,18 @@ lis_fgcrodr_replace_recycle_basis(
      */
     if(
         !trial->valid ||
-        trial->dim<=0 )
-    {
+        trial->dim <= 0
+    ) {
         lis_fgcrodr_vectors_destroy(
-            trial);
+            trial
+        );
 
         lis_free(
-            trial);
+            trial
+        );
 
         return LIS_SUCCESS;
     }
-
 
     /*
      * Commit atomically.
@@ -3469,8 +3174,8 @@ lis_fgcrodr_replace_recycle_basis(
      * and lifetime counters intact.
      */
     lis_fgcrodr_vectors_destroy(
-        oldstate);
-
+        oldstate
+    );
 
     oldstate->w =
         trial->w;
@@ -3490,7 +3195,6 @@ lis_fgcrodr_replace_recycle_basis(
     oldstate->valid =
         trial->valid;
 
-
     oldstate->matrix =
         trial->matrix;
 
@@ -3500,16 +3204,14 @@ lis_fgcrodr_replace_recycle_basis(
     oldstate->value_generation =
         trial->value_generation;
 
-
     /*
      * Preserve cross-system diagnostics across same-solve harmonic
      * replacements.  For ordinary same-generation updates use the
      * diagnostics supplied by the caller.
      */
     if(
-        saved_cross_action
-        !=LIS_FGCRODR_RECYCLE_NONE )
-    {
+        saved_cross_action != LIS_FGCRODR_RECYCLE_NONE
+    ) {
         oldstate->quality =
             saved_quality;
 
@@ -3522,8 +3224,7 @@ lis_fgcrodr_replace_recycle_basis(
         oldstate->cross_action =
             saved_cross_action;
     }
-    else
-    {
+    else {
         oldstate->quality =
             quality;
 
@@ -3537,10 +3238,8 @@ lis_fgcrodr_replace_recycle_basis(
             LIS_FGCRODR_RECYCLE_NONE;
     }
 
-
-    if( count_update )
+    if(count_update)
         oldstate->updates++;
-
 
     /*
      * Detach vectors before freeing the temporary state.
@@ -3553,35 +3252,31 @@ lis_fgcrodr_replace_recycle_basis(
     trial->alloc = 0;
     trial->valid = LIS_FALSE;
 
-
     lis_free(
-        trial);
-
+        trial
+    );
 
     return LIS_SUCCESS;
 }
 
-
-
 static LIS_INT
 lis_fgcrodr_commit_recycle_update(
     LIS_SOLVER solver,
-    LIS_VECTOR *neww,
-    LIS_VECTOR *newz,
-    LIS_INT nsel)
-{
-    return
-        lis_fgcrodr_replace_recycle_basis(
-            solver,
-            neww,
-            newz,
-            nsel,
-            LIS_TRUE,
-            LIS_FGCRODR_RECYCLE_KEEP,
-            1.0,
-            1.0);
+    LIS_VECTOR* neww,
+    LIS_VECTOR* newz,
+    LIS_INT nsel
+) {
+    return lis_fgcrodr_replace_recycle_basis(
+        solver,
+        neww,
+        newz,
+        nsel,
+        LIS_TRUE,
+        LIS_FGCRODR_RECYCLE_KEEP,
+        1.0,
+        1.0
+    );
 }
-
 
 /*
  * Augmented harmonic Ritz UPDATE.
@@ -3618,38 +3313,38 @@ lis_fgcrodr_commit_recycle_update(
 static LIS_INT
 lis_fgcrodr_try_harmonic_update(
     LIS_SOLVER solver,
-    LIS_VECTOR *v,
-    LIS_VECTOR *z,
+    LIS_VECTOR* v,
+    LIS_VECTOR* z,
     LIS_INT jdim,
-    const LIS_SCALAR *hraw,
+    const LIS_SCALAR* hraw,
     LIS_INT hld,
-    const LIS_SCALAR *bcoef,
-    LIS_INT bld)
-{
+    const LIS_SCALAR* bcoef,
+    LIS_INT bld
+) {
     LIS_FGCRODR_STATE state;
 
-    LIS_SCALAR *G = NULL;
-    LIS_SCALAR *F = NULL;
+    LIS_SCALAR* G = NULL;
+    LIS_SCALAR* F = NULL;
 
-    LIS_SCALAR *AP = NULL;
-    LIS_SCALAR *BP = NULL;
+    LIS_SCALAR* AP = NULL;
+    LIS_SCALAR* BP = NULL;
 
-    LIS_SCALAR *T = NULL;
-    LIS_SCALAR *TQR = NULL;
+    LIS_SCALAR* T = NULL;
+    LIS_SCALAR* TQR = NULL;
 
-    LIS_SCALAR *QW = NULL;
-    LIS_SCALAR *RW = NULL;
-    LIS_SCALAR *AINV = NULL;
+    LIS_SCALAR* QW = NULL;
+    LIS_SCALAR* RW = NULL;
+    LIS_SCALAR* AINV = NULL;
 
-    LIS_FGCRODR_EIG *eig = NULL;
+    LIS_FGCRODR_EIG* eig = NULL;
 
-    LIS_REAL *vr = NULL;
-    LIS_REAL *vi = NULL;
+    LIS_REAL* vr = NULL;
+    LIS_REAL* vi = NULL;
 
-    LIS_VECTOR *neww = NULL;
-    LIS_VECTOR *newz = NULL;
-    LIS_VECTOR *overlap_q = NULL;
-    LIS_VECTOR *overlap_z = NULL;
+    LIS_VECTOR* neww = NULL;
+    LIS_VECTOR* newz = NULL;
+    LIS_VECTOR* overlap_q = NULL;
+    LIS_VECTOR* overlap_z = NULL;
 
     LIS_SCALAR ag;
     LIS_SCALAR bg;
@@ -3675,229 +3370,197 @@ lis_fgcrodr_try_harmonic_update(
 
     LIS_INT err;
 
-
     if(
-        solver==NULL ||
-        v==NULL ||
-        z==NULL ||
-        hraw==NULL ||
-        bcoef==NULL ||
-        jdim<=0 )
-    {
+        solver == NULL ||
+        v == NULL ||
+        z == NULL ||
+        hraw == NULL ||
+        bcoef == NULL ||
+        jdim <= 0
+    ) {
         return LIS_SUCCESS;
     }
-
 
     state =
         solver->fgcrodr_state;
 
-
     if(
-        state==NULL ||
+        state == NULL ||
         !state->update ||
         !state->valid ||
-        state->dim<=0 )
-    {
+        state->dim <= 0
+    ) {
         return LIS_SUCCESS;
     }
-
 
     oldk =
         state->dim;
 
-
     if(
-        bld<oldk ||
-        hld<jdim+1 )
-    {
+        bld < oldk ||
+        hld < jdim + 1
+    ) {
         return LIS_SUCCESS;
     }
 
-
     target =
-        solver->options[
-            LIS_OPTIONS_RESTART]
-        - 1;
+        solver->options[LIS_OPTIONS_RESTART] - 1;
 
-    if( target>state->target_dim )
+    if(target > state->target_dim)
         target = state->target_dim;
-
 
     /*
      * The update should preserve a useful nonzero recycle rank.
      */
-    if( target<=0 )
+    if(target <= 0)
         return LIS_SUCCESS;
 
-
     psmall =
-        oldk+jdim;
+        oldk + jdim;
 
     qsmall =
-        oldk+jdim+1;
+        oldk + jdim + 1;
 
-
-    if( target>psmall )
+    if(target > psmall)
         target = psmall;
 
-
     G =
-        (LIS_SCALAR *)lis_malloc(
-            (size_t)qsmall
-            *(size_t)psmall
-            *sizeof(LIS_SCALAR),
-            "lis_fgcrodr_try_harmonic_update::G");
+        (LIS_SCALAR*)lis_malloc(
+            (size_t)qsmall * (size_t)psmall * sizeof(LIS_SCALAR),
+            "lis_fgcrodr_try_harmonic_update::G"
+        );
 
     F =
-        (LIS_SCALAR *)lis_malloc(
-            (size_t)qsmall
-            *(size_t)psmall
-            *sizeof(LIS_SCALAR),
-            "lis_fgcrodr_try_harmonic_update::F");
+        (LIS_SCALAR*)lis_malloc(
+            (size_t)qsmall * (size_t)psmall * sizeof(LIS_SCALAR),
+            "lis_fgcrodr_try_harmonic_update::F"
+        );
 
     AP =
-        (LIS_SCALAR *)lis_malloc(
-            (size_t)psmall
-            *(size_t)psmall
-            *sizeof(LIS_SCALAR),
-            "lis_fgcrodr_try_harmonic_update::AP");
+        (LIS_SCALAR*)lis_malloc(
+            (size_t)psmall * (size_t)psmall * sizeof(LIS_SCALAR),
+            "lis_fgcrodr_try_harmonic_update::AP"
+        );
 
     BP =
-        (LIS_SCALAR *)lis_malloc(
-            (size_t)psmall
-            *(size_t)psmall
-            *sizeof(LIS_SCALAR),
-            "lis_fgcrodr_try_harmonic_update::BP");
+        (LIS_SCALAR*)lis_malloc(
+            (size_t)psmall * (size_t)psmall * sizeof(LIS_SCALAR),
+            "lis_fgcrodr_try_harmonic_update::BP"
+        );
 
     T =
-        (LIS_SCALAR *)lis_malloc(
-            (size_t)psmall
-            *(size_t)psmall
-            *sizeof(LIS_SCALAR),
-            "lis_fgcrodr_try_harmonic_update::T");
+        (LIS_SCALAR*)lis_malloc(
+            (size_t)psmall * (size_t)psmall * sizeof(LIS_SCALAR),
+            "lis_fgcrodr_try_harmonic_update::T"
+        );
 
     TQR =
-        (LIS_SCALAR *)lis_malloc(
-            (size_t)psmall
-            *(size_t)psmall
-            *sizeof(LIS_SCALAR),
-            "lis_fgcrodr_try_harmonic_update::TQR");
+        (LIS_SCALAR*)lis_malloc(
+            (size_t)psmall * (size_t)psmall * sizeof(LIS_SCALAR),
+            "lis_fgcrodr_try_harmonic_update::TQR"
+        );
 
     QW =
-        (LIS_SCALAR *)lis_malloc(
-            (size_t)psmall
-            *(size_t)psmall
-            *sizeof(LIS_SCALAR),
-            "lis_fgcrodr_try_harmonic_update::QW");
+        (LIS_SCALAR*)lis_malloc(
+            (size_t)psmall * (size_t)psmall * sizeof(LIS_SCALAR),
+            "lis_fgcrodr_try_harmonic_update::QW"
+        );
 
     RW =
-        (LIS_SCALAR *)lis_malloc(
-            (size_t)psmall
-            *(size_t)psmall
-            *sizeof(LIS_SCALAR),
-            "lis_fgcrodr_try_harmonic_update::RW");
+        (LIS_SCALAR*)lis_malloc(
+            (size_t)psmall * (size_t)psmall * sizeof(LIS_SCALAR),
+            "lis_fgcrodr_try_harmonic_update::RW"
+        );
 
     AINV =
-        (LIS_SCALAR *)lis_malloc(
-            (size_t)psmall
-            *(size_t)psmall
-            *sizeof(LIS_SCALAR),
-            "lis_fgcrodr_try_harmonic_update::AINV");
+        (LIS_SCALAR*)lis_malloc(
+            (size_t)psmall * (size_t)psmall * sizeof(LIS_SCALAR),
+            "lis_fgcrodr_try_harmonic_update::AINV"
+        );
 
     eig =
-        (LIS_FGCRODR_EIG *)lis_malloc(
-            (size_t)psmall
-            *sizeof(*eig),
-            "lis_fgcrodr_try_harmonic_update::eig");
+        (LIS_FGCRODR_EIG*)lis_malloc(
+            (size_t)psmall * sizeof(*eig),
+            "lis_fgcrodr_try_harmonic_update::eig"
+        );
 
     vr =
-        (LIS_REAL *)lis_malloc(
-            (size_t)psmall
-            *sizeof(LIS_REAL),
-            "lis_fgcrodr_try_harmonic_update::vr");
+        (LIS_REAL*)lis_malloc(
+            (size_t)psmall * sizeof(LIS_REAL),
+            "lis_fgcrodr_try_harmonic_update::vr"
+        );
 
     vi =
-        (LIS_REAL *)lis_malloc(
-            (size_t)psmall
-            *sizeof(LIS_REAL),
-            "lis_fgcrodr_try_harmonic_update::vi");
+        (LIS_REAL*)lis_malloc(
+            (size_t)psmall * sizeof(LIS_REAL),
+            "lis_fgcrodr_try_harmonic_update::vi"
+        );
 
     neww =
-        (LIS_VECTOR *)lis_malloc(
-            (size_t)target
-            *sizeof(LIS_VECTOR),
-            "lis_fgcrodr_try_harmonic_update::neww");
+        (LIS_VECTOR*)lis_malloc(
+            (size_t)target * sizeof(LIS_VECTOR),
+            "lis_fgcrodr_try_harmonic_update::neww"
+        );
 
     newz =
-        (LIS_VECTOR *)lis_malloc(
-            (size_t)target
-            *sizeof(LIS_VECTOR),
-            "lis_fgcrodr_try_harmonic_update::newz");
+        (LIS_VECTOR*)lis_malloc(
+            (size_t)target * sizeof(LIS_VECTOR),
+            "lis_fgcrodr_try_harmonic_update::newz"
+        );
 
-
-    if( neww )
-    {
-        for(i=0;i<target;i++)
+    if(neww) {
+        for(i = 0; i < target; i++)
             neww[i] = NULL;
     }
 
-    if( newz )
-    {
-        for(i=0;i<target;i++)
+    if(newz) {
+        for(i = 0; i < target; i++)
             newz[i] = NULL;
     }
 
-
     if(
-        G==NULL ||
-        F==NULL ||
-        AP==NULL ||
-        BP==NULL ||
-        T==NULL ||
-        TQR==NULL ||
-        QW==NULL ||
-        RW==NULL ||
-        AINV==NULL ||
-        eig==NULL ||
-        vr==NULL ||
-        vi==NULL ||
-        neww==NULL ||
-        newz==NULL )
-    {
+        G == NULL ||
+        F == NULL ||
+        AP == NULL ||
+        BP == NULL ||
+        T == NULL ||
+        TQR == NULL ||
+        QW == NULL ||
+        RW == NULL ||
+        AINV == NULL ||
+        eig == NULL ||
+        vr == NULL ||
+        vi == NULL ||
+        neww == NULL ||
+        newz == NULL
+    ) {
         err =
             LIS_ERR_OUT_OF_MEMORY;
 
         goto cleanup;
     }
 
-
     memset(
         G,
         0,
-        (size_t)qsmall
-        *(size_t)psmall
-        *sizeof(LIS_SCALAR));
+        (size_t)qsmall * (size_t)psmall * sizeof(LIS_SCALAR)
+    );
 
     memset(
         F,
         0,
-        (size_t)qsmall
-        *(size_t)psmall
-        *sizeof(LIS_SCALAR));
-
+        (size_t)qsmall * (size_t)psmall * sizeof(LIS_SCALAR)
+    );
 
     /*
      * Old recycle columns:
      *
      *     A Z_old = C_old.
      */
-    for(i=0;i<oldk;i++)
-    {
-        G[
-            i+i*qsmall] =
+    for(i = 0; i < oldk; i++) {
+        G[i + i * qsmall] =
             1.0;
     }
-
 
     /*
      * Current flexible Krylov columns:
@@ -3906,139 +3569,116 @@ lis_fgcrodr_try_harmonic_update(
      *         C B(:,j)
      *       + Vnext H(:,j).
      */
-    for(c=0;c<jdim;c++)
-    {
-        for(r=0;r<oldk;r++)
-        {
-            G[
-                r
-                +(oldk+c)*qsmall] =
-                bcoef[
-                    r+c*bld];
+    for(c = 0; c < jdim; c++) {
+        for(r = 0; r < oldk; r++) {
+            G[r + (oldk + c) * qsmall] =
+                bcoef[r + c * bld];
         }
 
-
-        for(r=0;r<=jdim;r++)
-        {
-            G[
-                oldk+r
-                +(oldk+c)*qsmall] =
-                hraw[
-                    r+c*hld];
+        for(r = 0; r <= jdim; r++) {
+            G[oldk + r + (oldk + c) * qsmall] =
+                hraw[r + c * hld];
         }
     }
-
 
     /*
      * Full flexible overlap F=[C,Vnext]^H [Z_old,Z_krylov].
      * One tiled call and one parallel region for the entire matrix.
      */
-    overlap_q=(LIS_VECTOR *)lis_malloc(
-        (size_t)qsmall*sizeof(LIS_VECTOR),
-        "lis_fgcrodr_try_harmonic_update::overlap_q");
-    overlap_z=(LIS_VECTOR *)lis_malloc(
-        (size_t)psmall*sizeof(LIS_VECTOR),
-        "lis_fgcrodr_try_harmonic_update::overlap_z");
-    if(overlap_q==NULL || overlap_z==NULL)
-    {
-        err=LIS_ERR_OUT_OF_MEMORY;
+    overlap_q = (LIS_VECTOR*)lis_malloc(
+        (size_t)qsmall * sizeof(LIS_VECTOR),
+        "lis_fgcrodr_try_harmonic_update::overlap_q"
+    );
+    overlap_z = (LIS_VECTOR*)lis_malloc(
+        (size_t)psmall * sizeof(LIS_VECTOR),
+        "lis_fgcrodr_try_harmonic_update::overlap_z"
+    );
+    if(overlap_q == NULL || overlap_z == NULL) {
+        err = LIS_ERR_OUT_OF_MEMORY;
         goto cleanup;
     }
-    for(i=0;i<oldk;i++)
-    {
-        overlap_q[i]=state->c[i];
-        overlap_z[i]=state->z[i];
+    for(i = 0; i < oldk; i++) {
+        overlap_q[i] = state->c[i];
+        overlap_z[i] = state->z[i];
     }
-    for(i=0;i<jdim;i++)
-    {
-        overlap_q[oldk+i]=v[i];
-        overlap_z[oldk+i]=z[i];
+    for(i = 0; i < jdim; i++) {
+        overlap_q[oldk + i] = v[i];
+        overlap_z[oldk + i] = z[i];
     }
-    overlap_q[oldk+jdim]=v[jdim];
+    overlap_q[oldk + jdim] = v[jdim];
 
-    err=lis_fgcrodr_flexible_overlap(
-        overlap_q,qsmall,overlap_z,psmall,F,qsmall,0,0);
+    err = lis_fgcrodr_flexible_overlap(
+        overlap_q, qsmall, overlap_z, psmall, F, qsmall, 0, 0
+    );
     if(err)
         goto cleanup;
-
 
     /*
      * AP = G^T G
      * BP = G^T F
      */
-    for(c=0;c<psmall;c++)
-    {
-        for(r=0;r<psmall;r++)
-        {
+    for(c = 0; c < psmall; c++) {
+        for(r = 0; r < psmall; r++) {
             ag = 0.0;
             bg = 0.0;
 
-
-            for(l=0;l<qsmall;l++)
-            {
+            for(l = 0; l < qsmall; l++) {
                 ag +=
                     lis_fgcrodr_conj_scalar(
-                        G[
-                            l+r*qsmall])
-                    *G[
-                        l+c*qsmall];
+                        G[l + r * qsmall]
+                    ) *
+                    G[l + c * qsmall];
 
                 bg +=
                     lis_fgcrodr_conj_scalar(
-                        G[
-                            l+r*qsmall])
-                    *F[
-                        l+c*qsmall];
+                        G[l + r * qsmall]
+                    ) *
+                    F[l + c * qsmall];
             }
 
-
-            AP[
-                r+c*psmall] =
+            AP[r + c * psmall] =
                 ag;
 
-            BP[
-                r+c*psmall] =
+            BP[r + c * psmall] =
                 bg;
         }
     }
 
-
     if(
         !lis_fgcrodr_dense_finite(
             psmall,
-            AP)
-        ||
+            AP
+        ) ||
         !lis_fgcrodr_dense_finite(
             psmall,
-            BP) )
-    {
+            BP
+        )
+    ) {
         err =
             LIS_SUCCESS;
 
         goto cleanup;
     }
 
-
     memcpy(
         AINV,
         AP,
-        (size_t)psmall
-        *(size_t)psmall
-        *sizeof(LIS_SCALAR));
-
+        (size_t)psmall * (size_t)psmall * sizeof(LIS_SCALAR)
+    );
 
     err =
         lis_array_ge(
             psmall,
-            AINV);
+            AINV
+        );
 
     if(
-        err
-        ||
+        err ||
         !lis_fgcrodr_dense_finite(
             psmall,
-            AINV) )
-    {
+            AINV
+        )
+    ) {
         /*
          * Failure of recycle enhancement is nonfatal.
          */
@@ -4048,54 +3688,41 @@ lis_fgcrodr_try_harmonic_update(
         goto cleanup;
     }
 
-
     /*
      * T = (G^T G)^-1 (G^T F)
      */
-    for(c=0;c<psmall;c++)
-    {
-        for(r=0;r<psmall;r++)
-        {
+    for(c = 0; c < psmall; c++) {
+        for(r = 0; r < psmall; r++) {
             s = 0.0;
 
-
-            for(l=0;l<psmall;l++)
-            {
+            for(l = 0; l < psmall; l++) {
                 s +=
-                    AINV[
-                        r+l*psmall]
-                    *BP[
-                        l+c*psmall];
+                    AINV[r + l * psmall] * BP[l + c * psmall];
             }
 
-
-            T[
-                r+c*psmall] =
+            T[r + c * psmall] =
                 s;
         }
     }
 
-
     if(
         !lis_fgcrodr_dense_finite(
             psmall,
-            T) )
-    {
+            T
+        )
+    ) {
         err =
             LIS_SUCCESS;
 
         goto cleanup;
     }
 
-
 #ifdef _COMPLEX
     memcpy(
         TQR,
         T,
-        (size_t)psmall
-        *(size_t)psmall
-        *sizeof(LIS_SCALAR));
-
+        (size_t)psmall * (size_t)psmall * sizeof(LIS_SCALAR)
+    );
 
     /*
      * General complex harmonic eigensystem.
@@ -4114,48 +3741,45 @@ lis_fgcrodr_try_harmonic_update(
             RW,
             QW,
             &qriter,
-            &qrerr);
+            &qrerr
+        );
 
-    if( err )
-    {
-        if( err==LIS_ERR_OUT_OF_MEMORY )
+    if(err) {
+        if(err == LIS_ERR_OUT_OF_MEMORY)
             goto cleanup;
 
         err = LIS_SUCCESS;
         goto cleanup;
     }
 
-
     if(
         !lis_fgcrodr_dense_finite(
             psmall,
-            TQR)
-        ||
+            TQR
+        ) ||
         !lis_fgcrodr_dense_finite(
             psmall,
-            QW) )
-    {
+            QW
+        )
+    ) {
         err = LIS_SUCCESS;
         goto cleanup;
     }
 
-
     lis_fgcrodr_sort_complex_eigenpairs(
         psmall,
         RW,
-        QW);
+        QW
+    );
 
     neig = psmall;
-
 
 #else
     memcpy(
         TQR,
         T,
-        (size_t)psmall
-        *(size_t)psmall
-        *sizeof(LIS_SCALAR));
-
+        (size_t)psmall * (size_t)psmall * sizeof(LIS_SCALAR)
+    );
 
     /*
      * Harmonic recycle extraction is optional.  Bound the
@@ -4173,69 +3797,63 @@ lis_fgcrodr_try_harmonic_update(
             RW,
             qriter,
             &qriter,
-            &qrerr);
+            &qrerr
+        );
 
-    if( err )
-    {
+    if(err) {
         err =
             LIS_SUCCESS;
 
         goto cleanup;
     }
 
-
     (void)qriter;
     (void)qrerr;
-
 
     err =
         lis_fgcrodr_extract_eigs(
             psmall,
             TQR,
             eig,
-            &neig);
+            &neig
+        );
 
-    if( err )
-    {
+    if(err) {
         err =
             LIS_SUCCESS;
 
         goto cleanup;
     }
 
-
 #endif
 
-    for(i=0;i<target;i++)
-    {
+    for(i = 0; i < target; i++) {
         err =
             lis_vector_duplicate(
                 solver->A,
-                &neww[i]);
+                &neww[i]
+            );
 
-        if( err )
+        if(err)
             goto cleanup;
 
-
         err =
             lis_vector_duplicate(
                 solver->A,
-                &newz[i]);
+                &newz[i]
+            );
 
-        if( err )
+        if(err)
             goto cleanup;
     }
-
 
 #ifdef _COMPLEX
     nsel = 0;
 
-
     for(
-        eidx=0;
-        eidx<neig && nsel<target;
-        eidx++ )
-    {
+        eidx = 0;
+        eidx < neig && nsel < target;
+        eidx++) {
         err =
             lis_fgcrodr_build_augmented_vector(
                 state,
@@ -4243,40 +3861,35 @@ lis_fgcrodr_try_harmonic_update(
                 z,
                 jdim,
                 oldk,
-                &QW[eidx*psmall],
+                &QW[eidx * psmall],
                 neww[nsel],
-                newz[nsel]);
+                newz[nsel]
+            );
 
-        if( err )
-        {
-            if( err==LIS_ERR_OUT_OF_MEMORY )
+        if(err) {
+            if(err == LIS_ERR_OUT_OF_MEMORY)
                 goto cleanup;
 
             err = LIS_SUCCESS;
             continue;
         }
 
-
         nsel++;
     }
-
 
 #else
     nsel = 0;
 
-
     for(
-        eidx=0;
-        eidx<neig && nsel<target;
-        eidx++ )
-    {
+        eidx = 0;
+        eidx < neig && nsel < target;
+        eidx++) {
         if(
             eig[eidx].pair &&
-            nsel+2>target )
-        {
+            nsel + 2 > target
+        ) {
             continue;
         }
-
 
         err =
             lis_fgcrodr_inverse_eigenvector(
@@ -4285,23 +3898,20 @@ lis_fgcrodr_try_harmonic_update(
                 eig[eidx].lr,
                 eig[eidx].li,
                 vr,
-                vi);
+                vi
+            );
 
-
-        if( err==LIS_ERR_OUT_OF_MEMORY )
+        if(err == LIS_ERR_OUT_OF_MEMORY)
             goto cleanup;
 
-        if( err )
-        {
+        if(err) {
             err =
                 LIS_SUCCESS;
 
             continue;
         }
 
-
-        if( eig[eidx].pair )
-        {
+        if(eig[eidx].pair) {
             err =
                 lis_fgcrodr_build_augmented_vector(
                     state,
@@ -4311,14 +3921,14 @@ lis_fgcrodr_try_harmonic_update(
                     oldk,
                     vr,
                     neww[nsel],
-                    newz[nsel]);
+                    newz[nsel]
+                );
 
-            if( err )
-            {
+            if(err) {
                 if(
-                    err==
-                    LIS_ERR_OUT_OF_MEMORY )
-                {
+                    err ==
+                    LIS_ERR_OUT_OF_MEMORY
+                ) {
                     goto cleanup;
                 }
 
@@ -4327,7 +3937,6 @@ lis_fgcrodr_try_harmonic_update(
 
                 continue;
             }
-
 
             err =
                 lis_fgcrodr_build_augmented_vector(
@@ -4337,15 +3946,15 @@ lis_fgcrodr_try_harmonic_update(
                     jdim,
                     oldk,
                     vi,
-                    neww[nsel+1],
-                    newz[nsel+1]);
+                    neww[nsel + 1],
+                    newz[nsel + 1]
+                );
 
-            if( err )
-            {
+            if(err) {
                 if(
-                    err==
-                    LIS_ERR_OUT_OF_MEMORY )
-                {
+                    err ==
+                    LIS_ERR_OUT_OF_MEMORY
+                ) {
                     goto cleanup;
                 }
 
@@ -4355,11 +3964,9 @@ lis_fgcrodr_try_harmonic_update(
                 continue;
             }
 
-
             nsel += 2;
         }
-        else
-        {
+        else {
             err =
                 lis_fgcrodr_build_augmented_vector(
                     state,
@@ -4369,14 +3976,14 @@ lis_fgcrodr_try_harmonic_update(
                     oldk,
                     vr,
                     neww[nsel],
-                    newz[nsel]);
+                    newz[nsel]
+                );
 
-            if( err )
-            {
+            if(err) {
                 if(
-                    err==
-                    LIS_ERR_OUT_OF_MEMORY )
-                {
+                    err ==
+                    LIS_ERR_OUT_OF_MEMORY
+                ) {
                     goto cleanup;
                 }
 
@@ -4386,11 +3993,9 @@ lis_fgcrodr_try_harmonic_update(
                 continue;
             }
 
-
             nsel++;
         }
     }
-
 
 #endif
 
@@ -4398,61 +4003,53 @@ lis_fgcrodr_try_harmonic_update(
      * Do not replace a healthy persistent recycle space by a
      * partially filled harmonic selection.
      */
-    if( nsel!=target )
-    {
+    if(nsel != target) {
         err =
             LIS_SUCCESS;
 
         goto cleanup;
     }
 
-
     err =
         lis_fgcrodr_commit_recycle_update(
             solver,
             neww,
             newz,
-            nsel);
+            nsel
+        );
 
-    if( err )
+    if(err)
         goto cleanup;
-
 
     state =
         solver->fgcrodr_state;
 
-
     if(
-        state!=NULL &&
+        state != NULL &&
         state->valid &&
-        state->dim>0 )
-    {
+        state->dim > 0
+    ) {
     }
-
 
 cleanup:
 
-    if( neww )
-    {
-        for(i=0;i<target;i++)
-        {
-            if( neww[i] )
+    if(neww) {
+        for(i = 0; i < target; i++) {
+            if(neww[i])
                 lis_vector_destroy(
-                    neww[i]);
+                    neww[i]
+                );
         }
     }
 
-
-    if( newz )
-    {
-        for(i=0;i<target;i++)
-        {
-            if( newz[i] )
+    if(newz) {
+        for(i = 0; i < target; i++) {
+            if(newz[i])
                 lis_vector_destroy(
-                    newz[i]);
+                    newz[i]
+                );
         }
     }
-
 
     lis_free(neww);
     lis_free(newz);
@@ -4477,7 +4074,6 @@ cleanup:
     lis_free(vr);
     lis_free(vi);
 
-
     return err;
 }
 
@@ -4486,34 +4082,30 @@ cleanup:
 static LIS_INT
 lis_fgcrodr_build_recycle(
     LIS_SOLVER solver,
-    LIS_VECTOR *v,
-    LIS_VECTOR *z,
+    LIS_VECTOR* v,
+    LIS_VECTOR* z,
     LIS_INT jdim,
-    const LIS_SCALAR *hraw,
+    const LIS_SCALAR* hraw,
     LIS_INT hld,
-    const LIS_SCALAR *bcoef,
-    LIS_INT bld)
-{
+    const LIS_SCALAR* bcoef,
+    LIS_INT bld
+) {
     LIS_FGCRODR_STATE state;
 
     LIS_INT err;
 
-
-    if( solver==NULL )
+    if(solver == NULL)
         return LIS_ERR_ILL_ARG;
-
 
     state =
         solver->fgcrodr_state;
 
-
     if(
-        state==NULL ||
-        !state->update )
-    {
+        state == NULL ||
+        !state->update
+    ) {
         return LIS_SUCCESS;
     }
-
 
     /*
      * Existing same-operator recycle space:
@@ -4522,22 +4114,19 @@ lis_fgcrodr_build_recycle(
      */
     if(
         state->valid &&
-        state->dim>0 )
-    {
-
-        return
-            lis_fgcrodr_try_harmonic_update(
-                solver,
-                v,
-                z,
-                jdim,
-                hraw,
-                hld,
-                bcoef,
-                bld);
-
+        state->dim > 0
+    ) {
+        return lis_fgcrodr_try_harmonic_update(
+            solver,
+            v,
+            z,
+            jdim,
+            hraw,
+            hld,
+            bcoef,
+            bld
+        );
     }
-
 
     /*
      * No recycle space yet:
@@ -4552,190 +4141,147 @@ lis_fgcrodr_build_recycle(
             z,
             jdim,
             hraw,
-            hld);
+            hld
+        );
 
-
-    if( err )
+    if(err)
         return err;
-
 
     state =
         solver->fgcrodr_state;
 
-
     if(
-        state!=NULL &&
+        state != NULL &&
         state->valid &&
-        state->dim>0 )
-    {
+        state->dim > 0
+    ) {
         return LIS_SUCCESS;
     }
-
 
     /*
      * Nonfatal fallback to the verified Stage-2B initial selection.
      */
-    return
-        lis_fgcrodr_install_recycle(
-            solver,
-            v,
-            z,
-            jdim);
+    return lis_fgcrodr_install_recycle(
+        solver,
+        v,
+        z,
+        jdim
+    );
 }
 
 LIS_INT
 lis_fgcrodr_get_lifecycle_state(
     LIS_SOLVER solver,
-    LIS_INT *valid,
-    LIS_MATRIX *matrix,
-    LIS_UNSIGNED_INT *structure_generation,
-    LIS_UNSIGNED_INT *value_generation)
-{
+    LIS_INT* valid,
+    LIS_MATRIX* matrix,
+    LIS_UNSIGNED_INT* structure_generation,
+    LIS_UNSIGNED_INT* value_generation
+) {
     LIS_FGCRODR_STATE state;
 
-
-    if( solver==NULL )
+    if(solver == NULL)
         return LIS_ERR_ILL_ARG;
-
 
     state =
         solver->fgcrodr_state;
 
-
-    if( valid )
+    if(valid)
         *valid =
-            state
-            ? state->valid
-            : LIS_FALSE;
+            state ? state->valid : LIS_FALSE;
 
-    if( matrix )
+    if(matrix)
         *matrix =
-            state
-            ? state->matrix
-            : NULL;
+            state ? state->matrix : NULL;
 
-    if( structure_generation )
+    if(structure_generation)
         *structure_generation =
-            state
-            ? state->structure_generation
-            : 0;
+            state ? state->structure_generation : 0;
 
-    if( value_generation )
+    if(value_generation)
         *value_generation =
-            state
-            ? state->value_generation
-            : 0;
-
+            state ? state->value_generation : 0;
 
     return LIS_SUCCESS;
 }
-
 
 LIS_INT
 lis_fgcrodr_get_stats(
     LIS_SOLVER solver,
-    LIS_UNSIGNED_INT *builds,
-    LIS_UNSIGNED_INT *updates,
-    LIS_UNSIGNED_INT *uses,
-    LIS_UNSIGNED_INT *rejects)
-{
+    LIS_UNSIGNED_INT* builds,
+    LIS_UNSIGNED_INT* updates,
+    LIS_UNSIGNED_INT* uses,
+    LIS_UNSIGNED_INT* rejects
+) {
     LIS_FGCRODR_STATE state;
 
-
-    if( solver==NULL )
+    if(solver == NULL)
         return LIS_ERR_ILL_ARG;
-
 
     state =
         solver->fgcrodr_state;
 
-
-    if( builds )
+    if(builds)
         *builds =
-            state
-            ? state->builds
-            : 0;
+            state ? state->builds : 0;
 
-    if( updates )
+    if(updates)
         *updates =
-            state
-            ? state->updates
-            : 0;
+            state ? state->updates : 0;
 
-    if( uses )
+    if(uses)
         *uses =
-            state
-            ? state->uses
-            : 0;
+            state ? state->uses : 0;
 
-    if( rejects )
+    if(rejects)
         *rejects =
-            state
-            ? state->rejects
-            : 0;
-
+            state ? state->rejects : 0;
 
     return LIS_SUCCESS;
 }
-
-
 
 LIS_INT
 lis_fgcrodr_get_policy_stats(
     LIS_SOLVER solver,
-    LIS_UNSIGNED_INT *cross_uses,
-    LIS_UNSIGNED_INT *keeps,
-    LIS_UNSIGNED_INT *transports,
-    LIS_UNSIGNED_INT *rejects)
-{
+    LIS_UNSIGNED_INT* cross_uses,
+    LIS_UNSIGNED_INT* keeps,
+    LIS_UNSIGNED_INT* transports,
+    LIS_UNSIGNED_INT* rejects
+) {
     LIS_FGCRODR_STATE state;
 
-
-    if( solver==NULL )
+    if(solver == NULL)
         return LIS_ERR_ILL_ARG;
-
 
     state =
         solver->fgcrodr_state;
 
-
-    if( cross_uses )
+    if(cross_uses)
         *cross_uses =
-            state
-            ? state->cross_uses
-            : 0;
+            state ? state->cross_uses : 0;
 
-    if( keeps )
+    if(keeps)
         *keeps =
-            state
-            ? state->policy_keeps
-            : 0;
+            state ? state->policy_keeps : 0;
 
-    if( transports )
+    if(transports)
         *transports =
-            state
-            ? state->policy_transports
-            : 0;
+            state ? state->policy_transports : 0;
 
-    if( rejects )
+    if(rejects)
         *rejects =
-            state
-            ? state->policy_rejects
-            : 0;
-
+            state ? state->policy_rejects : 0;
 
     return LIS_SUCCESS;
 }
-
 
 #undef __FUNC__
 #define __FUNC__ "lis_fgcrodr_validate_recycle"
 LIS_INT
 lis_fgcrodr_validate_recycle(
     LIS_SOLVER solver,
-    LIS_REAL *orth_error,
-    LIS_REAL *relation_error)
-{
+    LIS_REAL* orth_error,
+    LIS_REAL* relation_error
+) {
     LIS_FGCRODR_STATE state;
 
     LIS_VECTOR az = NULL;
@@ -4751,41 +4297,36 @@ lis_fgcrodr_validate_recycle(
     LIS_INT j;
     LIS_INT err;
 
-
     LIS_DEBUG_FUNC_IN;
 
-
     if(
-        solver==NULL ||
-        orth_error==NULL ||
-        relation_error==NULL )
-    {
+        solver == NULL ||
+        orth_error == NULL ||
+        relation_error == NULL
+    ) {
         LIS_SETERR(
             LIS_ERR_ILL_ARG,
-            "invalid FGCRO-DR recycle validation arguments\n");
+            "invalid FGCRO-DR recycle validation arguments\n"
+        );
 
         return LIS_ERR_ILL_ARG;
     }
 
-
     *orth_error = 0.0;
     *relation_error = 0.0;
-
 
     state =
         solver->fgcrodr_state;
 
-
     if(
-        state==NULL ||
+        state == NULL ||
         !state->valid ||
-        state->dim<=0 )
-    {
+        state->dim <= 0
+    ) {
         LIS_DEBUG_FUNC_OUT;
 
         return LIS_SUCCESS;
     }
-
 
     /*
      * Check
@@ -4794,35 +4335,27 @@ lis_fgcrodr_validate_recycle(
      */
     err_orth = 0.0;
 
-
-    for(i=0;i<state->dim;i++)
-    {
-        for(j=0;j<state->dim;j++)
-        {
+    for(i = 0; i < state->dim; i++) {
+        for(j = 0; j < state->dim; j++) {
             err =
                 lis_vector_dot(
                     state->c[i],
                     state->c[j],
-                    &dot);
+                    &dot
+                );
 
-            if( err )
+            if(err)
                 return err;
-
 
             value =
                 fabs(
-                    (double)(
-                        dot
-                        - (i==j
-                           ? (LIS_SCALAR)1.0
-                           : (LIS_SCALAR)0.0)));
+                    (double)(dot - (i == j ? (LIS_SCALAR)1.0 : (LIS_SCALAR)0.0))
+                );
 
-
-            if( value>err_orth )
+            if(value > err_orth)
                 err_orth = value;
         }
     }
-
 
     /*
      * Check
@@ -4835,60 +4368,53 @@ lis_fgcrodr_validate_recycle(
     err =
         lis_vector_duplicate(
             solver->A,
-            &az);
+            &az
+        );
 
-    if( err )
+    if(err)
         return err;
-
 
     err_relation = 0.0;
 
-
-    for(i=0;i<state->dim;i++)
-    {
+    for(i = 0; i < state->dim; i++) {
         err = lis_matvec(
             solver->A,
             state->z[i],
-            az);
-        if(err)
-        {
+            az
+        );
+        if(err) {
             lis_vector_destroy(az);
             return err;
         }
-
 
         err =
             lis_vector_axpy(
                 (LIS_SCALAR)-1.0,
                 state->c[i],
-                az);
+                az
+            );
 
-        if( err )
-        {
+        if(err) {
             lis_vector_destroy(az);
             return err;
         }
-
 
         err =
             lis_vector_nrm2(
                 az,
-                &nrm);
+                &nrm
+            );
 
-        if( err )
-        {
+        if(err) {
             lis_vector_destroy(az);
             return err;
         }
 
-
-        if( nrm>err_relation )
+        if(nrm > err_relation)
             err_relation = nrm;
     }
 
-
     lis_vector_destroy(az);
-
 
     *orth_error =
         err_orth;
@@ -4896,13 +4422,10 @@ lis_fgcrodr_validate_recycle(
     *relation_error =
         err_relation;
 
-
     LIS_DEBUG_FUNC_OUT;
 
     return LIS_SUCCESS;
 }
-
-
 
 /*
  * Optional serial-CSR normwise recycle validation for offline replay.
@@ -4922,63 +4445,64 @@ lis_fgcrodr_validate_recycle(
  */
 LIS_INT
 lis_fgcrodr_normwise_relation_one(
-    LIS_MATRIX A, LIS_VECTOR z, LIS_VECTOR c, LIS_VECTOR scratch,
-    LIS_REAL *ratio, LIS_REAL *abs_az_norm)
-{
+    LIS_MATRIX A, LIS_VECTOR z, LIS_VECTOR c, LIS_VECTOR scratch, LIS_REAL* ratio, LIS_REAL* abs_az_norm
+) {
 #ifdef USE_MPI
-    (void)A; (void)z; (void)c; (void)scratch;
-    (void)ratio; (void)abs_az_norm;
+    (void)A;
+    (void)z;
+    (void)c;
+    (void)scratch;
+    (void)ratio;
+    (void)abs_az_norm;
     return LIS_ERR_NOT_IMPLEMENTED;
 #else
-    LIS_INT row,j,col,err;
-    LIS_REAL raw,row_abs,norm_abs_az,c_norm,denom;
-    if(A==NULL || z==NULL || c==NULL || scratch==NULL ||
-       ratio==NULL || abs_az_norm==NULL ||
-       A->nprocs!=1 || A->matrix_type!=LIS_MATRIX_CSR ||
-       A->ptr==NULL || A->index==NULL || A->value==NULL ||
-       z->value==NULL || c->value==NULL || z->n<A->n ||
-       c->n<A->n || scratch->n<A->n)
+    LIS_INT row, j, col, err;
+    LIS_REAL raw, row_abs, norm_abs_az, c_norm, denom;
+    if(A == NULL || z == NULL || c == NULL || scratch == NULL ||
+       ratio == NULL || abs_az_norm == NULL ||
+       A->nprocs != 1 || A->matrix_type != LIS_MATRIX_CSR ||
+       A->ptr == NULL || A->index == NULL || A->value == NULL ||
+       z->value == NULL || c->value == NULL || z->n < A->n ||
+       c->n < A->n || scratch->n < A->n)
         return LIS_ERR_ILL_ARG;
-    err=lis_matvec(A,z,scratch);
-    if(err!=LIS_SUCCESS) return err;
-    err=lis_vector_axpy((LIS_SCALAR)-1.0,c,scratch);
-    if(err!=LIS_SUCCESS) return err;
-    err=lis_vector_nrm2(scratch,&raw);
-    if(err!=LIS_SUCCESS) return err;
+    err = lis_matvec(A, z, scratch);
+    if(err != LIS_SUCCESS) return err;
+    err = lis_vector_axpy((LIS_SCALAR)-1.0, c, scratch);
+    if(err != LIS_SUCCESS) return err;
+    err = lis_vector_nrm2(scratch, &raw);
+    if(err != LIS_SUCCESS) return err;
     if(!isfinite((double)raw)) return LIS_ERR_ILL_ARG;
 
-    norm_abs_az=0.0;
-    for(row=0;row<A->n;row++)
-    {
-        row_abs=0.0;
-        if(A->ptr[row]<0 || A->ptr[row+1]<A->ptr[row] ||
-           A->ptr[row+1]>A->nnz)
+    norm_abs_az = 0.0;
+    for(row = 0; row < A->n; row++) {
+        row_abs = 0.0;
+        if(A->ptr[row] < 0 || A->ptr[row + 1] < A->ptr[row] ||
+           A->ptr[row + 1] > A->nnz)
             return LIS_ERR_ILL_ARG;
-        for(j=A->ptr[row];j<A->ptr[row+1];j++)
-        {
-            col=A->index[j];
-            if(col<0 || col>=z->n)
+        for(j = A->ptr[row]; j < A->ptr[row + 1]; j++) {
+            col = A->index[j];
+            if(col < 0 || col >= z->n)
                 return LIS_ERR_ILL_ARG;
 #ifdef _COMPLEX
-            row_abs+=(LIS_REAL)cabs(A->value[j]) *
-                     (LIS_REAL)cabs(z->value[col]);
+            row_abs += (LIS_REAL)cabs(A->value[j]) *
+                       (LIS_REAL)cabs(z->value[col]);
 #else
-            row_abs+=(LIS_REAL)fabs(A->value[j]) *
-                     (LIS_REAL)fabs(z->value[col]);
+            row_abs += (LIS_REAL)fabs(A->value[j]) *
+                       (LIS_REAL)fabs(z->value[col]);
 #endif
         }
         if(!isfinite((double)row_abs)) return LIS_ERR_ILL_ARG;
-        norm_abs_az=hypot(norm_abs_az,row_abs);
+        norm_abs_az = hypot(norm_abs_az, row_abs);
     }
-    err=lis_vector_nrm2(c,&c_norm);
-    if(err!=LIS_SUCCESS) return err;
-    denom=norm_abs_az+c_norm;
-    if(denom<=0.0 || !isfinite((double)denom))
+    err = lis_vector_nrm2(c, &c_norm);
+    if(err != LIS_SUCCESS) return err;
+    denom = norm_abs_az + c_norm;
+    if(denom <= 0.0 || !isfinite((double)denom))
         return LIS_ERR_ILL_ARG;
-    *ratio=raw/denom;
+    *ratio = raw / denom;
     if(!isfinite((double)*ratio))
         return LIS_ERR_ILL_ARG;
-    *abs_az_norm=norm_abs_az;
+    *abs_az_norm = norm_abs_az;
     return LIS_SUCCESS;
 #endif
 }
@@ -4986,46 +4510,47 @@ lis_fgcrodr_normwise_relation_one(
 LIS_INT
 lis_fgcrodr_validate_recycle_normwise(
     LIS_SOLVER solver,
-    LIS_REAL *orth_error,
-    LIS_REAL *relation_error,
-    LIS_REAL *scaled_error,
-    LIS_REAL *abs_az_norm_max)
-{
+    LIS_REAL* orth_error,
+    LIS_REAL* relation_error,
+    LIS_REAL* scaled_error,
+    LIS_REAL* abs_az_norm_max
+) {
     LIS_INT err;
-    if(solver==NULL || orth_error==NULL || relation_error==NULL ||
-       scaled_error==NULL || abs_az_norm_max==NULL)
+    if(solver == NULL || orth_error == NULL || relation_error == NULL ||
+       scaled_error == NULL || abs_az_norm_max == NULL)
         return LIS_ERR_ILL_ARG;
 
-    *scaled_error=0.0;
-    *abs_az_norm_max=0.0;
+    *scaled_error = 0.0;
+    *abs_az_norm_max = 0.0;
 #ifdef USE_MPI
     return LIS_ERR_NOT_IMPLEMENTED;
 #else
     {
-        LIS_MATRIX A=solver->A;
+        LIS_MATRIX A = solver->A;
         LIS_FGCRODR_STATE state;
-        LIS_VECTOR scratch=NULL;
+        LIS_VECTOR scratch = NULL;
         LIS_INT k;
-        LIS_REAL ratio,amp;
-        if(A==NULL || A->nprocs!=1 ||
-           A->matrix_type!=LIS_MATRIX_CSR ||
-           A->ptr==NULL || A->index==NULL || A->value==NULL)
+        LIS_REAL ratio, amp;
+        if(A == NULL || A->nprocs != 1 ||
+           A->matrix_type != LIS_MATRIX_CSR ||
+           A->ptr == NULL || A->index == NULL || A->value == NULL)
             return LIS_ERR_NOT_IMPLEMENTED;
-        err=lis_fgcrodr_validate_recycle(
-            solver,orth_error,relation_error);
-        if(err!=LIS_SUCCESS) return err;
-        state=solver->fgcrodr_state;
-        if(state==NULL || !state->valid || state->dim<=0)
+        err = lis_fgcrodr_validate_recycle(
+            solver, orth_error, relation_error
+        );
+        if(err != LIS_SUCCESS) return err;
+        state = solver->fgcrodr_state;
+        if(state == NULL || !state->valid || state->dim <= 0)
             return LIS_SUCCESS;
-        err=lis_vector_duplicate(A,&scratch);
-        if(err!=LIS_SUCCESS) return err;
-        for(k=0;k<state->dim;k++)
-        {
-            err=lis_fgcrodr_normwise_relation_one(
-                A,state->z[k],state->c[k],scratch,&ratio,&amp);
-            if(err!=LIS_SUCCESS) break;
-            if(ratio>*scaled_error) *scaled_error=ratio;
-            if(amp>*abs_az_norm_max) *abs_az_norm_max=amp;
+        err = lis_vector_duplicate(A, &scratch);
+        if(err != LIS_SUCCESS) return err;
+        for(k = 0; k < state->dim; k++) {
+            err = lis_fgcrodr_normwise_relation_one(
+                A, state->z[k], state->c[k], scratch, &ratio, &amp
+            );
+            if(err != LIS_SUCCESS) break;
+            if(ratio > *scaled_error) *scaled_error = ratio;
+            if(amp > *abs_az_norm_max) *abs_az_norm_max = amp;
         }
         lis_vector_destroy(scratch);
         return err;
@@ -5059,11 +4584,11 @@ lis_fgcrodr_validate_recycle_normwise(
  */
 static LIS_INT
 lis_fgcrodr_prepare_recycle(
-    LIS_SOLVER solver)
-{
+    LIS_SOLVER solver
+) {
     LIS_FGCRODR_STATE state;
 
-    LIS_VECTOR *scratch_c = NULL;
+    LIS_VECTOR* scratch_c = NULL;
 
     LIS_SCALAR alpha;
 
@@ -5082,40 +4607,36 @@ lis_fgcrodr_prepare_recycle(
     LIS_INT action;
     LIS_INT err;
 
-
     state =
         solver->fgcrodr_state;
 
-
     if(
-        state==NULL ||
+        state == NULL ||
         !state->valid ||
-        state->dim<=0 )
-    {
+        state->dim <= 0
+    ) {
         return LIS_SUCCESS;
     }
 
-
     state->cross_action =
         LIS_FGCRODR_RECYCLE_NONE;
-
 
     /*
      * Different matrix objects and structure generations remain
      * non-transportable in Stage 2E-A.
      */
     if(
-        state->matrix!=solver->A ||
-        state->structure_generation!=
-            solver->A->structure_generation )
-    {
+        state->matrix != solver->A ||
+        state->structure_generation !=
+            solver->A->structure_generation
+    ) {
         err =
             lis_fgcrodr_clear_recycle(
-                solver);
+                solver
+            );
 
-        if( err )
+        if(err)
             return err;
-
 
         state->last_action =
             LIS_FGCRODR_RECYCLE_REJECT;
@@ -5132,60 +4653,52 @@ lis_fgcrodr_prepare_recycle(
         state->quality_min =
             0.0;
 
-
         return LIS_SUCCESS;
     }
-
 
     /*
      * Exact generation: normal same-system reuse.
      */
     if(
-        state->value_generation==
-        solver->A->value_generation )
-    {
+        state->value_generation ==
+        solver->A->value_generation
+    ) {
         state->last_action =
             LIS_FGCRODR_RECYCLE_NONE;
 
         return LIS_SUCCESS;
     }
 
-
     oldk =
         state->dim;
 
-
     scratch_c =
-        (LIS_VECTOR *)lis_malloc(
-            (size_t)oldk
-            *sizeof(LIS_VECTOR),
-            "lis_fgcrodr_prepare_recycle::scratch_c");
+        (LIS_VECTOR*)lis_malloc(
+            (size_t)oldk * sizeof(LIS_VECTOR),
+            "lis_fgcrodr_prepare_recycle::scratch_c"
+        );
 
-    if( scratch_c==NULL )
-    {
+    if(scratch_c == NULL) {
         LIS_SETERR_MEM(
-            (size_t)oldk
-            *sizeof(LIS_VECTOR));
+            (size_t)oldk * sizeof(LIS_VECTOR)
+        );
 
         return LIS_ERR_OUT_OF_MEMORY;
     }
 
-
-    for(i=0;i<oldk;i++)
+    for(i = 0; i < oldk; i++)
         scratch_c[i] = NULL;
 
-
-    for(i=0;i<oldk;i++)
-    {
+    for(i = 0; i < oldk; i++) {
         err =
             lis_vector_duplicate(
                 solver->A,
-                &scratch_c[i]);
+                &scratch_c[i]
+            );
 
-        if( err )
+        if(err)
             goto cleanup;
     }
-
 
     qsum =
         0.0;
@@ -5196,130 +4709,111 @@ lis_fgcrodr_prepare_recycle(
     good =
         0;
 
-
     /*
      * Read-only assessment against the OLD orthonormal C basis.
      */
-    for(i=0;i<oldk;i++)
-    {
+    for(i = 0; i < oldk; i++) {
         err = lis_matvec(
             solver->A,
             state->z[i],
-            scratch_c[i]);
+            scratch_c[i]
+        );
         if(err) goto cleanup;
-
 
         lis_vector_nrm2(
             scratch_c[i],
-            &nrm);
-
+            &nrm
+        );
 
         if(
-            nrm<=FGCRODR_BUILD_TINY ||
-            nrm!=nrm )
-        {
+            nrm <= FGCRODR_BUILD_TINY ||
+            nrm != nrm
+        ) {
             qi =
                 0.0;
         }
-        else
-        {
+        else {
             proj2 =
                 0.0;
 
-
-            for(j=0;j<oldk;j++)
-            {
+            for(j = 0; j < oldk; j++) {
                 lis_vector_dot(
                     state->c[j],
                     scratch_c[i],
-                    &alpha);
-
+                    &alpha
+                );
 
                 proj2 +=
-                    (LIS_REAL)(
-                        fabs(alpha)
-                        *fabs(alpha));
+                    (LIS_REAL)(fabs(alpha) * fabs(alpha));
             }
 
-
-            if( proj2<0.0 )
+            if(proj2 < 0.0)
                 proj2 = 0.0;
 
-
             qi =
-                sqrt(proj2)
-                /nrm;
+                sqrt(proj2) / nrm;
 
-
-            if( qi<0.0 )
+            if(qi < 0.0)
                 qi = 0.0;
 
-            if( qi>1.0 )
+            if(qi > 1.0)
                 qi = 1.0;
         }
-
 
         qsum +=
             qi;
 
-
-        if( qi<qmin )
+        if(qi < qmin)
             qmin = qi;
 
-
         if(
-            qi>=
-            state->reject_threshold )
-        {
+            qi >=
+            state->reject_threshold
+        ) {
             good++;
         }
     }
 
-
     qavg =
-        qsum
-        /(LIS_REAL)oldk;
-
+        qsum / (LIS_REAL)oldk;
 
     need =
         _max(
             (LIS_INT)1,
-            (oldk+1)/2);
-
+            (oldk + 1) / 2
+        );
 
     if(
-        qmin>=
-        state->keep_threshold )
-    {
+        qmin >=
+        state->keep_threshold
+    ) {
         action =
             LIS_FGCRODR_RECYCLE_KEEP;
     }
     else if(
-        qavg<
+        qavg <
             state->reject_threshold ||
-        good<need )
-    {
+        good < need
+    ) {
         action =
             LIS_FGCRODR_RECYCLE_REJECT;
     }
-    else
-    {
+    else {
         action =
             LIS_FGCRODR_RECYCLE_TRANSPORT;
     }
 
-
     if(
-        action==
-        LIS_FGCRODR_RECYCLE_REJECT )
-    {
+        action ==
+        LIS_FGCRODR_RECYCLE_REJECT
+    ) {
         err =
             lis_fgcrodr_clear_recycle(
-                solver);
+                solver
+            );
 
-        if( err )
+        if(err)
             goto cleanup;
-
 
         state->last_action =
             LIS_FGCRODR_RECYCLE_REJECT;
@@ -5336,13 +4830,11 @@ lis_fgcrodr_prepare_recycle(
         state->quality_min =
             qmin;
 
-
         err =
             LIS_SUCCESS;
 
         goto cleanup;
     }
-
 
     /*
      * Preserve measured quality before the atomic basis replacement.
@@ -5356,7 +4848,6 @@ lis_fgcrodr_prepare_recycle(
     state->cross_action =
         action;
 
-
     err =
         lis_fgcrodr_replace_recycle_basis(
             solver,
@@ -5366,32 +4857,31 @@ lis_fgcrodr_prepare_recycle(
             LIS_FALSE,
             action,
             qavg,
-            qmin);
+            qmin
+        );
 
-    if( err )
+    if(err)
         goto cleanup;
-
 
     state =
         solver->fgcrodr_state;
 
-
     if(
         !state->valid ||
-        state->dim<=0 ||
-        state->matrix!=solver->A ||
-        state->structure_generation!=
+        state->dim <= 0 ||
+        state->matrix != solver->A ||
+        state->structure_generation !=
             solver->A->structure_generation ||
-        state->value_generation!=
-            solver->A->value_generation )
-    {
+        state->value_generation !=
+            solver->A->value_generation
+    ) {
         err =
             lis_fgcrodr_clear_recycle(
-                solver);
+                solver
+            );
 
-        if( err )
+        if(err)
             goto cleanup;
-
 
         state->last_action =
             LIS_FGCRODR_RECYCLE_REJECT;
@@ -5411,13 +4901,11 @@ lis_fgcrodr_prepare_recycle(
         state->cross_action =
             LIS_FGCRODR_RECYCLE_NONE;
 
-
         err =
             LIS_SUCCESS;
 
         goto cleanup;
     }
-
 
     state->cross_uses++;
 
@@ -5430,46 +4918,40 @@ lis_fgcrodr_prepare_recycle(
     state->quality_min =
         qmin;
 
-
     if(
-        action==
-        LIS_FGCRODR_RECYCLE_KEEP )
-    {
+        action ==
+        LIS_FGCRODR_RECYCLE_KEEP
+    ) {
         state->policy_keeps++;
     }
-    else
-    {
+    else {
         state->policy_transports++;
     }
 
-
 cleanup:
 
-    if( scratch_c )
-    {
-        for(i=0;i<oldk;i++)
-        {
-            if( scratch_c[i] )
+    if(scratch_c) {
+        for(i = 0; i < oldk; i++) {
+            if(scratch_c[i])
                 lis_vector_destroy(
-                    scratch_c[i]);
+                    scratch_c[i]
+                );
         }
     }
 
-
     lis_free(
-        scratch_c);
-
+        scratch_c
+    );
 
     return err;
 }
-
 
 #undef __FUNC__
 #define __FUNC__ "lis_fgcrodr_flexible_core"
 static LIS_INT
 lis_fgcrodr_flexible_core(
-    LIS_SOLVER solver)
-{
+    LIS_SOLVER solver
+) {
     LIS_Comm comm;
 
     LIS_MATRIX A;
@@ -5478,12 +4960,12 @@ lis_fgcrodr_flexible_core(
     LIS_VECTOR x;
 
     LIS_VECTOR s;
-    LIS_VECTOR *z;
-    LIS_VECTOR *v;
+    LIS_VECTOR* z;
+    LIS_VECTOR* v;
 
-    LIS_SCALAR *h;
-    LIS_SCALAR *hraw;
-    LIS_SCALAR *bcoef;
+    LIS_SCALAR* h;
+    LIS_SCALAR* hraw;
+    LIS_SCALAR* bcoef;
 
     LIS_SCALAR aa;
     LIS_SCALAR bb;
@@ -5557,7 +5039,6 @@ lis_fgcrodr_flexible_core(
     double time;
     double ptime;
 
-
     comm = LIS_COMM_WORLD;
 
     A = solver->A;
@@ -5568,29 +5049,25 @@ lis_fgcrodr_flexible_core(
         solver->fgcrodr_state;
 
     use_recycle =
-        (
-            state!=NULL &&
-            state->valid &&
-            state->dim>0 &&
-            state->matrix==A &&
-            state->structure_generation==
-                A->structure_generation &&
-            state->value_generation==
-                A->value_generation
-        )
-        ? LIS_TRUE
-        : LIS_FALSE;
+        (state != NULL &&
+         state->valid &&
+         state->dim > 0 &&
+         state->matrix == A &&
+         state->structure_generation ==
+             A->structure_generation &&
+         state->value_generation ==
+             A->value_generation) ?
+            LIS_TRUE :
+            LIS_FALSE;
 
     kcur =
-        use_recycle
-        ? state->dim
-        : 0;
+        use_recycle ? state->dim : 0;
 
     /* Snapshot these per-solver options once per numerical solve. */
-    intra_recycle=state->intra_recycle;
-    intra_trace=(intra_recycle && state->intra_trace);
-    normalize_projected=state->projected_relative;
-    recycle_counted=use_recycle;
+    intra_recycle = state->intra_recycle;
+    intra_trace = (intra_recycle && state->intra_trace);
+    normalize_projected = state->projected_relative;
+    recycle_counted = use_recycle;
 
     hraw = NULL;
     bcoef = NULL;
@@ -5611,10 +5088,9 @@ lis_fgcrodr_flexible_core(
     min_nrm2 = LIS_SCALAR_MAX;
     noimp_stop = LIS_FALSE;
 
-    h_dim = m+1;
+    h_dim = m + 1;
 
     ptime = 0.0;
-
 
     /*
      * Keep the Stage-2A workspace exactly compatible with FGMRES.
@@ -5625,110 +5101,95 @@ lis_fgcrodr_flexible_core(
      */
     s = solver->work[0];
     z = &solver->work[2];
-    v = &solver->work[m+2];
+    v = &solver->work[m + 2];
 
+    h = (LIS_SCALAR*)lis_malloc(
+        sizeof(LIS_SCALAR) * (h_dim + 1) * (h_dim + 2),
+        "lis_fgcrodr_flexible_core::h"
+    );
 
-    h = (LIS_SCALAR *)lis_malloc(
-        sizeof(LIS_SCALAR)
-        *(h_dim+1)
-        *(h_dim+2),
-        "lis_fgcrodr_flexible_core::h");
-
-    if( h==NULL )
-    {
+    if(h == NULL) {
         LIS_SETERR_MEM(
-            sizeof(LIS_SCALAR)
-            *(h_dim+1)
-            *(h_dim+2));
+            sizeof(LIS_SCALAR) * (h_dim + 1) * (h_dim + 2)
+        );
 
         return LIS_ERR_OUT_OF_MEMORY;
     }
 
-
-    cs = (m+1)*h_dim;
-    sn = (m+2)*h_dim;
-
+    cs = (m + 1) * h_dim;
+    sn = (m + 2) * h_dim;
 
     hraw =
-        (LIS_SCALAR *)lis_malloc(
-            (size_t)h_dim
-            *(size_t)m
-            *sizeof(LIS_SCALAR),
-            "lis_fgcrodr_flexible_core::hraw");
+        (LIS_SCALAR*)lis_malloc(
+            (size_t)h_dim * (size_t)m * sizeof(LIS_SCALAR),
+            "lis_fgcrodr_flexible_core::hraw"
+        );
 
-    if( hraw==NULL )
-    {
-        if( hraw )
+    if(hraw == NULL) {
+        if(hraw)
             lis_free(hraw);
 
         lis_free(h);
 
         LIS_SETERR_MEM(
-            (size_t)h_dim
-            *(size_t)m
-            *sizeof(LIS_SCALAR));
+            (size_t)h_dim * (size_t)m * sizeof(LIS_SCALAR)
+        );
 
         return LIS_ERR_OUT_OF_MEMORY;
     }
 
-
     memset(
         hraw,
         0,
-        (size_t)h_dim
-        *(size_t)m
-        *sizeof(LIS_SCALAR));
+        (size_t)h_dim * (size_t)m * sizeof(LIS_SCALAR)
+    );
 
-
-    if( use_recycle || intra_recycle )
-    {
+    if(use_recycle || intra_recycle) {
         /* A harmonic recycle space can never exceed restart-1.
          * Do not allocate target_dim*m elements when the user asks
          * for far more modes than the small restart can retain.
          * Keep room for any already valid cross-solve space when
          * restart was changed since the previous solve. */
-        LIS_INT rows=intra_recycle ? state->target_dim : kcur;
+        LIS_INT rows = intra_recycle ? state->target_dim : kcur;
         size_t capacity;
-        if(intra_recycle && rows>m-1)
-            rows=m-1;
-        if(rows<kcur)
-            rows=kcur;
-        capacity=(size_t)rows*(size_t)m;
-        bcoef=(LIS_SCALAR *)lis_malloc(
-            capacity*sizeof(LIS_SCALAR),
-            "lis_fgcrodr_flexible_core::bcoef");
-        if(bcoef==NULL)
-        {
+        if(intra_recycle && rows > m - 1)
+            rows = m - 1;
+        if(rows < kcur)
+            rows = kcur;
+        capacity = (size_t)rows * (size_t)m;
+        bcoef = (LIS_SCALAR*)lis_malloc(
+            capacity * sizeof(LIS_SCALAR),
+            "lis_fgcrodr_flexible_core::bcoef"
+        );
+        if(bcoef == NULL) {
             lis_free(hraw);
             lis_free(h);
-            LIS_SETERR_MEM(capacity*sizeof(LIS_SCALAR));
+            LIS_SETERR_MEM(capacity * sizeof(LIS_SCALAR));
             return LIS_ERR_OUT_OF_MEMORY;
         }
-        memset(bcoef,0,capacity*sizeof(LIS_SCALAR));
+        memset(bcoef, 0, capacity * sizeof(LIS_SCALAR));
     }
-
 
     /* -------------------------------------------------------- */
     /* Initial residual                                         */
     /* -------------------------------------------------------- */
 
-    if( lis_solver_get_initial_residual(
-            solver,
-            NULL,
-            NULL,
-            v[0],
-            &bnrm2) )
-    {
-        if( bcoef )
+    if(lis_solver_get_initial_residual(
+           solver,
+           NULL,
+           NULL,
+           v[0],
+           &bnrm2
+       )) {
+        if(bcoef)
             lis_free(bcoef);
 
-        if( hraw )
+        if(hraw)
             lis_free(hraw);
 
         lis_free(h);
 
-        if(solver->retcode!=LIS_SUCCESS)
-        {
+        if(solver->retcode != LIS_SUCCESS) {
             solver->resid = NAN;
             lis_fgcrodr_clear_recycle(solver);
             return solver->retcode;
@@ -5736,53 +5197,49 @@ lis_fgcrodr_flexible_core(
         return LIS_SUCCESS;
     }
 
-
     tol = solver->tol;
 
-
-    if( use_recycle )
-    {
-        for(ri=0;ri<kcur;ri++)
-        {
+    if(use_recycle) {
+        for(ri = 0; ri < kcur; ri++) {
             lis_vector_dot(
                 state->c[ri],
                 v[0],
-                &gamma);
+                &gamma
+            );
 
             lis_vector_axpy(
                 gamma,
                 state->z[ri],
-                x);
+                x
+            );
 
             lis_vector_axpy(
                 -gamma,
                 state->c[ri],
-                v[0]);
+                v[0]
+            );
         }
-
 
         lis_vector_nrm2(
             v[0],
-            &rnorm);
-
+            &rnorm
+        );
 
         if(
-            rnorm==0.0 ||
-            rnorm!=rnorm )
-        {
+            rnorm == 0.0 ||
+            rnorm != rnorm
+        ) {
             solver->retcode =
-                (rnorm==0.0)
-                ? LIS_SUCCESS
-                : LIS_BREAKDOWN;
+                (rnorm == 0.0) ? LIS_SUCCESS : LIS_BREAKDOWN;
 
             solver->iter = 0;
             solver->resid = rnorm;
             solver->ptime = ptime;
 
-            if( bcoef )
+            if(bcoef)
                 lis_free(bcoef);
 
-            if( hraw )
+            if(hraw)
                 lis_free(hraw);
 
             lis_free(h);
@@ -5790,42 +5247,36 @@ lis_fgcrodr_flexible_core(
             return solver->retcode;
         }
 
-
         /*
          * Current FGCRO-DR core follows the FGMRES/default residual
          * normalization path: v0 is scaled by 1/||r||.
          */
         bnrm2 =
-            1.0/rnorm;
+            1.0 / rnorm;
 
         if(
-            state->cross_action==
-            LIS_FGCRODR_RECYCLE_NONE )
-        {
+            state->cross_action ==
+            LIS_FGCRODR_RECYCLE_NONE
+        ) {
             state->last_action =
                 LIS_FGCRODR_RECYCLE_KEEP;
         }
-        else
-        {
+        else {
             state->last_action =
                 state->cross_action;
         }
 
         state->uses++;
     }
-    else
-    {
+    else {
         rnorm =
-            1.0/bnrm2;
+            1.0 / bnrm2;
     }
-
 
     iter = 0;
     nrm2 = rnorm * solver->bnrm;
 
-
-    while( iter<maxiter )
-    {
+    while(iter < maxiter) {
         candidate = LIS_FALSE;
 
         /*
@@ -5836,20 +5287,14 @@ lis_fgcrodr_flexible_core(
          * This avoids the stale kcur and B-column stride from the
          * first solve/cycle, and preserves FGMRES when opt-in is off.
          */
-        if(intra_recycle && iter>0)
-        {
-            use_recycle=(state->valid && state->dim>0 &&
-                state->matrix==A &&
-                state->structure_generation==A->structure_generation &&
-                state->value_generation==A->value_generation);
-            kcur=use_recycle ? state->dim : 0;
-            if(use_recycle)
-            {
-                if(kcur>=m || kcur>state->target_dim)
-                {
-                    solver->retcode=LIS_ERR_ILL_ARG;
-                    solver->iter=iter;
-                    solver->ptime=ptime;
+        if(intra_recycle && iter > 0) {
+            use_recycle = (state->valid && state->dim > 0 && state->matrix == A && state->structure_generation == A->structure_generation && state->value_generation == A->value_generation);
+            kcur = use_recycle ? state->dim : 0;
+            if(use_recycle) {
+                if(kcur >= m || kcur > state->target_dim) {
+                    solver->retcode = LIS_ERR_ILL_ARG;
+                    solver->iter = iter;
+                    solver->ptime = ptime;
                     if(bcoef) lis_free(bcoef);
                     lis_free(hraw);
                     lis_free(h);
@@ -5859,57 +5304,49 @@ lis_fgcrodr_flexible_core(
                  * preceding harmonic Ritz update (see restart tail).
                  * Check projection norm monotonicity regardless of
                  * diagnostics; nrm2 is global under MPI. */
-                lis_vector_nrm2(v[0],&residual_before_projection);
-                for(ri=0;ri<kcur;ri++)
-                {
-                    lis_vector_dot(state->c[ri],v[0],&gamma);
-                    lis_vector_axpy(gamma,state->z[ri],x);
-                    lis_vector_axpy(-gamma,state->c[ri],v[0]);
+                lis_vector_nrm2(v[0], &residual_before_projection);
+                for(ri = 0; ri < kcur; ri++) {
+                    lis_vector_dot(state->c[ri], v[0], &gamma);
+                    lis_vector_axpy(gamma, state->z[ri], x);
+                    lis_vector_axpy(-gamma, state->c[ri], v[0]);
                 }
-                lis_vector_nrm2(v[0],&rnorm);
+                lis_vector_nrm2(v[0], &rnorm);
                 /* Invalid or growing projected residual must never
                  * enter the next Arnoldi cycle, even with trace OFF. */
                 if(!isfinite(residual_before_projection) ||
                    !isfinite(rnorm) ||
-                   rnorm>residual_before_projection*(1.0+1.0e-8))
-                {
-                    solver->retcode=LIS_BREAKDOWN;
-                    solver->iter=iter;
-                    solver->resid=rnorm;
-                    solver->ptime=ptime;
+                   rnorm > residual_before_projection * (1.0 + 1.0e-8)) {
+                    solver->retcode = LIS_BREAKDOWN;
+                    solver->iter = iter;
+                    solver->resid = rnorm;
+                    solver->ptime = ptime;
                     if(bcoef) lis_free(bcoef);
                     if(hraw) lis_free(hraw);
                     lis_free(h);
                     return LIS_BREAKDOWN;
                 }
-                if(rnorm==0.0 || rnorm!=rnorm)
-                {
-                    solver->retcode=(rnorm==0.0) ?
-                        LIS_SUCCESS : LIS_BREAKDOWN;
-                    solver->iter=iter;
-                    solver->resid=rnorm;
-                    solver->ptime=ptime;
+                if(rnorm == 0.0 || rnorm != rnorm) {
+                    solver->retcode = (rnorm == 0.0) ?
+                                          LIS_SUCCESS :
+                                          LIS_BREAKDOWN;
+                    solver->iter = iter;
+                    solver->resid = rnorm;
+                    solver->ptime = ptime;
                     if(bcoef) lis_free(bcoef);
                     lis_free(hraw);
                     lis_free(h);
                     return solver->retcode;
                 }
-                bnrm2=1.0/rnorm;
-                memset(bcoef,0,
-                    (size_t)kcur*(size_t)m*sizeof(LIS_SCALAR));
-                if(!recycle_counted)
-                {
+                bnrm2 = 1.0 / rnorm;
+                memset(bcoef, 0, (size_t)kcur * (size_t)m * sizeof(LIS_SCALAR));
+                if(!recycle_counted) {
                     state->uses++;
-                    recycle_counted=LIS_TRUE;
+                    recycle_counted = LIS_TRUE;
                 }
                 if(intra_trace)
-                    fprintf(stderr,
-                        "LIS_FGCRODR_INTRA_RECYCLE iter=%d k=%d "
-                        "relative=%.12e before=%.12e after=%.12e\n",
-                        (int)iter,(int)kcur,
-                        (double)(rnorm*solver->bnrm),
-                        (double)residual_before_projection,
-                        (double)rnorm);
+                    fprintf(stderr, "LIS_FGCRODR_INTRA_RECYCLE iter=%d k=%d "
+                                    "relative=%.12e before=%.12e after=%.12e\n",
+                            (int)iter, (int)kcur, (double)(rnorm * solver->bnrm), (double)residual_before_projection, (double)rnorm);
             }
         }
 
@@ -5920,8 +5357,8 @@ lis_fgcrodr_flexible_core(
          */
         lis_vector_scale(
             bnrm2,
-            v[0]);
-
+            v[0]
+        );
 
         /*
          * Least-squares RHS:
@@ -5930,27 +5367,24 @@ lis_fgcrodr_flexible_core(
          */
         lis_vector_set_all(
             0,
-            s);
+            s
+        );
 
         s->value[0] = rnorm;
 
-
         i = 0;
 
-
-        do
-        {
+        do {
             iter++;
             i++;
 
-            ii  = i-1;
-            i1  = i;
+            ii = i - 1;
+            i1 = i;
 
-            iiv = i-1;
+            iiv = i - 1;
             i1v = i;
 
-            iih = (i-1)*h_dim;
-
+            iih = (i - 1) * h_dim;
 
             /* ------------------------------------------------ */
             /* FLEXIBLE STEP                                    */
@@ -5963,31 +5397,29 @@ lis_fgcrodr_flexible_core(
             err = lis_psolve(
                 solver,
                 v[iiv],
-                z[iiv]);
+                z[iiv]
+            );
 
             ptime +=
-                lis_wtime()-time;
+                lis_wtime() - time;
 
-
-            if( err )
-            {
+            if(err) {
                 solver->retcode = err;
                 solver->iter = iter;
                 solver->ptime = ptime;
                 solver->resid = nrm2;
 
-                if( bcoef )
-            lis_free(bcoef);
+                if(bcoef)
+                    lis_free(bcoef);
 
-        if( hraw )
-            lis_free(hraw);
+                if(hraw)
+                    lis_free(hraw);
 
-        lis_free(h);
+                lis_free(h);
 
                 lis_fgcrodr_clear_recycle(solver);
                 return err;
             }
-
 
             /* ------------------------------------------------ */
             /* Operator image                                   */
@@ -6003,13 +5435,13 @@ lis_fgcrodr_flexible_core(
             err = lis_matvec(
                 A,
                 z[iiv],
-                v[i1v]);
-            if(err)
-            {
-                solver->retcode=err;
-                solver->iter=iter;
-                solver->ptime=ptime;
-                solver->resid=nrm2;
+                v[i1v]
+            );
+            if(err) {
+                solver->retcode = err;
+                solver->iter = iter;
+                solver->ptime = ptime;
+                solver->resid = nrm2;
                 if(bcoef) lis_free(bcoef);
                 if(hraw) lis_free(hraw);
                 lis_free(h);
@@ -6017,54 +5449,50 @@ lis_fgcrodr_flexible_core(
                 return err;
             }
 
-
             /*
              * Active FGCRO projection:
              *
              *     B(:,j) = C^T A z_j
              *     w      = A z_j - C B(:,j)
              */
-            if( use_recycle )
-            {
-                for(ri=0;ri<kcur;ri++)
-                {
+            if(use_recycle) {
+                for(ri = 0; ri < kcur; ri++) {
                     lis_vector_dot(
                         state->c[ri],
                         v[i1v],
-                        &alpha);
+                        &alpha
+                    );
 
-                    bcoef[
-                        ri
-                        + iiv*kcur] =
+                    bcoef[ri + iiv * kcur] =
                         alpha;
 
                     lis_vector_axpy(
                         -alpha,
                         state->c[ri],
-                        v[i1v]);
+                        v[i1v]
+                    );
                 }
             }
-
 
             /* ------------------------------------------------ */
             /* Arnoldi orthogonalization against V              */
             /* ------------------------------------------------ */
 
-            for(k=0;k<i;k++)
-            {
+            for(k = 0; k < i; k++) {
                 lis_vector_dot(
                     v[i1v],
                     v[k],
-                    &t);
+                    &t
+                );
 
-                h[k+iih] = t;
+                h[k + iih] = t;
 
                 lis_vector_axpy(
                     -t,
                     v[k],
-                    v[i1v]);
+                    v[i1v]
+                );
             }
-
 
             /*
              * h(i+1,i) = ||w||
@@ -6072,81 +5500,70 @@ lis_fgcrodr_flexible_core(
              */
             lis_vector_nrm2(
                 v[i1v],
-                (LIS_REAL *)&t);
+                (LIS_REAL*)&t
+            );
 
-            h[i1+iih] = t;
-
+            h[i1 + iih] = t;
 
             /*
              * Preserve the unrotated flexible Arnoldi column before
              * Givens transformations modify h.
              */
-            for(k=0;k<=i;k++)
-            {
-                hraw[
-                    k
-                    +iiv*h_dim] =
-                    h[
-                        k
-                        +iih];
+            for(k = 0; k <= i; k++) {
+                hraw[k + iiv * h_dim] =
+                    h[k + iih];
             }
-
-
 
             /*
              * Preserve a zero norm so the existing lucky-breakdown
              * behavior remains identical to FGMRES.
              */
-            if( t!=0.0 && t==t )
-            {
+            if(t != 0.0 && t == t) {
                 lis_vector_scale(
-                    1.0/t,
-                    v[i1v]);
+                    1.0 / t,
+                    v[i1v]
+                );
             }
-
 
             /* ------------------------------------------------ */
             /* Apply previous Givens rotations                  */
             /* ------------------------------------------------ */
 
-            for(k=1;k<=ii;k++)
-            {
-                jj = k-1;
+            for(k = 1; k <= ii; k++) {
+                jj = k - 1;
 
-                t = h[jj+iih];
+                t = h[jj + iih];
 
                 aa =
-                    h[jj+cs]*t;
+                    h[jj + cs] * t;
 
                 aa +=
-                    h[jj+sn]
-                    *h[k+iih];
+                    h[jj + sn] * h[k + iih];
 
 #ifdef _COMPLEX
                 bb =
                     -conj(
-                        h[jj+sn])
-                    *t;
+                        h[jj + sn]
+                    ) *
+                    t;
 #else
                 bb =
-                    -h[jj+sn]*t;
+                    -h[jj + sn] * t;
 #endif
 
                 bb +=
-                    h[jj+cs]
-                    *h[k+iih];
+                    h[jj + cs] * h[k + iih];
 
-                h[jj+iih] = aa;
-                h[k+iih] = bb;
+                h[jj + iih] = aa;
+                h[k + iih] = bb;
             }
-
 
             /* ------------------------------------------------ */
             /* New Givens rotation                              */
             /* ------------------------------------------------ */
 
-            aa = h[ii+iih];
-            bb = h[i1+iih];
+            aa = h[ii + iih];
+            bb = h[i1 + iih];
 
 #ifdef _COMPLEX
             /*
@@ -6156,59 +5573,45 @@ lis_fgcrodr_flexible_core(
             bb_abs = cabs(bb);
 
             givens_scale =
-                (aa_abs>bb_abs)
-                ? aa_abs
-                : bb_abs;
+                (aa_abs > bb_abs) ? aa_abs : bb_abs;
 
-            if( givens_scale==0.0 )
-            {
+            if(givens_scale == 0.0) {
                 rr = 0.0;
                 givens_c = 1.0;
                 givens_s = 0.0;
             }
-            else
-            {
+            else {
                 givens_a =
-                    aa_abs
-                    /givens_scale;
+                    aa_abs / givens_scale;
 
                 givens_b =
-                    bb_abs
-                    /givens_scale;
+                    bb_abs / givens_scale;
 
                 givens_norm =
-                    givens_scale
-                    *sqrt(
-                        givens_a*givens_a
-                        +
-                        givens_b*givens_b);
+                    givens_scale * sqrt(
+                                       givens_a * givens_a +
+                                       givens_b * givens_b
+                                   );
 
                 rr =
                     (LIS_SCALAR)
-                    givens_norm;
+                        givens_norm;
 
-                if( aa_abs==0.0 )
-                {
+                if(aa_abs == 0.0) {
                     givens_c = 0.0;
 
                     givens_s =
-                        conj(bb)
-                        /bb_abs;
+                        conj(bb) / bb_abs;
                 }
-                else
-                {
+                else {
                     givens_alpha =
-                        aa
-                        /aa_abs;
+                        aa / aa_abs;
 
                     givens_c =
-                        aa_abs
-                        /givens_norm;
+                        aa_abs / givens_norm;
 
                     givens_s =
-                        givens_alpha
-                        *conj(bb)
-                        /givens_norm;
+                        givens_alpha * conj(bb) / givens_norm;
                 }
             }
 #else
@@ -6233,37 +5636,28 @@ lis_fgcrodr_flexible_core(
                 fabs(bb);
 
             givens_scale =
-                (aa_abs>bb_abs)
-                ? aa_abs
-                : bb_abs;
+                (aa_abs > bb_abs) ? aa_abs : bb_abs;
 
-            if( givens_scale==0.0 )
-            {
+            if(givens_scale == 0.0) {
                 rr =
                     0.0;
             }
-            else
-            {
+            else {
                 givens_a =
-                    aa_abs
-                    /givens_scale;
+                    aa_abs / givens_scale;
 
                 givens_b =
-                    bb_abs
-                    /givens_scale;
+                    bb_abs / givens_scale;
 
                 rr =
-                    givens_scale
-                    *sqrt(
-                        givens_a*givens_a
-                        +
-                        givens_b*givens_b);
+                    givens_scale * sqrt(
+                                       givens_a * givens_a +
+                                       givens_b * givens_b
+                                   );
             }
 #endif
 
-
-            if( rr==0.0 || rr!=rr )
-            {
+            if(rr == 0.0 || rr != rr) {
                 nrm2 =
                     fabs(s->value[ii]);
 
@@ -6279,64 +5673,57 @@ lis_fgcrodr_flexible_core(
                 solver->ptime =
                     ptime;
 
-                if( bcoef )
-            lis_free(bcoef);
+                if(bcoef)
+                    lis_free(bcoef);
 
-        if( hraw )
-            lis_free(hraw);
+                if(hraw)
+                    lis_free(hraw);
 
-        lis_free(h);
+                lis_free(h);
 
                 return LIS_BREAKDOWN;
             }
 
-
-            #ifdef _COMPLEX
-            h[ii+cs] =
+#ifdef _COMPLEX
+            h[ii + cs] =
                 givens_c;
 
-            h[ii+sn] =
+            h[ii + sn] =
                 givens_s;
 #else
-            h[ii+cs] =
-                aa/rr;
+            h[ii + cs] =
+                aa / rr;
 
-            h[ii+sn] =
-                bb/rr;
+            h[ii + sn] =
+                bb / rr;
 #endif
 
-
-            #ifdef _COMPLEX
+#ifdef _COMPLEX
             s->value[i1] =
                 -conj(
-                    h[ii+sn])
-                *s->value[ii];
+                    h[ii + sn]
+                ) *
+                s->value[ii];
 #else
             s->value[i1] =
-                -h[ii+sn]
-                *s->value[ii];
+                -h[ii + sn] * s->value[ii];
 #endif
 
             s->value[ii] =
-                h[ii+cs]
-                *s->value[ii];
-
+                h[ii + cs] * s->value[ii];
 
             aa =
-                h[ii+cs]
-                *h[ii+iih];
+                h[ii + cs] * h[ii + iih];
 
             aa +=
-                h[ii+sn]
-                *h[i1+iih];
+                h[ii + sn] * h[i1 + iih];
 
-            h[ii+iih] = aa;
+            h[ii + iih] = aa;
 
 #ifdef _COMPLEX
-            h[i1+iih] =
+            h[i1 + iih] =
                 0.0;
 #endif
-
 
             /* ------------------------------------------------ */
             /* Convergence                                      */
@@ -6354,42 +5741,37 @@ lis_fgcrodr_flexible_core(
             if(normalize_projected)
                 nrm2 *= solver->bnrm;
 
-
-            if( output )
-            {
-                if( output & LIS_PRINT_MEM )
-                {
+            if(output) {
+                if(output & LIS_PRINT_MEM) {
                     solver->rhistory[iter] =
                         nrm2;
                 }
 
-                if( output & LIS_PRINT_OUT )
-                {
+                if(output & LIS_PRINT_OUT) {
                     lis_print_rhistory(
                         comm,
                         iter,
-                        nrm2);
+                        nrm2
+                    );
                 }
             }
 
-
             lis_solver_monitor_residual(
-                solver,iter,nrm2,tol,
-                LIS_SOLVER_RESIDUAL_PROJECTED);
+                solver, iter, nrm2, tol,
+                LIS_SOLVER_RESIDUAL_PROJECTED
+            );
 
             candidate = lis_solver_test_convergence(
-                solver,iter,nrm2,tol,
+                solver, iter, nrm2, tol,
                 LIS_SOLVER_RESIDUAL_PROJECTED,
-                tol>=nrm2);
+                tol >= nrm2
+            );
 
-            if( candidate )
+            if(candidate)
                 break;
 
-
-            if( maxiter_noimp )
-            {
-                if( min_nrm2>nrm2 )
-                {
+            if(maxiter_noimp) {
+                if(min_nrm2 > nrm2) {
                     min_nrm2 =
                         nrm2;
 
@@ -6398,8 +5780,8 @@ lis_fgcrodr_flexible_core(
                 }
                 else if(
                     ++noimp_count >
-                    maxiter_noimp )
-                {
+                    maxiter_noimp
+                ) {
                     /*
                      * Preserve the approximation generated by the
                      * current Arnoldi cycle before terminating for
@@ -6412,20 +5794,18 @@ lis_fgcrodr_flexible_core(
                 }
             }
 
-
         } while(
-            i<m &&
-            iter<maxiter );
-
+            i < m &&
+            iter < maxiter);
 
         /* ---------------------------------------------------- */
         /* Solve upper-triangular H y = s                       */
         /* ---------------------------------------------------- */
 
         if(
-            h[ii+iih]==0.0 ||
-            h[ii+iih]!=h[ii+iih] )
-        {
+            h[ii + iih] == 0.0 ||
+            h[ii + iih] != h[ii + iih]
+        ) {
             solver->retcode =
                 LIS_BREAKDOWN;
 
@@ -6438,22 +5818,19 @@ lis_fgcrodr_flexible_core(
             solver->ptime =
                 ptime;
 
-            if( bcoef )
-            lis_free(bcoef);
+            if(bcoef)
+                lis_free(bcoef);
 
-        if( hraw )
-            lis_free(hraw);
+            if(hraw)
+                lis_free(hraw);
 
-        lis_free(h);
+            lis_free(h);
 
             return LIS_BREAKDOWN;
         }
 
-
         s->value[ii] =
-            s->value[ii]
-            /h[ii+iih];
-
+            s->value[ii] / h[ii + iih];
 
         /*
          * A nonzero pivot can still produce an unrepresentable
@@ -6461,9 +5838,9 @@ lis_fgcrodr_flexible_core(
          * the physical solution vector.
          */
         if(
-            s->value[ii]!=s->value[ii] ||
-            fabs(s->value[ii])>LIS_SCALAR_MAX )
-        {
+            s->value[ii] != s->value[ii] ||
+            fabs(s->value[ii]) > LIS_SCALAR_MAX
+        ) {
             solver->retcode =
                 LIS_BREAKDOWN;
 
@@ -6476,42 +5853,38 @@ lis_fgcrodr_flexible_core(
             solver->ptime =
                 ptime;
 
-            if( bcoef )
+            if(bcoef)
                 lis_free(
-                    bcoef);
+                    bcoef
+                );
 
-            if( hraw )
+            if(hraw)
                 lis_free(
-                    hraw);
+                    hraw
+                );
 
             lis_free(
-                h);
+                h
+            );
 
             return LIS_BREAKDOWN;
         }
 
-
-        for(k=1;k<=ii;k++)
-        {
-            jj = ii-k;
+        for(k = 1; k <= ii; k++) {
+            jj = ii - k;
 
             t =
                 s->value[jj];
 
-
-            for(j=jj+1;j<=ii;j++)
-            {
+            for(j = jj + 1; j <= ii; j++) {
                 t -=
-                    h[jj+j*h_dim]
-                    *s->value[j];
+                    h[jj + j * h_dim] * s->value[j];
             }
 
-
             if(
-                h[jj+jj*h_dim]==0.0 ||
-                h[jj+jj*h_dim]
-                    !=h[jj+jj*h_dim] )
-            {
+                h[jj + jj * h_dim] == 0.0 ||
+                h[jj + jj * h_dim] != h[jj + jj * h_dim]
+            ) {
                 solver->retcode =
                     LIS_BREAKDOWN;
 
@@ -6524,22 +5897,19 @@ lis_fgcrodr_flexible_core(
                 solver->ptime =
                     ptime;
 
-                if( bcoef )
-            lis_free(bcoef);
+                if(bcoef)
+                    lis_free(bcoef);
 
-        if( hraw )
-            lis_free(hraw);
+                if(hraw)
+                    lis_free(hraw);
 
-        lis_free(h);
+                lis_free(h);
 
                 return LIS_BREAKDOWN;
             }
 
-
             s->value[jj] =
-                t
-                /h[jj+jj*h_dim];
-
+                t / h[jj + jj * h_dim];
 
             /*
              * Preserve x until the complete reduced solution is
@@ -6547,9 +5917,9 @@ lis_fgcrodr_flexible_core(
              * not guarantee a finite quotient.
              */
             if(
-                s->value[jj]!=s->value[jj] ||
-                fabs(s->value[jj])>LIS_SCALAR_MAX )
-            {
+                s->value[jj] != s->value[jj] ||
+                fabs(s->value[jj]) > LIS_SCALAR_MAX
+            ) {
                 solver->retcode =
                     LIS_BREAKDOWN;
 
@@ -6562,21 +5932,23 @@ lis_fgcrodr_flexible_core(
                 solver->ptime =
                     ptime;
 
-                if( bcoef )
+                if(bcoef)
                     lis_free(
-                        bcoef);
+                        bcoef
+                    );
 
-                if( hraw )
+                if(hraw)
                     lis_free(
-                        hraw);
+                        hraw
+                    );
 
                 lis_free(
-                    h);
+                    h
+                );
 
                 return LIS_BREAKDOWN;
             }
         }
-
 
         /* ---------------------------------------------------- */
         /* Flexible correction                                  */
@@ -6586,37 +5958,30 @@ lis_fgcrodr_flexible_core(
         /* Never substitute V for Z here.                       */
         /* ---------------------------------------------------- */
 
-        for(j=0;j<=ii;j++)
-        {
+        for(j = 0; j <= ii; j++) {
             lis_vector_axpy(
                 s->value[j],
                 z[j],
-                x);
+                x
+            );
         }
 
-
-        if( use_recycle )
-        {
-            for(ri=0;ri<kcur;ri++)
-            {
+        if(use_recycle) {
+            for(ri = 0; ri < kcur; ri++) {
                 gamma = 0.0;
 
-                for(j=0;j<=ii;j++)
-                {
+                for(j = 0; j <= ii; j++) {
                     gamma +=
-                        bcoef[
-                            ri
-                            + j*kcur]
-                        *s->value[j];
+                        bcoef[ri + j * kcur] * s->value[j];
                 }
 
                 lis_vector_axpy(
                     -gamma,
                     state->z[ri],
-                    x);
+                    x
+                );
             }
         }
-
 
         /*
          * Preserve the first usable flexible Arnoldi cycle before
@@ -6631,14 +5996,14 @@ lis_fgcrodr_flexible_core(
                 solver,
                 v,
                 z,
-                ii+1,
+                ii + 1,
                 hraw,
                 h_dim,
                 bcoef,
-                kcur);
+                kcur
+            );
 
-        if( err )
-        {
+        if(err) {
             solver->retcode =
                 err;
 
@@ -6651,26 +6016,24 @@ lis_fgcrodr_flexible_core(
             solver->ptime =
                 ptime;
 
-            if( bcoef )
-            lis_free(bcoef);
+            if(bcoef)
+                lis_free(bcoef);
 
-        if( hraw )
-            lis_free(hraw);
+            if(hraw)
+                lis_free(hraw);
 
-        lis_free(h);
+            lis_free(h);
 
             lis_fgcrodr_clear_recycle(solver);
             return err;
         }
-
 
         /*
          * The no-improvement stop was requested during Arnoldi.
          * The current flexible correction and recycle-space
          * maintenance are now complete.
          */
-        if( noimp_stop )
-        {
+        if(noimp_stop) {
             solver->retcode =
                 LIS_MAXITER;
 
@@ -6683,20 +6046,22 @@ lis_fgcrodr_flexible_core(
             solver->ptime =
                 ptime;
 
-            if( bcoef )
+            if(bcoef)
                 lis_free(
-                    bcoef);
+                    bcoef
+                );
 
-            if( hraw )
+            if(hraw)
                 lis_free(
-                    hraw);
+                    hraw
+                );
 
             lis_free(
-                h);
+                h
+            );
 
             return LIS_MAXITER;
         }
-
 
         /*
          * The projected FGCRO-DR residual is only a convergence
@@ -6709,17 +6074,18 @@ lis_fgcrodr_flexible_core(
         err = lis_matvec(
             A,
             x,
-            v[0]);
-        if(!err) err=lis_vector_xpay(
-            b,
-            -1.0,
-            v[0]);
-        if(err)
-        {
-            solver->retcode=err;
-            solver->iter=iter;
-            solver->ptime=ptime;
-            solver->resid=NAN;
+            v[0]
+        );
+        if(!err) err = lis_vector_xpay(
+                     b,
+                     -1.0,
+                     v[0]
+                 );
+        if(err) {
+            solver->retcode = err;
+            solver->iter = iter;
+            solver->ptime = ptime;
+            solver->resid = NAN;
             if(bcoef) lis_free(bcoef);
             if(hraw) lis_free(hraw);
             lis_free(h);
@@ -6727,19 +6093,17 @@ lis_fgcrodr_flexible_core(
             return err;
         }
 
-
-        if( candidate )
-        {
+        if(candidate) {
             lis_solver_get_residual[0](
                 v[0],
                 solver,
-                &nrm2);
-
+                &nrm2
+            );
 
             if(
-                nrm2!=nrm2 ||
-                fabs(nrm2)>LIS_SCALAR_MAX )
-            {
+                nrm2 != nrm2 ||
+                fabs(nrm2) > LIS_SCALAR_MAX
+            ) {
                 solver->retcode =
                     LIS_BREAKDOWN;
 
@@ -6752,36 +6116,39 @@ lis_fgcrodr_flexible_core(
                 solver->ptime =
                     ptime;
 
-                if( bcoef )
+                if(bcoef)
                     lis_free(
-                        bcoef);
+                        bcoef
+                    );
 
-                if( hraw )
+                if(hraw)
                     lis_free(
-                        hraw);
+                        hraw
+                    );
 
                 lis_free(
-                    h);
+                    h
+                );
 
                 return LIS_BREAKDOWN;
             }
-
 
             lis_solver_monitor_residual(
                 solver,
                 iter,
                 nrm2,
                 tol,
-                LIS_SOLVER_RESIDUAL_TRUE);
+                LIS_SOLVER_RESIDUAL_TRUE
+            );
 
-            if( lis_solver_test_convergence(
-                    solver,
-                    iter,
-                    nrm2,
-                    tol,
-                    LIS_SOLVER_RESIDUAL_TRUE,
-                    tol>=nrm2) )
-            {
+            if(lis_solver_test_convergence(
+                   solver,
+                   iter,
+                   nrm2,
+                   tol,
+                   LIS_SOLVER_RESIDUAL_TRUE,
+                   tol >= nrm2
+               )) {
                 solver->retcode =
                     LIS_SUCCESS;
 
@@ -6794,56 +6161,57 @@ lis_fgcrodr_flexible_core(
                 solver->ptime =
                     ptime;
 
-                if( bcoef )
+                if(bcoef)
                     lis_free(
-                        bcoef);
+                        bcoef
+                    );
 
-                if( hraw )
+                if(hraw)
                     lis_free(
-                        hraw);
+                        hraw
+                    );
 
                 lis_free(
-                    h);
+                    h
+                );
 
                 return LIS_SUCCESS;
             }
         }
 
-
         /* ---------------------------------------------------- */
         /* Restart residual                                     */
         /* ---------------------------------------------------- */
 
-
         /* With opt-in within-solve recycling, projection is delayed
          * until the next cycle, when the freshly built basis dimension
          * is known. The old path remains unchanged by default. */
-        if( use_recycle && !intra_recycle )
-        {
-            for(ri=0;ri<kcur;ri++)
-            {
+        if(use_recycle && !intra_recycle) {
+            for(ri = 0; ri < kcur; ri++) {
                 lis_vector_dot(
                     state->c[ri],
                     v[0],
-                    &gamma);
+                    &gamma
+                );
 
                 lis_vector_axpy(
                     gamma,
                     state->z[ri],
-                    x);
+                    x
+                );
 
                 lis_vector_axpy(
                     -gamma,
                     state->c[ri],
-                    v[0]);
+                    v[0]
+                );
             }
         }
 
-
         lis_vector_nrm2(
             v[0],
-            &rnorm);
-
+            &rnorm
+        );
 
         /*
          * The physical restart residual may vanish even when the
@@ -6855,13 +6223,11 @@ lis_fgcrodr_flexible_core(
          * projection above.
          */
         if(
-            rnorm==0.0 ||
-            rnorm!=rnorm )
-        {
+            rnorm == 0.0 ||
+            rnorm != rnorm
+        ) {
             solver->retcode =
-                (rnorm==0.0)
-                ? LIS_SUCCESS
-                : LIS_BREAKDOWN;
+                (rnorm == 0.0) ? LIS_SUCCESS : LIS_BREAKDOWN;
 
             solver->iter =
                 iter;
@@ -6872,42 +6238,41 @@ lis_fgcrodr_flexible_core(
             solver->ptime =
                 ptime;
 
-            if( bcoef )
+            if(bcoef)
                 lis_free(
-                    bcoef);
+                    bcoef
+                );
 
-            if( hraw )
+            if(hraw)
                 lis_free(
-                    hraw);
+                    hraw
+                );
 
             lis_free(
-                h);
+                h
+            );
 
-
-            return
-                solver->retcode;
+            return solver->retcode;
         }
 
-
         bnrm2 =
-            1.0/rnorm;
+            1.0 / rnorm;
     }
-
 
     solver->retcode =
         LIS_MAXITER;
 
     solver->iter =
-        iter+1;
+        iter + 1;
 
     solver->resid =
         nrm2;
 
     /* Release B even when active recycling runs into the ordinary
      * iteration cap (other FGCRO-DR exits already free it). */
-    if( bcoef )
+    if(bcoef)
         lis_free(bcoef);
-    if( hraw )
+    if(hraw)
         lis_free(hraw);
 
     lis_free(h);
@@ -6915,15 +6280,12 @@ lis_fgcrodr_flexible_core(
     return LIS_MAXITER;
 }
 
-
-
-
 #undef __FUNC__
 #define __FUNC__ "lis_fgcrodr"
 LIS_INT
 lis_fgcrodr(
-    LIS_SOLVER solver)
-{
+    LIS_SOLVER solver
+) {
     LIS_INT err;
     LIS_INT solve_cross_action;
 
@@ -6931,14 +6293,13 @@ lis_fgcrodr(
 
     LIS_DEBUG_FUNC_IN;
 
-
     err =
         lis_fgcrodr_state_ensure(
-            solver);
+            solver
+        );
 
-    if( err )
+    if(err)
         return err;
-
 
     state =
         solver->fgcrodr_state;
@@ -6960,21 +6321,14 @@ lis_fgcrodr(
         local[4] = solver->options[LIS_OPTIONS_MAXITER_NO_IMP];
         local[5] = state->update ? 1 : 0;
 
-        if( MPI_Allreduce(local,min_config,6,LIS_MPI_INT,
-                          MPI_MIN,solver->A->comm)!=MPI_SUCCESS ||
-            MPI_Allreduce(local,max_config,6,LIS_MPI_INT,
-                          MPI_MAX,solver->A->comm)!=MPI_SUCCESS )
-        {
-            LIS_SETERR(LIS_ERR_ILL_ARG,
-                       "FGCRO-DR MPI option consistency check failed\n");
+        if(MPI_Allreduce(local, min_config, 6, LIS_MPI_INT, MPI_MIN, solver->A->comm) != MPI_SUCCESS ||
+           MPI_Allreduce(local, max_config, 6, LIS_MPI_INT, MPI_MAX, solver->A->comm) != MPI_SUCCESS) {
+            LIS_SETERR(LIS_ERR_ILL_ARG, "FGCRO-DR MPI option consistency check failed\n");
             return LIS_ERR_ILL_ARG;
         }
-        for(j=0;j<6;j++)
-        {
-            if(min_config[j]!=max_config[j])
-            {
-                LIS_SETERR(LIS_ERR_ILL_ARG,
-                           "FGCRO-DR options differ across MPI ranks\n");
+        for(j = 0; j < 6; j++) {
+            if(min_config[j] != max_config[j]) {
+                LIS_SETERR(LIS_ERR_ILL_ARG, "FGCRO-DR options differ across MPI ranks\n");
                 return LIS_ERR_ILL_ARG;
             }
         }
@@ -6984,19 +6338,17 @@ lis_fgcrodr(
     solve_cross_action =
         LIS_FGCRODR_RECYCLE_NONE;
 
-
     /*
      * Keep k=0 as an exact call into the existing FGMRES
      * implementation.  It is our numerical reference path.
      */
-    if( state->target_dim==0 )
-    {
+    if(state->target_dim == 0) {
         LIS_DEBUG_FUNC_OUT;
 
         return lis_fgmres(
-            solver);
+            solver
+        );
     }
-
 
     /*
      * Make the persistent recycle relation compatible with the
@@ -7004,10 +6356,10 @@ lis_fgcrodr(
      */
     err =
         lis_fgcrodr_prepare_recycle(
-            solver);
+            solver
+        );
 
-    if( err )
-    {
+    if(err) {
         solver->retcode = err;
         solver->iter = 0;
         solver->resid = NAN;
@@ -7016,7 +6368,6 @@ lis_fgcrodr(
         LIS_DEBUG_FUNC_OUT;
         return err;
     }
-
 
     /*
      * A persistent recycle basis may have been built with a larger
@@ -7029,11 +6380,10 @@ lis_fgcrodr(
      * opt-in within-solve path: the latter only checks kcur on later
      * restarts, after the first cycle has already used the old basis.
      */
-    if( state->valid &&
-        state->dim >= solver->options[LIS_OPTIONS_RESTART] )
-    {
+    if(state->valid &&
+       state->dim >= solver->options[LIS_OPTIONS_RESTART]) {
         err = lis_fgcrodr_clear_recycle(solver);
-        if( err )
+        if(err)
             return err;
 
         state->rejects++;
@@ -7042,17 +6392,15 @@ lis_fgcrodr(
         state->cross_action = LIS_FGCRODR_RECYCLE_REJECT;
         solve_cross_action = LIS_FGCRODR_RECYCLE_REJECT;
     }
-    else
-    {
+    else {
         solve_cross_action =
             state->cross_action;
     }
 
-
     err =
         lis_fgcrodr_flexible_core(
-            solver);
-
+            solver
+        );
 
     /*
      * cross_action is transient for one solve.
@@ -7062,23 +6410,19 @@ lis_fgcrodr(
      * state->cross_action.
      */
     if(
-        solve_cross_action
-        !=LIS_FGCRODR_RECYCLE_NONE )
-    {
+        solve_cross_action != LIS_FGCRODR_RECYCLE_NONE
+    ) {
         state->last_action =
             solve_cross_action;
     }
 
-
     state->cross_action =
         LIS_FGCRODR_RECYCLE_NONE;
-
 
     LIS_DEBUG_FUNC_OUT;
 
     return err;
 }
-
 
 #ifdef USE_QUAD_PRECISION
 
@@ -7086,18 +6430,17 @@ lis_fgcrodr(
 #define __FUNC__ "lis_fgcrodr_quad"
 LIS_INT
 lis_fgcrodr_quad(
-    LIS_SOLVER solver)
-{
+    LIS_SOLVER solver
+) {
     LIS_INT err;
 
     LIS_DEBUG_FUNC_IN;
 
     err = lis_fgcrodr_state_ensure(solver);
-    if( err )
+    if(err)
         return err;
 
-    if( solver->fgcrodr_state->target_dim==0 )
-    {
+    if(solver->fgcrodr_state->target_dim == 0) {
         LIS_DEBUG_FUNC_OUT;
 
         return lis_fgmres_quad(solver);
@@ -7106,13 +6449,13 @@ lis_fgcrodr_quad(
     LIS_SETERR(
         LIS_ERR_NOT_IMPLEMENTED,
         "quad FGCRO-DR recycling core is not implemented yet; "
-        "use -fgcrodr_k 0 for the FGMRES reference path\n");
+        "use -fgcrodr_k 0 for the FGMRES reference path\n"
+    );
 
     return LIS_ERR_NOT_IMPLEMENTED;
 }
 
 #endif
-
 
 #undef FGCRODR_DEFAULT_RECYCLE_DIM
 #undef FGCRODR_DEFAULT_KEEP_QUALITY

@@ -36,7 +36,8 @@ LIS_INT lis_snapshot_export_mm(
     LIS_VECTOR x,
     LIS_INT basis_count,
     LIS_VECTOR basis[],
-    const char *prefix);
+    const char* prefix
+);
 
 /*
  * Optional physical/entity DOF labels from the embedding application.
@@ -56,17 +57,19 @@ LIS_INT lis_snapshot_export_mm(
  * modifies A. Serial equations only in this first implementation.
  */
 typedef LIS_INT (*LIS_SNAPSHOT_DOF_MAP_CALLBACK)(
-    void *user_data,
+    void* user_data,
     LIS_INT active_equation,
-    const char **node,
-    const char **dof,
-    const char **body);
+    const char** node,
+    const char** dof,
+    const char** body
+);
 
 LIS_INT lis_snapshot_export_dof_map_csv(
     LIS_MATRIX A,
     LIS_SNAPSHOT_DOF_MAP_CALLBACK callback,
-    void *user_data,
-    const char *prefix);
+    void* user_data,
+    const char* prefix
+);
 
 #ifdef __cplusplus
 }

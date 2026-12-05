@@ -7,8 +7,8 @@
    2. Redistributions in binary form must reproduce the above copyright
       notice, this list of conditions and the following disclaimer in the
       documentation and/or other materials provided with the distribution.
-   3. Neither the name of the project nor the names of its contributors 
-      may be used to endorse or promote products derived from this software 
+   3. Neither the name of the project nor the names of its contributors
+      may be used to endorse or promote products derived from this software
       without specific prior written permission.
 
    THIS SOFTWARE IS PROVIDED BY THE SCALABLE SOFTWARE INFRASTRUCTURE PROJECT
@@ -25,30 +25,30 @@
 */
 
 #ifdef HAVE_CONFIG_H
-	#include "lis_config.h"
+#include "lis_config.h"
 #else
 #ifdef HAVE_CONFIG_WIN_H
-	#include "lis_config_win.h"
+#include "lis_config_win.h"
 #endif
 #endif
 
 #include <stdio.h>
 #include <stdlib.h>
 #ifdef HAVE_MALLOC_H
-        #include <malloc.h>
+#include <malloc.h>
 #endif
 #include <math.h>
 #include <float.h>
 #include <string.h>
 #include <stdarg.h>
 #ifdef USE_SSE2
-	#include <emmintrin.h>
+#include <emmintrin.h>
 #endif
 #ifdef _OPENMP
-	#include <omp.h>
+#include <omp.h>
 #endif
 #ifdef USE_MPI
-	#include <mpi.h>
+#include <mpi.h>
 #endif
 #include "lislib.h"
 
@@ -58,22 +58,22 @@
  v(0)    = (0,...,0)^T
  ***************************************
  r = v(0)
- beta(0) = ||r||_2 
+ beta(0) = ||r||_2
  for j=1,2,...
    v(j)      = r / beta(j-1)
    r         = A * v(j)
    r         = r - beta(j-1) * v(j-1)
    alpha(j)  = <v(j), r>
    r         = r - alpha(j) * v(j)
-   reorthogonalization 
+   reorthogonalization
    beta(j)   = ||r||_2
  end for
- compute eigenvalues of a symmetric tridiagonal matrix 
+ compute eigenvalues of a symmetric tridiagonal matrix
  T(j) = ST'(j)S^*, where
      (alpha(1) beta(1)                      )
      (beta(1)  alpha(2)                     )
  T = (               ...                    )
-     (                  alpha(j-1) beta(j-1))                       
+     (                  alpha(j-1) beta(j-1))
      (                  beta(j-1)  alpha(j) )
  compute refined eigenpairs
  ***************************************/
@@ -81,68 +81,59 @@
 #define NWORK 2
 #undef __FUNC__
 #define __FUNC__ "lis_eli_check_params"
-LIS_INT lis_eli_check_params(LIS_ESOLVER esolver)
-{
-        LIS_INT ss;
+LIS_INT lis_eli_check_params(LIS_ESOLVER esolver) {
+    LIS_INT ss;
 
-	LIS_DEBUG_FUNC_IN;
+    LIS_DEBUG_FUNC_IN;
 
-	ss = esolver->options[LIS_EOPTIONS_SUBSPACE];
-	if( ss<0 )
-	{
-		LIS_SETERR1(LIS_ERR_ILL_ARG,"Parameter LIS_OPTIONS_SUBSPACE(=%D) is less than 0\n",ss);
-		return LIS_ERR_ILL_ARG;
-	}
+    ss = esolver->options[LIS_EOPTIONS_SUBSPACE];
+    if(ss < 0) {
+        LIS_SETERR1(LIS_ERR_ILL_ARG, "Parameter LIS_OPTIONS_SUBSPACE(=%D) is less than 0\n", ss);
+        return LIS_ERR_ILL_ARG;
+    }
 
-	LIS_DEBUG_FUNC_OUT;
-	return LIS_SUCCESS;
+    LIS_DEBUG_FUNC_OUT;
+    return LIS_SUCCESS;
 }
 
 #undef __FUNC__
 #define __FUNC__ "lis_eli_malloc_work"
-LIS_INT lis_eli_malloc_work(LIS_ESOLVER esolver)
-{
-	LIS_VECTOR *work;
-	LIS_INT	i,j,worklen,err,ss;
+LIS_INT lis_eli_malloc_work(LIS_ESOLVER esolver) {
+    LIS_VECTOR* work;
+    LIS_INT i, j, worklen, err, ss;
 
-	LIS_DEBUG_FUNC_IN;
+    LIS_DEBUG_FUNC_IN;
 
-	ss = esolver->options[LIS_EOPTIONS_SUBSPACE];
+    ss = esolver->options[LIS_EOPTIONS_SUBSPACE];
 
-	worklen = NWORK + ss;
-	work    = (LIS_VECTOR *)lis_malloc( worklen*sizeof(LIS_VECTOR),"lis_eli_malloc_work::work" );
-	if( work==NULL )
-	{
-		LIS_SETERR_MEM(worklen*sizeof(LIS_VECTOR));
-		return LIS_ERR_OUT_OF_MEMORY;
-	}
-	if( esolver->eprecision==LIS_PRECISION_DEFAULT )
-	{
-		for(i=0;i<worklen;i++)
-		{
-			err = lis_vector_duplicate(esolver->A,&work[i]);
-			if( err ) break;
-		}
-	}
-	else
-	{
-		for(i=0;i<worklen;i++)
-		{
-			err = lis_vector_duplicateex(LIS_PRECISION_QUAD,esolver->A,&work[i]);
-			if( err ) break;
-		}
-	}
-	if( i<worklen )
-	{
-		for(j=0;j<i;j++) lis_vector_destroy(work[j]);
-		lis_free(work);
-		return err;
-	}
-	esolver->worklen = worklen;
-	esolver->work    = work;
+    worklen = NWORK + ss;
+    work = (LIS_VECTOR*)lis_malloc(worklen * sizeof(LIS_VECTOR), "lis_eli_malloc_work::work");
+    if(work == NULL) {
+        LIS_SETERR_MEM(worklen * sizeof(LIS_VECTOR));
+        return LIS_ERR_OUT_OF_MEMORY;
+    }
+    if(esolver->eprecision == LIS_PRECISION_DEFAULT) {
+        for(i = 0; i < worklen; i++) {
+            err = lis_vector_duplicate(esolver->A, &work[i]);
+            if(err) break;
+        }
+    }
+    else {
+        for(i = 0; i < worklen; i++) {
+            err = lis_vector_duplicateex(LIS_PRECISION_QUAD, esolver->A, &work[i]);
+            if(err) break;
+        }
+    }
+    if(i < worklen) {
+        for(j = 0; j < i; j++) lis_vector_destroy(work[j]);
+        lis_free(work);
+        return err;
+    }
+    esolver->worklen = worklen;
+    esolver->work = work;
 
-	LIS_DEBUG_FUNC_OUT;
-	return LIS_SUCCESS;
+    LIS_DEBUG_FUNC_OUT;
+    return LIS_SUCCESS;
 }
 
 /*
@@ -153,34 +144,34 @@ LIS_INT lis_eli_malloc_work(LIS_ESOLVER esolver)
  */
 static LIS_INT
 lis_lanczos_reorthogonalize_residual(
-    LIS_VECTOR *basis,
+    LIS_VECTOR* basis,
     LIS_INT first,
     LIS_INT last,
-    LIS_VECTOR residual)
-{
-    LIS_INT err,k;
+    LIS_VECTOR residual
+) {
+    LIS_INT err, k;
     LIS_SCALAR dot;
 
-    for(k=first;k<=last;k++)
-    {
+    for(k = first; k <= last; k++) {
         err = lis_vector_dot(
             basis[k],
             residual,
-            &dot);
-        if( err )
+            &dot
+        );
+        if(err)
             return err;
 
         err = lis_vector_axpy(
             -dot,
             basis[k],
-            residual);
-        if( err )
+            residual
+        );
+        if(err)
             return err;
     }
 
     return LIS_SUCCESS;
 }
-
 
 /*
  * Orthogonalize the generalized Lanczos dual residual.
@@ -191,35 +182,35 @@ lis_lanczos_reorthogonalize_residual(
  */
 static LIS_INT
 lis_lanczos_reorthogonalize_dual_residual(
-    LIS_VECTOR *basis,
-    LIS_VECTOR *dual_basis,
+    LIS_VECTOR* basis,
+    LIS_VECTOR* dual_basis,
     LIS_INT first,
     LIS_INT last,
-    LIS_VECTOR residual)
-{
-    LIS_INT err,k;
+    LIS_VECTOR residual
+) {
+    LIS_INT err, k;
     LIS_SCALAR dot;
 
-    for(k=first;k<=last;k++)
-    {
+    for(k = first; k <= last; k++) {
         err = lis_vector_dot(
             basis[k],
             residual,
-            &dot);
-        if( err )
+            &dot
+        );
+        if(err)
             return err;
 
         err = lis_vector_axpy(
             -dot,
             dual_basis[k],
-            residual);
-        if( err )
+            residual
+        );
+        if(err)
             return err;
     }
 
     return LIS_SUCCESS;
 }
-
 
 /*
  * Build the logical block layout over the existing linear Lanczos
@@ -237,59 +228,61 @@ LIS_INT
 lis_lanczos_block_layout(
     LIS_INT ss,
     LIS_INT block_size,
-    LIS_INT *block_count,
-    LIS_INT **block_offset,
-    LIS_INT **block_rank)
-{
+    LIS_INT* block_count,
+    LIS_INT** block_offset,
+    LIS_INT** block_rank
+) {
     LIS_INT i;
     LIS_INT count;
     LIS_INT offset;
     LIS_INT rank;
-    LIS_INT *offsets;
-    LIS_INT *ranks;
+    LIS_INT* offsets;
+    LIS_INT* ranks;
 
-    if( ss<1 || block_size<1 ||
-        block_count==NULL ||
-        block_offset==NULL ||
-        block_rank==NULL )
-    {
+    if(ss < 1 || block_size < 1 ||
+       block_count == NULL ||
+       block_offset == NULL ||
+       block_rank == NULL) {
         LIS_SETERR(
             LIS_ERR_ILL_ARG,
-            "invalid Block Lanczos layout arguments\n");
+            "invalid Block Lanczos layout arguments\n"
+        );
         return LIS_ERR_ILL_ARG;
     }
 
-    if( block_size>ss )
-    {
+    if(block_size > ss) {
         LIS_SETERR(
             LIS_ERR_ILL_ARG,
-            "Block Lanczos block size exceeds subspace size\n");
+            "Block Lanczos block size exceeds subspace size\n"
+        );
         return LIS_ERR_ILL_ARG;
     }
 
     count = (ss + block_size - 1) / block_size;
 
-    offsets = (LIS_INT *)lis_malloc(
-        ss*sizeof(LIS_INT),
-        "lis_lanczos_block_layout::offsets");
+    offsets = (LIS_INT*)lis_malloc(
+        ss * sizeof(LIS_INT),
+        "lis_lanczos_block_layout::offsets"
+    );
 
-    if( offsets==NULL )
-    {
+    if(offsets == NULL) {
         LIS_SETERR_MEM(
-            ss*sizeof(LIS_INT));
+            ss * sizeof(LIS_INT)
+        );
         return LIS_ERR_OUT_OF_MEMORY;
     }
 
-    ranks = (LIS_INT *)lis_malloc(
-        ss*sizeof(LIS_INT),
-        "lis_lanczos_block_layout::ranks");
+    ranks = (LIS_INT*)lis_malloc(
+        ss * sizeof(LIS_INT),
+        "lis_lanczos_block_layout::ranks"
+    );
 
-    if( ranks==NULL )
-    {
+    if(ranks == NULL) {
         lis_free(offsets);
 
         LIS_SETERR_MEM(
-            ss*sizeof(LIS_INT));
+            ss * sizeof(LIS_INT)
+        );
         return LIS_ERR_OUT_OF_MEMORY;
     }
 
@@ -298,20 +291,17 @@ lis_lanczos_block_layout(
      * nominal ceil(ss/block_size) partition.  Reserve metadata for
      * the maximum possible case: ss rank-one blocks.
      */
-    for(i=0;i<ss;i++)
-    {
+    for(i = 0; i < ss; i++) {
         offsets[i] = -1;
         ranks[i] = 0;
     }
 
     offset = 0;
 
-    for(i=0;i<count;i++)
-    {
+    for(i = 0; i < count; i++) {
         rank = block_size;
 
-        if( offset + rank > ss )
-        {
+        if(offset + rank > ss) {
             rank = ss - offset;
         }
 
@@ -321,14 +311,14 @@ lis_lanczos_block_layout(
         offset += rank;
     }
 
-    if( offset!=ss )
-    {
+    if(offset != ss) {
         lis_free(ranks);
         lis_free(offsets);
 
         LIS_SETERR(
             LIS_ERR_ILL_ARG,
-            "invalid Block Lanczos basis layout\n");
+            "invalid Block Lanczos basis layout\n"
+        );
         return LIS_ERR_ILL_ARG;
     }
 
@@ -338,7 +328,6 @@ lis_lanczos_block_layout(
 
     return LIS_SUCCESS;
 }
-
 
 /*
  * Build the deterministic raw initial block used by Block Lanczos.
@@ -357,69 +346,66 @@ LIS_INT
 lis_lanczos_block_initial_raw(
     LIS_INT block_size,
     LIS_INT block_rank,
-    LIS_VECTOR W[])
-{
+    LIS_VECTOR W[]
+) {
     LIS_INT err;
-    LIS_INT i,j;
-    LIS_INT is,ie;
+    LIS_INT i, j;
+    LIS_INT is, ie;
     LIS_INT index;
 
     LIS_DEBUG_FUNC_IN;
 
-    if( block_size<1 ||
-        block_rank<1 ||
-        block_rank>block_size ||
-        W==NULL )
-    {
+    if(block_size < 1 ||
+       block_rank < 1 ||
+       block_rank > block_size ||
+       W == NULL) {
         LIS_SETERR(
             LIS_ERR_ILL_ARG,
-            "invalid Block Lanczos initial block arguments\n");
+            "invalid Block Lanczos initial block arguments\n"
+        );
         return LIS_ERR_ILL_ARG;
     }
 
-    for(j=0;j<block_rank;j++)
-    {
-        if( W[j]==NULL )
-        {
+    for(j = 0; j < block_rank; j++) {
+        if(W[j] == NULL) {
             LIS_SETERR(
                 LIS_ERR_ILL_ARG,
-                "null Block Lanczos initial block vector\n");
+                "null Block Lanczos initial block vector\n"
+            );
             return LIS_ERR_ILL_ARG;
         }
 
         err = lis_vector_set_all(
             0.0,
-            W[j]);
+            W[j]
+        );
 
-        if( err )
-        {
+        if(err) {
             return err;
         }
 
         err = lis_vector_get_range(
             W[j],
             &is,
-            &ie);
+            &ie
+        );
 
-        if( err )
-        {
+        if(err) {
             return err;
         }
 
-        for(i=is;i<ie;i++)
-        {
-            if( (i % block_size)==j )
-            {
+        for(i = is; i < ie; i++) {
+            if((i % block_size) == j) {
                 index = i + W[j]->origin;
 
                 err = lis_vector_set_value(
                     LIS_INS_VALUE,
                     index,
                     1.0,
-                    W[j]);
+                    W[j]
+                );
 
-                if( err )
-                {
+                if(err) {
                     return err;
                 }
             }
@@ -430,8 +416,6 @@ lis_lanczos_block_initial_raw(
 
     return LIS_SUCCESS;
 }
-
-
 
 /*
  * Insert one diagonal Alpha block into the dense projected matrix.
@@ -445,38 +429,34 @@ lis_lanczos_block_initial_raw(
 LIS_INT
 lis_lanczos_block_projected_set_alpha(
     LIS_INT ld,
-    LIS_SCALAR *t,
+    LIS_SCALAR* t,
     LIS_INT offset,
     LIS_INT rank,
-    const LIS_SCALAR *alpha)
-{
-    LIS_INT i,j;
+    const LIS_SCALAR* alpha
+) {
+    LIS_INT i, j;
 
     LIS_DEBUG_FUNC_IN;
 
-    if( ld<1 ||
-        t==NULL ||
-        alpha==NULL ||
-        offset<0 ||
-        rank<1 ||
-        offset+rank>ld )
-    {
+    if(ld < 1 ||
+       t == NULL ||
+       alpha == NULL ||
+       offset < 0 ||
+       rank < 1 ||
+       offset + rank > ld) {
         LIS_SETERR(
             LIS_ERR_ILL_ARG,
-            "invalid Block Lanczos Alpha placement arguments\n");
+            "invalid Block Lanczos Alpha placement arguments\n"
+        );
 
         return LIS_ERR_ILL_ARG;
     }
 
-    for(i=0;i<rank;i++)
-    {
-        for(j=0;j<rank;j++)
-        {
-            t[
-                (offset+i)*ld+
-                (offset+j)
-            ] =
-                alpha[i*rank+j];
+    for(i = 0; i < rank; i++) {
+        for(j = 0; j < rank; j++) {
+            t[(offset + i) * ld +
+              (offset + j)] =
+                alpha[i * rank + j];
         }
     }
 
@@ -484,7 +464,6 @@ lis_lanczos_block_projected_set_alpha(
 
     return LIS_SUCCESS;
 }
-
 
 /*
  * Insert one rectangular Beta block and its Hermitian transpose
@@ -505,59 +484,49 @@ lis_lanczos_block_projected_set_alpha(
 LIS_INT
 lis_lanczos_block_projected_set_beta(
     LIS_INT ld,
-    LIS_SCALAR *t,
+    LIS_SCALAR* t,
     LIS_INT previous_offset,
     LIS_INT previous_rank,
     LIS_INT next_offset,
     LIS_INT next_rank,
-    const LIS_SCALAR *beta)
-{
-    LIS_INT i,j;
+    const LIS_SCALAR* beta
+) {
+    LIS_INT i, j;
     LIS_SCALAR value;
 
     LIS_DEBUG_FUNC_IN;
 
-    if( ld<1 ||
-        t==NULL ||
-        beta==NULL ||
-        previous_offset<0 ||
-        next_offset<0 ||
-        previous_rank<1 ||
-        next_rank<1 ||
-        previous_offset+previous_rank>ld ||
-        next_offset+next_rank>ld )
-    {
+    if(ld < 1 ||
+       t == NULL ||
+       beta == NULL ||
+       previous_offset < 0 ||
+       next_offset < 0 ||
+       previous_rank < 1 ||
+       next_rank < 1 ||
+       previous_offset + previous_rank > ld ||
+       next_offset + next_rank > ld) {
         LIS_SETERR(
             LIS_ERR_ILL_ARG,
-            "invalid Block Lanczos Beta placement arguments\n");
+            "invalid Block Lanczos Beta placement arguments\n"
+        );
 
         return LIS_ERR_ILL_ARG;
     }
 
-    for(i=0;i<next_rank;i++)
-    {
-        for(j=0;j<previous_rank;j++)
-        {
+    for(i = 0; i < next_rank; i++) {
+        for(j = 0; j < previous_rank; j++) {
             value =
-                beta[
-                    i*previous_rank+j
-                ];
+                beta[i * previous_rank + j];
 
-            t[
-                (next_offset+i)*ld+
-                (previous_offset+j)
-            ] = value;
+            t[(next_offset + i) * ld +
+              (previous_offset + j)] = value;
 
 #ifdef _COMPLEX
-            t[
-                (previous_offset+j)*ld+
-                (next_offset+i)
-            ] = conj(value);
+            t[(previous_offset + j) * ld +
+              (next_offset + i)] = conj(value);
 #else
-            t[
-                (previous_offset+j)*ld+
-                (next_offset+i)
-            ] = value;
+            t[(previous_offset + j) * ld +
+              (next_offset + i)] = value;
 #endif
         }
     }
@@ -566,7 +535,6 @@ lis_lanczos_block_projected_set_beta(
 
     return LIS_SUCCESS;
 }
-
 
 /*
  * Initial Block Lanczos driver.
@@ -601,66 +569,62 @@ lis_lanczos_block_apply_breakdown_tol(
     LIS_INT width,
     LIS_VECTOR W[],
     LIS_REAL tol,
-    LIS_REAL *max_norm)
-{
+    LIS_REAL* max_norm
+) {
     LIS_INT err;
     LIS_INT i;
     LIS_REAL nrm;
     LIS_REAL maximum;
 
-    if( width<1 ||
-        W==NULL ||
-        max_norm==NULL ||
-        !isfinite((double)tol) ||
-        tol<0.0 )
-    {
+    if(width < 1 ||
+       W == NULL ||
+       max_norm == NULL ||
+       !isfinite((double)tol) ||
+       tol < 0.0) {
         LIS_SETERR(
             LIS_ERR_ILL_ARG,
-            "invalid Block Lanczos breakdown tolerance arguments\n");
+            "invalid Block Lanczos breakdown tolerance arguments\n"
+        );
 
         return LIS_ERR_ILL_ARG;
     }
 
     maximum = 0.0;
 
-    for(i=0;i<width;i++)
-    {
-        if( W[i]==NULL )
-        {
+    for(i = 0; i < width; i++) {
+        if(W[i] == NULL) {
             LIS_SETERR(
                 LIS_ERR_ILL_ARG,
-                "null Block Lanczos residual vector\n");
+                "null Block Lanczos residual vector\n"
+            );
 
             return LIS_ERR_ILL_ARG;
         }
 
         err = lis_vector_nrm2(
             W[i],
-            &nrm);
+            &nrm
+        );
 
-        if( err )
-        {
+        if(err) {
             return err;
         }
 
-        if( nrm>maximum )
-        {
+        if(nrm > maximum) {
             maximum = nrm;
         }
     }
 
     *max_norm = maximum;
 
-    if( maximum<tol )
-    {
-        for(i=0;i<width;i++)
-        {
+    if(maximum < tol) {
+        for(i = 0; i < width; i++) {
             err = lis_vector_set_all(
                 0.0,
-                W[i]);
+                W[i]
+            );
 
-            if( err )
-            {
+            if(err) {
                 return err;
             }
         }
@@ -669,16 +633,14 @@ lis_lanczos_block_apply_breakdown_tol(
     return LIS_SUCCESS;
 }
 
-
 #undef __FUNC__
 #define __FUNC__ "lis_eli_block"
 static LIS_INT
-lis_eli_block(LIS_ESOLVER esolver)
-{
+lis_eli_block(LIS_ESOLVER esolver) {
     LIS_INT err;
     LIS_INT final_status;
-    LIS_REAL cert_resid,cert_tol;
-    LIS_INT i,j;
+    LIS_REAL cert_resid, cert_tol;
+    LIS_INT i, j;
     LIS_INT ss;
     LIS_INT block_size;
     LIS_INT block_count;
@@ -698,25 +660,23 @@ lis_eli_block(LIS_ESOLVER esolver)
     LIS_REAL rank_tol;
     LIS_REAL tol;
     LIS_REAL residual_max;
-    LIS_INT *block_offset;
-    LIS_INT *block_rank;
-    LIS_SCALAR *t;
-    LIS_SCALAR *coeff;
-    LIS_SCALAR *gram_work;
-    LIS_SCALAR *small;
-    LIS_SCALAR *eval;
-    LIS_VECTOR *candidate;
-    LIS_VECTOR *partial_q;
-    LIS_VECTOR *next_output;
+    LIS_INT* block_offset;
+    LIS_INT* block_rank;
+    LIS_SCALAR* t;
+    LIS_SCALAR* coeff;
+    LIS_SCALAR* gram_work;
+    LIS_SCALAR* small;
+    LIS_SCALAR* eval;
+    LIS_VECTOR* candidate;
+    LIS_VECTOR* partial_q;
+    LIS_VECTOR* next_output;
 
-    ss = esolver->options[
-        LIS_EOPTIONS_SUBSPACE];
+    ss = esolver->options[LIS_EOPTIONS_SUBSPACE];
 
     block_size = esolver->block_size;
 
     final_status = LIS_SUCCESS;
-    cert_tol = esolver->params[
-        LIS_EPARAMS_RESID - LIS_EOPTIONS_LEN];
+    cert_tol = esolver->params[LIS_EPARAMS_RESID - LIS_EOPTIONS_LEN];
 
     block_count = 0;
     active_block_count = 0;
@@ -734,8 +694,7 @@ lis_eli_block(LIS_ESOLVER esolver)
     remaining = 0;
     rank_tol = (LIS_REAL)1.0e-12;
 
-    tol = esolver->params[
-        LIS_EPARAMS_RESID-LIS_EOPTIONS_LEN];
+    tol = esolver->params[LIS_EPARAMS_RESID - LIS_EOPTIONS_LEN];
 
     residual_max = 0.0;
     block_offset = NULL;
@@ -754,9 +713,10 @@ lis_eli_block(LIS_ESOLVER esolver)
         block_size,
         &block_count,
         &block_offset,
-        &block_rank);
+        &block_rank
+    );
 
-    if( err )
+    if(err)
         return err;
 
     /*
@@ -764,15 +724,15 @@ lis_eli_block(LIS_ESOLVER esolver)
      * No additional vector workspace is needed merely to describe
      * the block partition.
      */
-    if( esolver->work==NULL ||
-        esolver->worklen < NWORK + ss )
-    {
+    if(esolver->work == NULL ||
+       esolver->worklen < NWORK + ss) {
         lis_free(block_rank);
         lis_free(block_offset);
 
         LIS_SETERR(
             LIS_ERR_ILL_ARG,
-            "insufficient Block Lanczos workspace\n");
+            "insufficient Block Lanczos workspace\n"
+        );
         return LIS_ERR_ILL_ARG;
     }
 
@@ -781,33 +741,32 @@ lis_eli_block(LIS_ESOLVER esolver)
      * deflation.  The actual block ranks and offsets become dynamic
      * once C4 constructs the first active basis block.
      */
-    for(i=0;i<block_count;i++)
-    {
-        if( block_offset[i]!=basis_count ||
-            block_rank[i]<1 ||
-            block_rank[i]>block_size ||
-            block_offset[i]+block_rank[i]>ss )
-        {
+    for(i = 0; i < block_count; i++) {
+        if(block_offset[i] != basis_count ||
+           block_rank[i] < 1 ||
+           block_rank[i] > block_size ||
+           block_offset[i] + block_rank[i] > ss) {
             lis_free(block_rank);
             lis_free(block_offset);
 
             LIS_SETERR(
                 LIS_ERR_ILL_ARG,
-                "invalid Block Lanczos block layout\n");
+                "invalid Block Lanczos block layout\n"
+            );
             return LIS_ERR_ILL_ARG;
         }
 
         basis_count += block_rank[i];
     }
 
-    if( basis_count!=ss )
-    {
+    if(basis_count != ss) {
         lis_free(block_rank);
         lis_free(block_offset);
 
         LIS_SETERR(
             LIS_ERR_ILL_ARG,
-            "Block Lanczos basis layout does not cover subspace\n");
+            "Block Lanczos basis layout does not cover subspace\n"
+        );
         return LIS_ERR_ILL_ARG;
     }
 
@@ -820,23 +779,23 @@ lis_eli_block(LIS_ESOLVER esolver)
      * the BL4-B0 placement helpers once the numerical recurrence is
      * connected.
      */
-    t = (LIS_SCALAR *)lis_malloc(
-        ss*ss*sizeof(LIS_SCALAR),
-        "lis_eli_block::t");
+    t = (LIS_SCALAR*)lis_malloc(
+        ss * ss * sizeof(LIS_SCALAR),
+        "lis_eli_block::t"
+    );
 
-    if( t==NULL )
-    {
+    if(t == NULL) {
         lis_free(block_rank);
         lis_free(block_offset);
 
         LIS_SETERR_MEM(
-            ss*ss*sizeof(LIS_SCALAR));
+            ss * ss * sizeof(LIS_SCALAR)
+        );
 
         return LIS_ERR_OUT_OF_MEMORY;
     }
 
-    for(i=0;i<ss*ss;i++)
-    {
+    for(i = 0; i < ss * ss; i++) {
         t[i] = 0.0;
     }
 
@@ -854,45 +813,47 @@ lis_eli_block(LIS_ESOLVER esolver)
      * quantities such as Alpha and the future C4 normalization
      * factor.
      */
-    coeff = (LIS_SCALAR *)lis_malloc(
-        ss*block_size*sizeof(LIS_SCALAR),
-        "lis_eli_block::coeff");
+    coeff = (LIS_SCALAR*)lis_malloc(
+        ss * block_size * sizeof(LIS_SCALAR),
+        "lis_eli_block::coeff"
+    );
 
-    if( coeff==NULL )
-    {
+    if(coeff == NULL) {
         lis_free(t);
         lis_free(block_rank);
         lis_free(block_offset);
 
         LIS_SETERR_MEM(
-            ss*block_size*sizeof(LIS_SCALAR));
+            ss * block_size * sizeof(LIS_SCALAR)
+        );
 
         return LIS_ERR_OUT_OF_MEMORY;
     }
 
-    gram_work = (LIS_SCALAR *)lis_malloc(
-        ss*block_size*sizeof(LIS_SCALAR),
-        "lis_eli_block::gram_work");
+    gram_work = (LIS_SCALAR*)lis_malloc(
+        ss * block_size * sizeof(LIS_SCALAR),
+        "lis_eli_block::gram_work"
+    );
 
-    if( gram_work==NULL )
-    {
+    if(gram_work == NULL) {
         lis_free(coeff);
         lis_free(t);
         lis_free(block_rank);
         lis_free(block_offset);
 
         LIS_SETERR_MEM(
-            ss*block_size*sizeof(LIS_SCALAR));
+            ss * block_size * sizeof(LIS_SCALAR)
+        );
 
         return LIS_ERR_OUT_OF_MEMORY;
     }
 
-    small = (LIS_SCALAR *)lis_malloc(
-        block_size*block_size*sizeof(LIS_SCALAR),
-        "lis_eli_block::small");
+    small = (LIS_SCALAR*)lis_malloc(
+        block_size * block_size * sizeof(LIS_SCALAR),
+        "lis_eli_block::small"
+    );
 
-    if( small==NULL )
-    {
+    if(small == NULL) {
         lis_free(gram_work);
         lis_free(coeff);
         lis_free(t);
@@ -900,17 +861,18 @@ lis_eli_block(LIS_ESOLVER esolver)
         lis_free(block_offset);
 
         LIS_SETERR_MEM(
-            block_size*block_size*sizeof(LIS_SCALAR));
+            block_size * block_size * sizeof(LIS_SCALAR)
+        );
 
         return LIS_ERR_OUT_OF_MEMORY;
     }
 
-    candidate = (LIS_VECTOR *)lis_malloc(
-        block_size*sizeof(LIS_VECTOR),
-        "lis_eli_block::candidate");
+    candidate = (LIS_VECTOR*)lis_malloc(
+        block_size * sizeof(LIS_VECTOR),
+        "lis_eli_block::candidate"
+    );
 
-    if( candidate==NULL )
-    {
+    if(candidate == NULL) {
         lis_free(small);
         lis_free(gram_work);
         lis_free(coeff);
@@ -919,40 +881,38 @@ lis_eli_block(LIS_ESOLVER esolver)
         lis_free(block_offset);
 
         LIS_SETERR_MEM(
-            block_size*sizeof(LIS_VECTOR));
+            block_size * sizeof(LIS_VECTOR)
+        );
 
         return LIS_ERR_OUT_OF_MEMORY;
     }
 
-    for(i=0;i<block_size;i++)
-    {
+    for(i = 0; i < block_size; i++) {
         candidate[i] = NULL;
     }
 
-    for(i=0;i<block_size;i++)
-    {
-        if( esolver->eprecision==LIS_PRECISION_DEFAULT )
-        {
+    for(i = 0; i < block_size; i++) {
+        if(esolver->eprecision == LIS_PRECISION_DEFAULT) {
             err = lis_vector_duplicate(
                 esolver->A,
-                &candidate[i]);
+                &candidate[i]
+            );
         }
-        else
-        {
+        else {
             err = lis_vector_duplicateex(
                 LIS_PRECISION_QUAD,
                 esolver->A,
-                &candidate[i]);
+                &candidate[i]
+            );
         }
 
-        if( err )
-        {
+        if(err) {
             LIS_INT j;
 
-            for(j=0;j<i;j++)
-            {
+            for(j = 0; j < i; j++) {
                 lis_vector_destroy(
-                    candidate[j]);
+                    candidate[j]
+                );
             }
 
             lis_free(candidate);
@@ -971,16 +931,16 @@ lis_eli_block(LIS_ESOLVER esolver)
      * C4 rank-revealing normalization requires one eigenvalue array
      * in addition to the three dense block-size square workspaces.
      */
-    eval = (LIS_SCALAR *)lis_malloc(
-        block_size*sizeof(LIS_SCALAR),
-        "lis_eli_block::eval");
+    eval = (LIS_SCALAR*)lis_malloc(
+        block_size * sizeof(LIS_SCALAR),
+        "lis_eli_block::eval"
+    );
 
-    if( eval==NULL )
-    {
-        for(i=0;i<block_size;i++)
-        {
+    if(eval == NULL) {
+        for(i = 0; i < block_size; i++) {
             lis_vector_destroy(
-                candidate[i]);
+                candidate[i]
+            );
         }
 
         lis_free(candidate);
@@ -992,7 +952,8 @@ lis_eli_block(LIS_ESOLVER esolver)
         lis_free(block_offset);
 
         LIS_SETERR_MEM(
-            block_size*sizeof(LIS_SCALAR));
+            block_size * sizeof(LIS_SCALAR)
+        );
 
         return LIS_ERR_OUT_OF_MEMORY;
     }
@@ -1005,14 +966,14 @@ lis_eli_block(LIS_ESOLVER esolver)
     err = lis_lanczos_block_initial_raw(
         block_size,
         nominal_rank,
-        candidate);
+        candidate
+    );
 
-    if( err )
-    {
-        for(i=0;i<block_size;i++)
-        {
+    if(err) {
+        for(i = 0; i < block_size; i++) {
             lis_vector_destroy(
-                candidate[i]);
+                candidate[i]
+            );
         }
 
         lis_free(eval);
@@ -1037,14 +998,14 @@ lis_eli_block(LIS_ESOLVER esolver)
         coeff,
         eval,
         gram_work,
-        small);
+        small
+    );
 
-    if( err )
-    {
-        for(i=0;i<block_size;i++)
-        {
+    if(err) {
+        for(i = 0; i < block_size; i++) {
             lis_vector_destroy(
-                candidate[i]);
+                candidate[i]
+            );
         }
 
         lis_free(eval);
@@ -1059,12 +1020,11 @@ lis_eli_block(LIS_ESOLVER esolver)
         return err;
     }
 
-    if( active_rank==0 )
-    {
-        for(i=0;i<block_size;i++)
-        {
+    if(active_rank == 0) {
+        for(i = 0; i < block_size; i++) {
             lis_vector_destroy(
-                candidate[i]);
+                candidate[i]
+            );
         }
 
         lis_free(eval);
@@ -1078,7 +1038,8 @@ lis_eli_block(LIS_ESOLVER esolver)
 
         LIS_SETERR(
             LIS_BREAKDOWN,
-            "Block Lanczos initial block has zero numerical rank\n");
+            "Block Lanczos initial block has zero numerical rank\n"
+        );
 
         esolver->retcode = LIS_BREAKDOWN;
 
@@ -1099,8 +1060,7 @@ lis_eli_block(LIS_ESOLVER esolver)
      * All blocks after Q0 remain unbuilt until recurrence creates
      * them, regardless of the original nominal block count.
      */
-    for(i=1;i<ss;i++)
-    {
+    for(i = 1; i < ss; i++) {
         block_rank[i] = 0;
         block_offset[i] = -1;
     }
@@ -1120,14 +1080,14 @@ lis_eli_block(LIS_ESOLVER esolver)
         esolver->A,
         active_rank,
         &esolver->work[NWORK],
-        candidate);
+        candidate
+    );
 
-    if( err )
-    {
-        for(i=0;i<block_size;i++)
-        {
+    if(err) {
+        for(i = 0; i < block_size; i++) {
             lis_vector_destroy(
-                candidate[i]);
+                candidate[i]
+            );
         }
 
         lis_free(eval);
@@ -1147,14 +1107,14 @@ lis_eli_block(LIS_ESOLVER esolver)
         &esolver->work[NWORK],
         active_rank,
         candidate,
-        small);
+        small
+    );
 
-    if( err )
-    {
-        for(i=0;i<block_size;i++)
-        {
+    if(err) {
+        for(i = 0; i < block_size; i++) {
             lis_vector_destroy(
-                candidate[i]);
+                candidate[i]
+            );
         }
 
         lis_free(eval);
@@ -1175,14 +1135,14 @@ lis_eli_block(LIS_ESOLVER esolver)
             t,
             block_offset[0],
             active_rank,
-            small);
+            small
+        );
 
-    if( err )
-    {
-        for(i=0;i<block_size;i++)
-        {
+    if(err) {
+        for(i = 0; i < block_size; i++) {
             lis_vector_destroy(
-                candidate[i]);
+                candidate[i]
+            );
         }
 
         lis_free(eval);
@@ -1209,21 +1169,19 @@ lis_eli_block(LIS_ESOLVER esolver)
      *
      * so candidate[j] receives the j-th residual column.
      */
-    for(j=0;j<active_rank;j++)
-    {
-        for(i=0;i<active_rank;i++)
-        {
+    for(j = 0; j < active_rank; j++) {
+        for(i = 0; i < active_rank; i++) {
             err = lis_vector_axpy(
-                -small[i*active_rank+j],
-                esolver->work[NWORK+i],
-                candidate[j]);
+                -small[i * active_rank + j],
+                esolver->work[NWORK + i],
+                candidate[j]
+            );
 
-            if( err )
-            {
-                for(i=0;i<block_size;i++)
-                {
+            if(err) {
+                for(i = 0; i < block_size; i++) {
                     lis_vector_destroy(
-                        candidate[i]);
+                        candidate[i]
+                    );
                 }
 
                 lis_free(eval);
@@ -1258,14 +1216,14 @@ lis_eli_block(LIS_ESOLVER esolver)
         candidate,
         1,
         coeff,
-        gram_work);
+        gram_work
+    );
 
-    if( err )
-    {
-        for(i=0;i<block_size;i++)
-        {
+    if(err) {
+        for(i = 0; i < block_size; i++) {
             lis_vector_destroy(
-                candidate[i]);
+                candidate[i]
+            );
         }
 
         lis_free(eval);
@@ -1305,14 +1263,14 @@ lis_eli_block(LIS_ESOLVER esolver)
             active_rank,
             candidate,
             tol,
-            &residual_max);
+            &residual_max
+        );
 
-    if( err )
-    {
-        for(i=0;i<block_size;i++)
-        {
+    if(err) {
+        for(i = 0; i < block_size; i++) {
             lis_vector_destroy(
-                candidate[i]);
+                candidate[i]
+            );
         }
 
         lis_free(eval);
@@ -1336,26 +1294,23 @@ lis_eli_block(LIS_ESOLVER esolver)
     partial_q = NULL;
     next_output = NULL;
 
-    if( remaining>0 )
-    {
-        if( remaining>=previous_rank )
-        {
+    if(remaining > 0) {
+        if(remaining >= previous_rank) {
             next_output =
-                &esolver->work[NWORK+next_offset];
+                &esolver->work[NWORK + next_offset];
         }
-        else
-        {
+        else {
             partial_q =
-                (LIS_VECTOR *)lis_malloc(
-                    previous_rank*sizeof(LIS_VECTOR),
-                    "lis_eli_block::partial_q");
+                (LIS_VECTOR*)lis_malloc(
+                    previous_rank * sizeof(LIS_VECTOR),
+                    "lis_eli_block::partial_q"
+                );
 
-            if( partial_q==NULL )
-            {
-                for(i=0;i<block_size;i++)
-                {
+            if(partial_q == NULL) {
+                for(i = 0; i < block_size; i++) {
                     lis_vector_destroy(
-                        candidate[i]);
+                        candidate[i]
+                    );
                 }
 
                 lis_free(eval);
@@ -1368,50 +1323,47 @@ lis_eli_block(LIS_ESOLVER esolver)
                 lis_free(block_offset);
 
                 LIS_SETERR_MEM(
-                    previous_rank*sizeof(LIS_VECTOR));
+                    previous_rank * sizeof(LIS_VECTOR)
+                );
 
                 return LIS_ERR_OUT_OF_MEMORY;
             }
 
-            for(i=0;i<previous_rank;i++)
-            {
+            for(i = 0; i < previous_rank; i++) {
                 partial_q[i] = NULL;
             }
 
-            for(i=0;i<previous_rank;i++)
-            {
-                if( esolver->eprecision==
-                    LIS_PRECISION_DEFAULT )
-                {
+            for(i = 0; i < previous_rank; i++) {
+                if(esolver->eprecision ==
+                   LIS_PRECISION_DEFAULT) {
                     err = lis_vector_duplicate(
                         esolver->A,
-                        &partial_q[i]);
+                        &partial_q[i]
+                    );
                 }
-                else
-                {
+                else {
                     err = lis_vector_duplicateex(
                         LIS_PRECISION_QUAD,
                         esolver->A,
-                        &partial_q[i]);
+                        &partial_q[i]
+                    );
                 }
 
-                if( err )
-                {
-                    for(j=0;j<previous_rank;j++)
-                    {
-                        if( partial_q[j]!=NULL )
-                        {
+                if(err) {
+                    for(j = 0; j < previous_rank; j++) {
+                        if(partial_q[j] != NULL) {
                             lis_vector_destroy(
-                                partial_q[j]);
+                                partial_q[j]
+                            );
                         }
                     }
 
                     lis_free(partial_q);
 
-                    for(j=0;j<block_size;j++)
-                    {
+                    for(j = 0; j < block_size; j++) {
                         lis_vector_destroy(
-                            candidate[j]);
+                            candidate[j]
+                        );
                     }
 
                     lis_free(eval);
@@ -1440,25 +1392,24 @@ lis_eli_block(LIS_ESOLVER esolver)
             coeff,
             eval,
             gram_work,
-            small);
+            small
+        );
 
-        if( err )
-        {
-            if( partial_q!=NULL )
-            {
-                for(i=0;i<previous_rank;i++)
-                {
+        if(err) {
+            if(partial_q != NULL) {
+                for(i = 0; i < previous_rank; i++) {
                     lis_vector_destroy(
-                        partial_q[i]);
+                        partial_q[i]
+                    );
                 }
 
                 lis_free(partial_q);
             }
 
-            for(i=0;i<block_size;i++)
-            {
+            for(i = 0; i < block_size; i++) {
                 lis_vector_destroy(
-                    candidate[i]);
+                    candidate[i]
+                );
             }
 
             lis_free(eval);
@@ -1475,8 +1426,7 @@ lis_eli_block(LIS_ESOLVER esolver)
 
         next_rank = full_next_rank;
 
-        if( next_rank>remaining )
-        {
+        if(next_rank > remaining) {
             next_rank = remaining;
         }
 
@@ -1485,29 +1435,26 @@ lis_eli_block(LIS_ESOLVER esolver)
          * built in temporary full-width storage.  Copy only the
          * retained directions that still fit in the linear basis.
          */
-        if( partial_q!=NULL )
-        {
-            for(i=0;i<next_rank;i++)
-            {
+        if(partial_q != NULL) {
+            for(i = 0; i < next_rank; i++) {
                 err = lis_vector_copy(
                     partial_q[i],
-                    esolver->work[
-                        NWORK+next_offset+i]);
+                    esolver->work[NWORK + next_offset + i]
+                );
 
-                if( err )
-                {
-                    for(j=0;j<previous_rank;j++)
-                    {
+                if(err) {
+                    for(j = 0; j < previous_rank; j++) {
                         lis_vector_destroy(
-                            partial_q[j]);
+                            partial_q[j]
+                        );
                     }
 
                     lis_free(partial_q);
 
-                    for(j=0;j<block_size;j++)
-                    {
+                    for(j = 0; j < block_size; j++) {
                         lis_vector_destroy(
-                            candidate[j]);
+                            candidate[j]
+                        );
                     }
 
                     lis_free(eval);
@@ -1523,10 +1470,10 @@ lis_eli_block(LIS_ESOLVER esolver)
                 }
             }
 
-            for(i=0;i<previous_rank;i++)
-            {
+            for(i = 0; i < previous_rank; i++) {
                 lis_vector_destroy(
-                    partial_q[i]);
+                    partial_q[i]
+                );
             }
 
             lis_free(partial_q);
@@ -1538,8 +1485,7 @@ lis_eli_block(LIS_ESOLVER esolver)
          * active_rank==0 after W1 rank deflation is a valid Lanczos
          * happy breakdown.  In that case there is no Q1/Beta1 block.
          */
-        if( next_rank>0 )
-        {
+        if(next_rank > 0) {
             /*
              * C4 stores the coupling as:
              *
@@ -1558,14 +1504,14 @@ lis_eli_block(LIS_ESOLVER esolver)
                     next_rank,
                     eval,
                     gram_work,
-                    small);
+                    small
+                );
 
-            if( err )
-            {
-                for(i=0;i<block_size;i++)
-                {
+            if(err) {
+                for(i = 0; i < block_size; i++) {
                     lis_vector_destroy(
-                        candidate[i]);
+                        candidate[i]
+                    );
                 }
 
                 lis_free(eval);
@@ -1588,14 +1534,14 @@ lis_eli_block(LIS_ESOLVER esolver)
                     previous_rank,
                     next_offset,
                     next_rank,
-                    small);
+                    small
+                );
 
-            if( err )
-            {
-                for(i=0;i<block_size;i++)
-                {
+            if(err) {
+                for(i = 0; i < block_size; i++) {
                     lis_vector_destroy(
-                        candidate[i]);
+                        candidate[i]
+                    );
                 }
 
                 lis_free(eval);
@@ -1641,13 +1587,12 @@ lis_eli_block(LIS_ESOLVER esolver)
      */
     current_block = 1;
 
-    while( current_block<active_block_count )
-    {
+    while(current_block < active_block_count) {
         previous_offset =
-            block_offset[current_block-1];
+            block_offset[current_block - 1];
 
         previous_rank =
-            block_rank[current_block-1];
+            block_rank[current_block - 1];
 
         current_offset =
             block_offset[current_block];
@@ -1655,17 +1600,16 @@ lis_eli_block(LIS_ESOLVER esolver)
         current_rank =
             block_rank[current_block];
 
-        if( previous_offset<0 ||
-            previous_rank<1 ||
-            current_offset<0 ||
-            current_rank<1 ||
-            previous_offset+previous_rank>basis_count ||
-            current_offset+current_rank>basis_count )
-        {
-            for(i=0;i<block_size;i++)
-            {
+        if(previous_offset < 0 ||
+           previous_rank < 1 ||
+           current_offset < 0 ||
+           current_rank < 1 ||
+           previous_offset + previous_rank > basis_count ||
+           current_offset + current_rank > basis_count) {
+            for(i = 0; i < block_size; i++) {
                 lis_vector_destroy(
-                    candidate[i]);
+                    candidate[i]
+                );
             }
 
             lis_free(eval);
@@ -1679,7 +1623,8 @@ lis_eli_block(LIS_ESOLVER esolver)
 
             LIS_SETERR(
                 LIS_ERR_ILL_ARG,
-                "invalid numerical Block Lanczos recurrence layout\n");
+                "invalid numerical Block Lanczos recurrence layout\n"
+            );
 
             return LIS_ERR_ILL_ARG;
         }
@@ -1690,16 +1635,15 @@ lis_eli_block(LIS_ESOLVER esolver)
         err = lis_matvec_block(
             esolver->A,
             current_rank,
-            &esolver->work[
-                NWORK+current_offset],
-            candidate);
+            &esolver->work[NWORK + current_offset],
+            candidate
+        );
 
-        if( err )
-        {
-            for(i=0;i<block_size;i++)
-            {
+        if(err) {
+            for(i = 0; i < block_size; i++) {
                 lis_vector_destroy(
-                    candidate[i]);
+                    candidate[i]
+                );
             }
 
             lis_free(eval);
@@ -1724,25 +1668,20 @@ lis_eli_block(LIS_ESOLVER esolver)
          * block directly therefore preserves the correct
          * conjugation in complex arithmetic.
          */
-        for(j=0;j<current_rank;j++)
-        {
-            for(i=0;i<previous_rank;i++)
-            {
+        for(j = 0; j < current_rank; j++) {
+            for(i = 0; i < previous_rank; i++) {
                 err = lis_vector_axpy(
-                    -t[
-                        (previous_offset+i)*ss+
-                        (current_offset+j)
-                    ],
-                    esolver->work[
-                        NWORK+previous_offset+i],
-                    candidate[j]);
+                    -t[(previous_offset + i) * ss +
+                       (current_offset + j)],
+                    esolver->work[NWORK + previous_offset + i],
+                    candidate[j]
+                );
 
-                if( err )
-                {
-                    for(i=0;i<block_size;i++)
-                    {
+                if(err) {
+                    for(i = 0; i < block_size; i++) {
                         lis_vector_destroy(
-                            candidate[i]);
+                            candidate[i]
+                        );
                     }
 
                     lis_free(eval);
@@ -1764,18 +1703,17 @@ lis_eli_block(LIS_ESOLVER esolver)
          */
         err = lis_eigen_block_gram(
             current_rank,
-            &esolver->work[
-                NWORK+current_offset],
+            &esolver->work[NWORK + current_offset],
             current_rank,
             candidate,
-            small);
+            small
+        );
 
-        if( err )
-        {
-            for(i=0;i<block_size;i++)
-            {
+        if(err) {
+            for(i = 0; i < block_size; i++) {
                 lis_vector_destroy(
-                    candidate[i]);
+                    candidate[i]
+                );
             }
 
             lis_free(eval);
@@ -1796,14 +1734,14 @@ lis_eli_block(LIS_ESOLVER esolver)
                 t,
                 current_offset,
                 current_rank,
-                small);
+                small
+            );
 
-        if( err )
-        {
-            for(i=0;i<block_size;i++)
-            {
+        if(err) {
+            for(i = 0; i < block_size; i++) {
                 lis_vector_destroy(
-                    candidate[i]);
+                    candidate[i]
+                );
             }
 
             lis_free(eval);
@@ -1824,31 +1762,26 @@ lis_eli_block(LIS_ESOLVER esolver)
          * the projected matrix is complete and no residual or
          * Q_(j+1) construction is required.
          */
-        if( basis_count>=ss )
-        {
+        if(basis_count >= ss) {
             break;
         }
 
         /*
          * W_(j+1) = Y_j - Q_j*Alpha_j
          */
-        for(j=0;j<current_rank;j++)
-        {
-            for(i=0;i<current_rank;i++)
-            {
+        for(j = 0; j < current_rank; j++) {
+            for(i = 0; i < current_rank; i++) {
                 err = lis_vector_axpy(
-                    -small[
-                        i*current_rank+j],
-                    esolver->work[
-                        NWORK+current_offset+i],
-                    candidate[j]);
+                    -small[i * current_rank + j],
+                    esolver->work[NWORK + current_offset + i],
+                    candidate[j]
+                );
 
-                if( err )
-                {
-                    for(i=0;i<block_size;i++)
-                    {
+                if(err) {
+                    for(i = 0; i < block_size; i++) {
                         lis_vector_destroy(
-                            candidate[i]);
+                            candidate[i]
+                        );
                     }
 
                     lis_free(eval);
@@ -1881,14 +1814,14 @@ lis_eli_block(LIS_ESOLVER esolver)
             candidate,
             1,
             coeff,
-            gram_work);
+            gram_work
+        );
 
-        if( err )
-        {
-            for(i=0;i<block_size;i++)
-            {
+        if(err) {
+            for(i = 0; i < block_size; i++) {
                 lis_vector_destroy(
-                    candidate[i]);
+                    candidate[i]
+                );
             }
 
             lis_free(eval);
@@ -1914,14 +1847,14 @@ lis_eli_block(LIS_ESOLVER esolver)
                 current_rank,
                 candidate,
                 tol,
-                &residual_max);
+                &residual_max
+            );
 
-        if( err )
-        {
-            for(i=0;i<block_size;i++)
-            {
+        if(err) {
+            for(i = 0; i < block_size; i++) {
                 lis_vector_destroy(
-                    candidate[i]);
+                    candidate[i]
+                );
             }
 
             lis_free(eval);
@@ -1954,25 +1887,22 @@ lis_eli_block(LIS_ESOLVER esolver)
          * block, first build the full rank-deflated block in
          * temporary storage and copy only the directions that fit.
          */
-        if( remaining>=current_rank )
-        {
+        if(remaining >= current_rank) {
             next_output =
-                &esolver->work[
-                    NWORK+next_offset];
+                &esolver->work[NWORK + next_offset];
         }
-        else
-        {
+        else {
             partial_q =
-                (LIS_VECTOR *)lis_malloc(
-                    current_rank*sizeof(LIS_VECTOR),
-                    "lis_eli_block::general_partial_q");
+                (LIS_VECTOR*)lis_malloc(
+                    current_rank * sizeof(LIS_VECTOR),
+                    "lis_eli_block::general_partial_q"
+                );
 
-            if( partial_q==NULL )
-            {
-                for(i=0;i<block_size;i++)
-                {
+            if(partial_q == NULL) {
+                for(i = 0; i < block_size; i++) {
                     lis_vector_destroy(
-                        candidate[i]);
+                        candidate[i]
+                    );
                 }
 
                 lis_free(eval);
@@ -1985,50 +1915,47 @@ lis_eli_block(LIS_ESOLVER esolver)
                 lis_free(block_offset);
 
                 LIS_SETERR_MEM(
-                    current_rank*sizeof(LIS_VECTOR));
+                    current_rank * sizeof(LIS_VECTOR)
+                );
 
                 return LIS_ERR_OUT_OF_MEMORY;
             }
 
-            for(i=0;i<current_rank;i++)
-            {
+            for(i = 0; i < current_rank; i++) {
                 partial_q[i] = NULL;
             }
 
-            for(i=0;i<current_rank;i++)
-            {
-                if( esolver->eprecision==
-                    LIS_PRECISION_DEFAULT )
-                {
+            for(i = 0; i < current_rank; i++) {
+                if(esolver->eprecision ==
+                   LIS_PRECISION_DEFAULT) {
                     err = lis_vector_duplicate(
                         esolver->A,
-                        &partial_q[i]);
+                        &partial_q[i]
+                    );
                 }
-                else
-                {
+                else {
                     err = lis_vector_duplicateex(
                         LIS_PRECISION_QUAD,
                         esolver->A,
-                        &partial_q[i]);
+                        &partial_q[i]
+                    );
                 }
 
-                if( err )
-                {
-                    for(j=0;j<current_rank;j++)
-                    {
-                        if( partial_q[j]!=NULL )
-                        {
+                if(err) {
+                    for(j = 0; j < current_rank; j++) {
+                        if(partial_q[j] != NULL) {
                             lis_vector_destroy(
-                                partial_q[j]);
+                                partial_q[j]
+                            );
                         }
                     }
 
                     lis_free(partial_q);
 
-                    for(j=0;j<block_size;j++)
-                    {
+                    for(j = 0; j < block_size; j++) {
                         lis_vector_destroy(
-                            candidate[j]);
+                            candidate[j]
+                        );
                     }
 
                     lis_free(eval);
@@ -2057,25 +1984,24 @@ lis_eli_block(LIS_ESOLVER esolver)
             coeff,
             eval,
             gram_work,
-            small);
+            small
+        );
 
-        if( err )
-        {
-            if( partial_q!=NULL )
-            {
-                for(i=0;i<current_rank;i++)
-                {
+        if(err) {
+            if(partial_q != NULL) {
+                for(i = 0; i < current_rank; i++) {
                     lis_vector_destroy(
-                        partial_q[i]);
+                        partial_q[i]
+                    );
                 }
 
                 lis_free(partial_q);
             }
 
-            for(i=0;i<block_size;i++)
-            {
+            for(i = 0; i < block_size; i++) {
                 lis_vector_destroy(
-                    candidate[i]);
+                    candidate[i]
+                );
             }
 
             lis_free(eval);
@@ -2092,34 +2018,30 @@ lis_eli_block(LIS_ESOLVER esolver)
 
         next_rank = full_next_rank;
 
-        if( next_rank>remaining )
-        {
+        if(next_rank > remaining) {
             next_rank = remaining;
         }
 
-        if( partial_q!=NULL )
-        {
-            for(i=0;i<next_rank;i++)
-            {
+        if(partial_q != NULL) {
+            for(i = 0; i < next_rank; i++) {
                 err = lis_vector_copy(
                     partial_q[i],
-                    esolver->work[
-                        NWORK+next_offset+i]);
+                    esolver->work[NWORK + next_offset + i]
+                );
 
-                if( err )
-                {
-                    for(j=0;j<current_rank;j++)
-                    {
+                if(err) {
+                    for(j = 0; j < current_rank; j++) {
                         lis_vector_destroy(
-                            partial_q[j]);
+                            partial_q[j]
+                        );
                     }
 
                     lis_free(partial_q);
 
-                    for(j=0;j<block_size;j++)
-                    {
+                    for(j = 0; j < block_size; j++) {
                         lis_vector_destroy(
-                            candidate[j]);
+                            candidate[j]
+                        );
                     }
 
                     lis_free(eval);
@@ -2135,10 +2057,10 @@ lis_eli_block(LIS_ESOLVER esolver)
                 }
             }
 
-            for(i=0;i<current_rank;i++)
-            {
+            for(i = 0; i < current_rank; i++) {
                 lis_vector_destroy(
-                    partial_q[i]);
+                    partial_q[i]
+                );
             }
 
             lis_free(partial_q);
@@ -2153,8 +2075,7 @@ lis_eli_block(LIS_ESOLVER esolver)
          * to basis_count and leave the loop without creating a
          * zero-rank metadata block.
          */
-        if( next_rank==0 )
-        {
+        if(next_rank == 0) {
             break;
         }
 
@@ -2169,14 +2090,14 @@ lis_eli_block(LIS_ESOLVER esolver)
                 next_rank,
                 eval,
                 gram_work,
-                small);
+                small
+            );
 
-        if( err )
-        {
-            for(i=0;i<block_size;i++)
-            {
+        if(err) {
+            for(i = 0; i < block_size; i++) {
                 lis_vector_destroy(
-                    candidate[i]);
+                    candidate[i]
+                );
             }
 
             lis_free(eval);
@@ -2199,14 +2120,14 @@ lis_eli_block(LIS_ESOLVER esolver)
                 current_rank,
                 next_offset,
                 next_rank,
-                small);
+                small
+            );
 
-        if( err )
-        {
-            for(i=0;i<block_size;i++)
-            {
+        if(err) {
+            for(i = 0; i < block_size; i++) {
                 lis_vector_destroy(
-                    candidate[i]);
+                    candidate[i]
+                );
             }
 
             lis_free(eval);
@@ -2221,12 +2142,11 @@ lis_eli_block(LIS_ESOLVER esolver)
             return err;
         }
 
-        if( active_block_count>=ss )
-        {
-            for(i=0;i<block_size;i++)
-            {
+        if(active_block_count >= ss) {
+            for(i = 0; i < block_size; i++) {
                 lis_vector_destroy(
-                    candidate[i]);
+                    candidate[i]
+                );
             }
 
             lis_free(eval);
@@ -2240,7 +2160,8 @@ lis_eli_block(LIS_ESOLVER esolver)
 
             LIS_SETERR(
                 LIS_ERR_ILL_ARG,
-                "Block Lanczos numerical block metadata overflow\n");
+                "Block Lanczos numerical block metadata overflow\n"
+            );
 
             return LIS_ERR_ILL_ARG;
         }
@@ -2257,27 +2178,30 @@ lis_eli_block(LIS_ESOLVER esolver)
         current_block++;
     }
 
-    if( esolver->options[LIS_EOPTIONS_OUTPUT] )
-    {
+    if(esolver->options[LIS_EOPTIONS_OUTPUT]) {
         lis_printf(
             LIS_COMM_WORLD,
             "Block Lanczos block size     : %D\n",
-            block_size);
+            block_size
+        );
 
         lis_printf(
             LIS_COMM_WORLD,
             "Block Lanczos block count    : %D\n",
-            block_count);
+            block_count
+        );
 
         lis_printf(
             LIS_COMM_WORLD,
             "Block Lanczos active blocks  : %D\n",
-            active_block_count);
+            active_block_count
+        );
 
         lis_printf(
             LIS_COMM_WORLD,
             "Block Lanczos basis capacity : %D\n",
-            basis_count);
+            basis_count
+        );
     }
 
     /*
@@ -2294,11 +2218,11 @@ lis_eli_block(LIS_ESOLVER esolver)
     {
         LIS_INT projected_dim;
         LIS_INT projected_niter;
-        LIS_INT pi,pj;
+        LIS_INT pi, pj;
         LIS_REAL projected_error;
-        LIS_SCALAR *projected_matrix;
-        LIS_SCALAR *projected_eval;
-        LIS_SCALAR *projected_evec;
+        LIS_SCALAR* projected_matrix;
+        LIS_SCALAR* projected_eval;
+        LIS_SCALAR* projected_evec;
 
         projected_dim = basis_count;
         projected_niter = 0;
@@ -2308,13 +2232,12 @@ lis_eli_block(LIS_ESOLVER esolver)
         projected_eval = NULL;
         projected_evec = NULL;
 
-        if( projected_dim<1 ||
-            projected_dim>ss )
-        {
-            for(i=0;i<block_size;i++)
-            {
+        if(projected_dim < 1 ||
+           projected_dim > ss) {
+            for(i = 0; i < block_size; i++) {
                 lis_vector_destroy(
-                    candidate[i]);
+                    candidate[i]
+                );
             }
 
             lis_free(eval);
@@ -2328,7 +2251,8 @@ lis_eli_block(LIS_ESOLVER esolver)
 
             LIS_SETERR(
                 LIS_ERR_ILL_ARG,
-                "invalid Block Lanczos projected dimension\n");
+                "invalid Block Lanczos projected dimension\n"
+            );
 
             return LIS_ERR_ILL_ARG;
         }
@@ -2342,17 +2266,17 @@ lis_eli_block(LIS_ESOLVER esolver)
         esolver->nev = projected_dim;
 
         projected_matrix =
-            (LIS_SCALAR *)lis_malloc(
-                projected_dim*projected_dim*
-                sizeof(LIS_SCALAR),
-                "lis_eli_block::projected_matrix");
+            (LIS_SCALAR*)lis_malloc(
+                projected_dim * projected_dim *
+                    sizeof(LIS_SCALAR),
+                "lis_eli_block::projected_matrix"
+            );
 
-        if( projected_matrix==NULL )
-        {
-            for(i=0;i<block_size;i++)
-            {
+        if(projected_matrix == NULL) {
+            for(i = 0; i < block_size; i++) {
                 lis_vector_destroy(
-                    candidate[i]);
+                    candidate[i]
+                );
             }
 
             lis_free(eval);
@@ -2365,25 +2289,26 @@ lis_eli_block(LIS_ESOLVER esolver)
             lis_free(block_offset);
 
             LIS_SETERR_MEM(
-                projected_dim*projected_dim*
-                sizeof(LIS_SCALAR));
+                projected_dim * projected_dim *
+                sizeof(LIS_SCALAR)
+            );
 
             return LIS_ERR_OUT_OF_MEMORY;
         }
 
         projected_eval =
-            (LIS_SCALAR *)lis_malloc(
-                projected_dim*sizeof(LIS_SCALAR),
-                "lis_eli_block::projected_eval");
+            (LIS_SCALAR*)lis_malloc(
+                projected_dim * sizeof(LIS_SCALAR),
+                "lis_eli_block::projected_eval"
+            );
 
-        if( projected_eval==NULL )
-        {
+        if(projected_eval == NULL) {
             lis_free(projected_matrix);
 
-            for(i=0;i<block_size;i++)
-            {
+            for(i = 0; i < block_size; i++) {
                 lis_vector_destroy(
-                    candidate[i]);
+                    candidate[i]
+                );
             }
 
             lis_free(eval);
@@ -2396,26 +2321,27 @@ lis_eli_block(LIS_ESOLVER esolver)
             lis_free(block_offset);
 
             LIS_SETERR_MEM(
-                projected_dim*sizeof(LIS_SCALAR));
+                projected_dim * sizeof(LIS_SCALAR)
+            );
 
             return LIS_ERR_OUT_OF_MEMORY;
         }
 
         projected_evec =
-            (LIS_SCALAR *)lis_malloc(
-                projected_dim*projected_dim*
-                sizeof(LIS_SCALAR),
-                "lis_eli_block::projected_evec");
+            (LIS_SCALAR*)lis_malloc(
+                projected_dim * projected_dim *
+                    sizeof(LIS_SCALAR),
+                "lis_eli_block::projected_evec"
+            );
 
-        if( projected_evec==NULL )
-        {
+        if(projected_evec == NULL) {
             lis_free(projected_eval);
             lis_free(projected_matrix);
 
-            for(i=0;i<block_size;i++)
-            {
+            for(i = 0; i < block_size; i++) {
                 lis_vector_destroy(
-                    candidate[i]);
+                    candidate[i]
+                );
             }
 
             lis_free(eval);
@@ -2428,22 +2354,17 @@ lis_eli_block(LIS_ESOLVER esolver)
             lis_free(block_offset);
 
             LIS_SETERR_MEM(
-                projected_dim*projected_dim*
-                sizeof(LIS_SCALAR));
+                projected_dim * projected_dim *
+                sizeof(LIS_SCALAR)
+            );
 
             return LIS_ERR_OUT_OF_MEMORY;
         }
 
-        for(pi=0;pi<projected_dim;pi++)
-        {
-            for(pj=0;pj<projected_dim;pj++)
-            {
-                projected_matrix[
-                    pi*projected_dim+pj
-                ] =
-                    t[
-                        pi*ss+pj
-                    ];
+        for(pi = 0; pi < projected_dim; pi++) {
+            for(pj = 0; pj < projected_dim; pj++) {
+                projected_matrix[pi * projected_dim + pj] =
+                    t[pi * ss + pj];
             }
         }
 
@@ -2453,18 +2374,18 @@ lis_eli_block(LIS_ESOLVER esolver)
             projected_eval,
             projected_evec,
             &projected_niter,
-            &projected_error);
+            &projected_error
+        );
 
-        if( err )
-        {
+        if(err) {
             lis_free(projected_evec);
             lis_free(projected_eval);
             lis_free(projected_matrix);
 
-            for(i=0;i<block_size;i++)
-            {
+            for(i = 0; i < block_size; i++) {
                 lis_vector_destroy(
-                    candidate[i]);
+                    candidate[i]
+                );
             }
 
             lis_free(eval);
@@ -2483,28 +2404,29 @@ lis_eli_block(LIS_ESOLVER esolver)
          * Preserve the unsorted common projected eigensystem.
          * BL5 does not impose a Ritz ordering policy.
          */
-        for(pi=0;pi<projected_dim;pi++)
-        {
+        for(pi = 0; pi < projected_dim; pi++) {
             esolver->evalue[pi] =
                 projected_eval[pi];
         }
 
-        if( esolver->options[LIS_EOPTIONS_OUTPUT] )
-        {
+        if(esolver->options[LIS_EOPTIONS_OUTPUT]) {
             lis_printf(
                 LIS_COMM_WORLD,
                 "Block Lanczos projected dimension : %D\n",
-                projected_dim);
+                projected_dim
+            );
 
             lis_printf(
                 LIS_COMM_WORLD,
                 "projected eigensolver iterations  : %D\n",
-                projected_niter);
+                projected_niter
+            );
 
             lis_printf(
                 LIS_COMM_WORLD,
                 "projected eigensolver error       : %e\n",
-                (double)projected_error);
+                (double)projected_error
+            );
         }
 
         /*
@@ -2512,15 +2434,13 @@ lis_eli_block(LIS_ESOLVER esolver)
          * caller requested eigenvectors. The common helper uses
          * the active Lanczos basis directly.
          */
-        if( !esolver->options[LIS_EOPTIONS_RVAL] )
-        {
-            if( esolver->evector==NULL )
-            {
+        if(!esolver->options[LIS_EOPTIONS_RVAL]) {
+            if(esolver->evector == NULL) {
                 lis_free(projected_evec);
                 lis_free(projected_eval);
                 lis_free(projected_matrix);
 
-                for(i=0;i<block_size;i++)
+                for(i = 0; i < block_size; i++)
                     lis_vector_destroy(candidate[i]);
 
                 lis_free(eval);
@@ -2534,17 +2454,15 @@ lis_eli_block(LIS_ESOLVER esolver)
 
                 LIS_SETERR(
                     LIS_ERR_ILL_ARG,
-                    "Block Lanczos eigenvector storage is unavailable\n");
+                    "Block Lanczos eigenvector storage is unavailable\n"
+                );
 
                 return LIS_ERR_ILL_ARG;
             }
 
-            for(pi=0;pi<projected_dim;pi++)
-            {
-                if( esolver->evector[pi]!=NULL )
-                {
-                    for(pj=0;pj<pi;pj++)
-                    {
+            for(pi = 0; pi < projected_dim; pi++) {
+                if(esolver->evector[pi] != NULL) {
+                    for(pj = 0; pj < pi; pj++) {
                         lis_vector_destroy(esolver->evector[pj]);
                         esolver->evector[pj] = NULL;
                     }
@@ -2553,7 +2471,7 @@ lis_eli_block(LIS_ESOLVER esolver)
                     lis_free(projected_eval);
                     lis_free(projected_matrix);
 
-                    for(i=0;i<block_size;i++)
+                    for(i = 0; i < block_size; i++)
                         lis_vector_destroy(candidate[i]);
 
                     lis_free(eval);
@@ -2567,29 +2485,28 @@ lis_eli_block(LIS_ESOLVER esolver)
 
                     LIS_SETERR(
                         LIS_ERR_ILL_ARG,
-                        "Block Lanczos eigenvector slot is already in use\n");
+                        "Block Lanczos eigenvector slot is already in use\n"
+                    );
 
                     return LIS_ERR_ILL_ARG;
                 }
 
-                if( esolver->eprecision==LIS_PRECISION_DEFAULT )
-                {
+                if(esolver->eprecision == LIS_PRECISION_DEFAULT) {
                     err = lis_vector_duplicate(
                         esolver->A,
-                        &esolver->evector[pi]);
+                        &esolver->evector[pi]
+                    );
                 }
-                else
-                {
+                else {
                     err = lis_vector_duplicateex(
                         LIS_PRECISION_QUAD,
                         esolver->A,
-                        &esolver->evector[pi]);
+                        &esolver->evector[pi]
+                    );
                 }
 
-                if( err )
-                {
-                    for(pj=0;pj<pi;pj++)
-                    {
+                if(err) {
+                    for(pj = 0; pj < pi; pj++) {
                         lis_vector_destroy(esolver->evector[pj]);
                         esolver->evector[pj] = NULL;
                     }
@@ -2598,7 +2515,7 @@ lis_eli_block(LIS_ESOLVER esolver)
                     lis_free(projected_eval);
                     lis_free(projected_matrix);
 
-                    for(i=0;i<block_size;i++)
+                    for(i = 0; i < block_size; i++)
                         lis_vector_destroy(candidate[i]);
 
                     lis_free(eval);
@@ -2620,12 +2537,11 @@ lis_eli_block(LIS_ESOLVER esolver)
                 projected_dim,
                 projected_evec,
                 projected_dim,
-                esolver->evector);
+                esolver->evector
+            );
 
-            if( err )
-            {
-                for(pi=0;pi<projected_dim;pi++)
-                {
+            if(err) {
+                for(pi = 0; pi < projected_dim; pi++) {
                     lis_vector_destroy(esolver->evector[pi]);
                     esolver->evector[pi] = NULL;
                 }
@@ -2634,7 +2550,7 @@ lis_eli_block(LIS_ESOLVER esolver)
                 lis_free(projected_eval);
                 lis_free(projected_matrix);
 
-                for(i=0;i<block_size;i++)
+                for(i = 0; i < block_size; i++)
                     lis_vector_destroy(candidate[i]);
 
                 lis_free(eval);
@@ -2651,12 +2567,11 @@ lis_eli_block(LIS_ESOLVER esolver)
 
             err = lis_vector_copy(
                 esolver->evector[0],
-                esolver->x);
+                esolver->x
+            );
 
-            if( err )
-            {
-                for(pi=0;pi<projected_dim;pi++)
-                {
+            if(err) {
+                for(pi = 0; pi < projected_dim; pi++) {
                     lis_vector_destroy(esolver->evector[pi]);
                     esolver->evector[pi] = NULL;
                 }
@@ -2665,7 +2580,7 @@ lis_eli_block(LIS_ESOLVER esolver)
                 lis_free(projected_eval);
                 lis_free(projected_matrix);
 
-                for(i=0;i<block_size;i++)
+                for(i = 0; i < block_size; i++)
                     lis_vector_destroy(candidate[i]);
 
                 lis_free(eval);
@@ -2687,20 +2602,18 @@ lis_eli_block(LIS_ESOLVER esolver)
              * the completed recurrence and provide two live scratch
              * vectors because Block Lanczos requires block_size > 1.
              */
-            for(pi=0;pi<projected_dim;pi++)
-            {
+            for(pi = 0; pi < projected_dim; pi++) {
                 err = lis_esolver_standard_residual(
                     esolver->A,
                     esolver->evector[pi],
                     esolver->evalue[pi],
                     candidate[0],
                     candidate[1],
-                    &cert_resid);
+                    &cert_resid
+                );
 
-                if( err )
-                {
-                    for(pj=0;pj<projected_dim;pj++)
-                    {
+                if(err) {
+                    for(pj = 0; pj < projected_dim; pj++) {
                         lis_vector_destroy(esolver->evector[pj]);
                         esolver->evector[pj] = NULL;
                     }
@@ -2709,7 +2622,7 @@ lis_eli_block(LIS_ESOLVER esolver)
                     lis_free(projected_eval);
                     lis_free(projected_matrix);
 
-                    for(i=0;i<block_size;i++)
+                    for(i = 0; i < block_size; i++)
                         lis_vector_destroy(candidate[i]);
 
                     lis_free(eval);
@@ -2726,24 +2639,22 @@ lis_eli_block(LIS_ESOLVER esolver)
 
                 esolver->resid[pi] = cert_resid;
 
-                if( cert_resid>cert_tol &&
-                    final_status==LIS_SUCCESS )
-                {
+                if(cert_resid > cert_tol &&
+                   final_status == LIS_SUCCESS) {
                     final_status = LIS_MAXITER;
                 }
             }
-
         }
 
         lis_free(projected_evec);
         lis_free(projected_eval);
         lis_free(projected_matrix);
-        }
+    }
 
-for(i=0;i<block_size;i++)
-    {
+    for(i = 0; i < block_size; i++) {
         lis_vector_destroy(
-            candidate[i]);
+            candidate[i]
+        );
     }
 
     lis_free(eval);
@@ -2761,282 +2672,276 @@ for(i=0;i<block_size;i++)
      * no explicit sort, reorder, or -m selection is applied here.
      * With -rval true, raw Ritz values are the completed result.
      */
-    if( esolver->options[LIS_EOPTIONS_RVAL] )
-    {
+    if(esolver->options[LIS_EOPTIONS_RVAL]) {
         return LIS_SUCCESS;
     }
 
-/* Physical Ritz vectors are available for -rval false. */
-esolver->retcode = final_status;
+    /* Physical Ritz vectors are available for -rval false. */
+    esolver->retcode = final_status;
     return final_status;
 }
 
-
 #undef __FUNC__
 #define __FUNC__ "lis_eli"
-LIS_INT lis_eli(LIS_ESOLVER esolver)
-{
-  LIS_Comm comm; 
-  LIS_MATRIX A;
-  LIS_INT err;
-  LIS_INT ss,ic;
-  LIS_INT emaxiter,iter0,qriter;
-  LIS_REAL tol,qrerr;
-  double time,time0;    
-  LIS_INT i,j,k;
-  LIS_INT output, niesolver;
-  LIS_REAL nrm2,resid0,cert_resid;
-  LIS_SCALAR dot;
-  LIS_VECTOR *v,r;
-  LIS_SCALAR *t,*tq,*tr,evalue,evalue0;
-  LIS_SOLVER solver=NULL;
-  LIS_ESOLVER esolver2;
-  char esolvername[128],solvername[128],preconname[128];
-  LIS_INT nsol,precon_type;
-  LIS_INT rval,final_status;
+LIS_INT lis_eli(LIS_ESOLVER esolver) {
+    LIS_Comm comm;
+    LIS_MATRIX A;
+    LIS_INT err;
+    LIS_INT ss, ic;
+    LIS_INT emaxiter, iter0, qriter;
+    LIS_REAL tol, qrerr;
+    double time, time0;
+    LIS_INT i, j, k;
+    LIS_INT output, niesolver;
+    LIS_REAL nrm2, resid0, cert_resid;
+    LIS_SCALAR dot;
+    LIS_VECTOR *v, r;
+    LIS_SCALAR *t, *tq, *tr, evalue, evalue0;
+    LIS_SOLVER solver = NULL;
+    LIS_ESOLVER esolver2;
+    char esolvername[128], solvername[128], preconname[128];
+    LIS_INT nsol, precon_type;
+    LIS_INT rval, final_status;
 
-  LIS_DEBUG_FUNC_IN;
+    LIS_DEBUG_FUNC_IN;
 
-  if( esolver->block_size>1 )
-    {
-      err = lis_eli_block(esolver);
-      LIS_DEBUG_FUNC_OUT;
-      return err;
+    if(esolver->block_size > 1) {
+        err = lis_eli_block(esolver);
+        LIS_DEBUG_FUNC_OUT;
+        return err;
     }
 
-  comm = LIS_COMM_WORLD;
+    comm = LIS_COMM_WORLD;
 
-  ss = esolver->options[LIS_EOPTIONS_SUBSPACE];
-  emaxiter = esolver->options[LIS_EOPTIONS_MAXITER];
-  tol = esolver->params[LIS_EPARAMS_RESID - LIS_EOPTIONS_LEN]; 
-  output  = esolver->options[LIS_EOPTIONS_OUTPUT];
-  niesolver = esolver->options[LIS_EOPTIONS_INNER_ESOLVER];
-  rval = esolver->options[LIS_EOPTIONS_RVAL];  
+    ss = esolver->options[LIS_EOPTIONS_SUBSPACE];
+    emaxiter = esolver->options[LIS_EOPTIONS_MAXITER];
+    tol = esolver->params[LIS_EPARAMS_RESID - LIS_EOPTIONS_LEN];
+    output = esolver->options[LIS_EOPTIONS_OUTPUT];
+    niesolver = esolver->options[LIS_EOPTIONS_INNER_ESOLVER];
+    rval = esolver->options[LIS_EOPTIONS_RVAL];
 
-  t = (LIS_SCALAR *)lis_malloc(ss*ss*sizeof(LIS_SCALAR), "lis_eli::t");
-  tq = (LIS_SCALAR *)lis_malloc(ss*ss*sizeof(LIS_SCALAR), "lis_eli::tq");
-  tr = (LIS_SCALAR *)lis_malloc(ss*ss*sizeof(LIS_SCALAR), "lis_eli::tr");
-  if(!t || !tq || !tr) { err=LIS_OUT_OF_MEMORY; goto callback_failure; }
-  
-  A = esolver->A;
-  r = esolver->work[0];
-  v = &esolver->work[1];
-  lis_vector_set_all(0.0,v[0]);
-  lis_vector_set_all(1.0,r);
-  lis_vector_nrm2(r, &nrm2);
-
-  err = lis_solver_create(&solver);
-  if(err) goto callback_failure;
-  err = lis_solver_set_option("-i bicg -p none",solver);
-  if(err) goto callback_failure;
-  err = lis_solver_set_optionC(solver);
-  if(err) goto callback_failure;
-  lis_solver_get_solver(solver, &nsol);
-  lis_solver_get_precon(solver, &precon_type);
-  lis_solver_get_solvername(nsol, solvername);
-  lis_solver_get_preconname(precon_type, preconname);
-  lis_esolver_get_esolvername(niesolver, esolvername);
-  if( output )
-    {
-      lis_printf(comm,"inner eigensolver     : %s\n", esolvername);
-      lis_printf(comm,"linear solver         : %s\n", solvername);
-      lis_printf(comm,"preconditioner        : %s\n", preconname);
+    t = (LIS_SCALAR*)lis_malloc(ss * ss * sizeof(LIS_SCALAR), "lis_eli::t");
+    tq = (LIS_SCALAR*)lis_malloc(ss * ss * sizeof(LIS_SCALAR), "lis_eli::tq");
+    tr = (LIS_SCALAR*)lis_malloc(ss * ss * sizeof(LIS_SCALAR), "lis_eli::tr");
+    if(!t || !tq || !tr) {
+        err = LIS_OUT_OF_MEMORY;
+        goto callback_failure;
     }
 
-  for (i=0;i<ss*ss;i++) t[i] = 0.0;
+    A = esolver->A;
+    r = esolver->work[0];
+    v = &esolver->work[1];
+    lis_vector_set_all(0.0, v[0]);
+    lis_vector_set_all(1.0, r);
+    lis_vector_nrm2(r, &nrm2);
 
-  j=0;
-  while (j<ss-1)
-    {
-      j = j+1;
-      lis_vector_copy(r, v[j]);
-
-      /* v(j) = r / beta(j-1) */
-      /* r = A * v(j) */
-      /* r = r - beta(j-1) * v(j-1) */
-      if (j==1) {
-	lis_vector_scale(1.0/nrm2, v[j]);
-	err = lis_matvec(A, v[j], r);
-	if(err) goto callback_failure;
-      }
-      else {
-	lis_vector_scale(1.0/t[(j-2)*ss+j-1], v[j]);
-	err = lis_matvec(A, v[j], r);
-	if(err) goto callback_failure;
-	lis_vector_axpy(-t[(j-2)*ss+j-1], v[j-1], r); 
-      }
-
-      /* alpha(j)  = <v(j), r> */
-      lis_vector_dot(v[j], r, &t[(j-1)*ss+j-1]); 
-
-      /* r = r - alpha(j) * v(j) */
-      lis_vector_axpy(-t[(j-1)*ss+j-1], v[j], r); 
-
-      /*
-       * Reorthogonalize the residual that generates v(j+1).
-       * Include the current vector as well to remove round-off
-       * left after the alpha(j) recurrence update.
-       */
-      err = lis_lanczos_reorthogonalize_residual(
-          v,
-          1,
-          j,
-          r);
-      if( err )
-          return err;
-
-      /* beta(j) = ||r||_2 */
-      lis_vector_nrm2(r, (LIS_REAL *)&t[(j-1)*ss+j]);
-
-      /* convergence check */
-      if (fabs(t[(j-1)*ss+j])<tol) break;  
-      t[j*ss+j-1] = t[(j-1)*ss+j];
+    err = lis_solver_create(&solver);
+    if(err) goto callback_failure;
+    err = lis_solver_set_option("-i bicg -p none", solver);
+    if(err) goto callback_failure;
+    err = lis_solver_set_optionC(solver);
+    if(err) goto callback_failure;
+    lis_solver_get_solver(solver, &nsol);
+    lis_solver_get_precon(solver, &precon_type);
+    lis_solver_get_solvername(nsol, solvername);
+    lis_solver_get_preconname(precon_type, preconname);
+    lis_esolver_get_esolvername(niesolver, esolvername);
+    if(output) {
+        lis_printf(comm, "inner eigensolver     : %s\n", esolvername);
+        lis_printf(comm, "linear solver         : %s\n", solvername);
+        lis_printf(comm, "preconditioner        : %s\n", preconname);
     }
 
-  /* compute eigenvalues of a symmetric tridiagonal matrix 
-     T(j) = ST'(j)S^* */
-  time0 = lis_wtime();
-  lis_array_qr(ss,t,tq,tr,&qriter,&qrerr);
-  time = lis_wtime() - time0;
+    for(i = 0; i < ss * ss; i++) t[i] = 0.0;
 
-  for (i=0;i<ss;i++)
-    {
-      esolver->evalue[i] = t[i*ss+i];
-    }
+    j = 0;
+    while(j < ss - 1) {
+        j = j + 1;
+        lis_vector_copy(r, v[j]);
 
-  if( output ) 
-    {
-      lis_printf(comm,"size of subspace      : %D\n\n", ss);
-      lis_printf(comm,"Ritz values:\n\n");
-      for (i=0;i<ss;i++)
-	{
-	  lis_printf(comm,"Lanczos: mode number          = %D\n", i);
-#ifdef _COMPLEX	  
-	  lis_printf(comm,"Lanczos: Ritz value           = (%e, %e)\n", (double)creal(esolver->evalue[i]), (double)cimag(esolver->evalue[i]));
-#else
-	  lis_printf(comm,"Lanczos: Ritz value           = %e\n", (double)esolver->evalue[i]);
-#endif	  
-	}
-      lis_printf(comm,"Lanczos: elapsed time         = %e sec.\n\n", time);
-    }
-  if( rval )
-    {
-      lis_free(t); 
-      lis_free(tq);
-      lis_free(tr);
-      lis_solver_destroy(solver);
-      return LIS_SUCCESS;
-    }
-  
-  if( output ) 
-    {
-      lis_printf(comm,"computing refined eigenpairs using inner eigensolver:\n\n");      
-    }
-
-  err = lis_esolver_create(&esolver2);
-  if(err) goto callback_failure;
-  esolver2->options[LIS_EOPTIONS_ESOLVER] = niesolver;
-  esolver2->options[LIS_EOPTIONS_SUBSPACE] = 1;
-  esolver2->options[LIS_EOPTIONS_MAXITER] = emaxiter;
-  esolver2->options[LIS_EOPTIONS_OUTPUT] = esolver->options[LIS_EOPTIONS_OUTPUT];
-  esolver2->params[LIS_EPARAMS_RESID - LIS_EOPTIONS_LEN] = tol; 
-
-  /* compute refined eigenpairs */
-  final_status = LIS_SUCCESS;
-  for (i=0;i<ss;i++)
-    {
-      err = lis_vector_duplicate(A, &esolver->evector[i]);
-      if(err) { lis_esolver_destroy(esolver2); goto callback_failure; }
-      esolver2->ishift = esolver->evalue[i];
-      err = lis_esolve(A, esolver->evector[i], &evalue, esolver2);
-      if(!err && lis_callback_scope_status()) err=lis_callback_scope_status();
-      if(!err && esolver2->retcode!=LIS_SUCCESS &&
-         esolver2->retcode!=LIS_MAXITER && esolver2->retcode!=LIS_BREAKDOWN)
-          err=esolver2->retcode;
-      if(err) { lis_esolver_destroy(esolver2); goto callback_failure; }
-      lis_esolver_work_destroy(esolver2); 
-      esolver->evalue[i] = evalue;
-      esolver->iter[i] = esolver2->iter[0];
-
-      err = lis_esolver_standard_residual(
-              A, esolver->evector[i], esolver->evalue[i],
-              r, v[0], &cert_resid);
-      if( err )
-        {
-          esolver->retcode = err;
-          lis_esolver_destroy(esolver2);
-          lis_free(t);
-          lis_free(tq);
-          lis_free(tr);
-          lis_solver_destroy(solver);
-          LIS_DEBUG_FUNC_OUT;
-          return err;
+        /* v(j) = r / beta(j-1) */
+        /* r = A * v(j) */
+        /* r = r - beta(j-1) * v(j-1) */
+        if(j == 1) {
+            lis_vector_scale(1.0 / nrm2, v[j]);
+            err = lis_matvec(A, v[j], r);
+            if(err) goto callback_failure;
+        }
+        else {
+            lis_vector_scale(1.0 / t[(j - 2) * ss + j - 1], v[j]);
+            err = lis_matvec(A, v[j], r);
+            if(err) goto callback_failure;
+            lis_vector_axpy(-t[(j - 2) * ss + j - 1], v[j - 1], r);
         }
 
-      esolver->resid[i] = cert_resid;
-      if( cert_resid>tol && final_status==LIS_SUCCESS )
-        final_status = LIS_MAXITER;
+        /* alpha(j)  = <v(j), r> */
+        lis_vector_dot(v[j], r, &t[(j - 1) * ss + j - 1]);
 
-      if (i==0) 
-	{
-	  evalue0 = esolver->evalue[0];
-	  iter0 = esolver2->iter[0];
-	  resid0 = esolver->resid[0];
-	  if( output & LIS_EPRINT_MEM ) 
-	    {
-	      for (ic=0;ic<iter0+1;ic++)
-		{
-		  esolver->rhistory[ic] = esolver2->rhistory[ic]; 
-		}
-	    }
-	  esolver->time = esolver2->time;	  
-	  esolver->ptime += esolver2->ptime;
-	  esolver->itime += esolver2->itime;
-	  esolver->p_c_time += esolver2->p_c_time;
-	  esolver->p_i_time += esolver2->p_i_time;
-	}
+        /* r = r - alpha(j) * v(j) */
+        lis_vector_axpy(-t[(j - 1) * ss + j - 1], v[j], r);
 
-      if (output) 
-	{
-	  lis_printf(comm,"Lanczos: mode number          = %D\n", i);
-#ifdef _COMPLEX
-	  lis_printf(comm,"Lanczos: eigenvalue           = (%e, %e)\n", (double)creal(esolver->evalue[i]), (double)cimag(esolver->evalue[i]));
-#else	  
-	  lis_printf(comm,"Lanczos: eigenvalue           = %e\n", (double)esolver->evalue[i]);
-#endif
-	  lis_printf(comm,"Lanczos: elapsed time         = %e sec.\n", esolver2->time);	  	  
-	  lis_printf(comm,"Lanczos: number of iterations = %D\n",esolver2->iter[0]);
-	  lis_printf(comm,"Lanczos: relative residual    = %e\n\n",(double)esolver->resid[i]);
-	}
+        /*
+         * Reorthogonalize the residual that generates v(j+1).
+         * Include the current vector as well to remove round-off
+         * left after the alpha(j) recurrence update.
+         */
+        err = lis_lanczos_reorthogonalize_residual(
+            v,
+            1,
+            j,
+            r
+        );
+        if(err)
+            return err;
+
+        /* beta(j) = ||r||_2 */
+        lis_vector_nrm2(r, (LIS_REAL*)&t[(j - 1) * ss + j]);
+
+        /* convergence check */
+        if(fabs(t[(j - 1) * ss + j]) < tol) break;
+        t[j * ss + j - 1] = t[(j - 1) * ss + j];
     }
-  esolver->evalue[0] = evalue0; 
-  esolver->iter[0] = iter0;
-  esolver->resid[0] = resid0;
 
-  lis_vector_copy(esolver->evector[0], esolver->x);
+    /* compute eigenvalues of a symmetric tridiagonal matrix
+       T(j) = ST'(j)S^* */
+    time0 = lis_wtime();
+    lis_array_qr(ss, t, tq, tr, &qriter, &qrerr);
+    time = lis_wtime() - time0;
 
-  lis_esolver_destroy(esolver2); 
+    for(i = 0; i < ss; i++) {
+        esolver->evalue[i] = t[i * ss + i];
+    }
 
-  lis_free(t); 
-  lis_free(tq);
-  lis_free(tr);
+    if(output) {
+        lis_printf(comm, "size of subspace      : %D\n\n", ss);
+        lis_printf(comm, "Ritz values:\n\n");
+        for(i = 0; i < ss; i++) {
+            lis_printf(comm, "Lanczos: mode number          = %D\n", i);
+#ifdef _COMPLEX
+            lis_printf(comm, "Lanczos: Ritz value           = (%e, %e)\n", (double)creal(esolver->evalue[i]), (double)cimag(esolver->evalue[i]));
+#else
+            lis_printf(comm, "Lanczos: Ritz value           = %e\n", (double)esolver->evalue[i]);
+#endif
+        }
+        lis_printf(comm, "Lanczos: elapsed time         = %e sec.\n\n", time);
+    }
+    if(rval) {
+        lis_free(t);
+        lis_free(tq);
+        lis_free(tr);
+        lis_solver_destroy(solver);
+        return LIS_SUCCESS;
+    }
 
-  lis_solver_destroy(solver);
+    if(output) {
+        lis_printf(comm, "computing refined eigenpairs using inner eigensolver:\n\n");
+    }
 
-  LIS_DEBUG_FUNC_OUT;
-  esolver->retcode = final_status;
-  return final_status;
+    err = lis_esolver_create(&esolver2);
+    if(err) goto callback_failure;
+    esolver2->options[LIS_EOPTIONS_ESOLVER] = niesolver;
+    esolver2->options[LIS_EOPTIONS_SUBSPACE] = 1;
+    esolver2->options[LIS_EOPTIONS_MAXITER] = emaxiter;
+    esolver2->options[LIS_EOPTIONS_OUTPUT] = esolver->options[LIS_EOPTIONS_OUTPUT];
+    esolver2->params[LIS_EPARAMS_RESID - LIS_EOPTIONS_LEN] = tol;
+
+    /* compute refined eigenpairs */
+    final_status = LIS_SUCCESS;
+    for(i = 0; i < ss; i++) {
+        err = lis_vector_duplicate(A, &esolver->evector[i]);
+        if(err) {
+            lis_esolver_destroy(esolver2);
+            goto callback_failure;
+        }
+        esolver2->ishift = esolver->evalue[i];
+        err = lis_esolve(A, esolver->evector[i], &evalue, esolver2);
+        if(!err && lis_callback_scope_status()) err = lis_callback_scope_status();
+        if(!err && esolver2->retcode != LIS_SUCCESS &&
+           esolver2->retcode != LIS_MAXITER && esolver2->retcode != LIS_BREAKDOWN)
+            err = esolver2->retcode;
+        if(err) {
+            lis_esolver_destroy(esolver2);
+            goto callback_failure;
+        }
+        lis_esolver_work_destroy(esolver2);
+        esolver->evalue[i] = evalue;
+        esolver->iter[i] = esolver2->iter[0];
+
+        err = lis_esolver_standard_residual(
+            A, esolver->evector[i], esolver->evalue[i],
+            r, v[0], &cert_resid
+        );
+        if(err) {
+            esolver->retcode = err;
+            lis_esolver_destroy(esolver2);
+            lis_free(t);
+            lis_free(tq);
+            lis_free(tr);
+            lis_solver_destroy(solver);
+            LIS_DEBUG_FUNC_OUT;
+            return err;
+        }
+
+        esolver->resid[i] = cert_resid;
+        if(cert_resid > tol && final_status == LIS_SUCCESS)
+            final_status = LIS_MAXITER;
+
+        if(i == 0) {
+            evalue0 = esolver->evalue[0];
+            iter0 = esolver2->iter[0];
+            resid0 = esolver->resid[0];
+            if(output & LIS_EPRINT_MEM) {
+                for(ic = 0; ic < iter0 + 1; ic++) {
+                    esolver->rhistory[ic] = esolver2->rhistory[ic];
+                }
+            }
+            esolver->time = esolver2->time;
+            esolver->ptime += esolver2->ptime;
+            esolver->itime += esolver2->itime;
+            esolver->p_c_time += esolver2->p_c_time;
+            esolver->p_i_time += esolver2->p_i_time;
+        }
+
+        if(output) {
+            lis_printf(comm, "Lanczos: mode number          = %D\n", i);
+#ifdef _COMPLEX
+            lis_printf(comm, "Lanczos: eigenvalue           = (%e, %e)\n", (double)creal(esolver->evalue[i]), (double)cimag(esolver->evalue[i]));
+#else
+            lis_printf(comm, "Lanczos: eigenvalue           = %e\n", (double)esolver->evalue[i]);
+#endif
+            lis_printf(comm, "Lanczos: elapsed time         = %e sec.\n", esolver2->time);
+            lis_printf(comm, "Lanczos: number of iterations = %D\n", esolver2->iter[0]);
+            lis_printf(comm, "Lanczos: relative residual    = %e\n\n", (double)esolver->resid[i]);
+        }
+    }
+    esolver->evalue[0] = evalue0;
+    esolver->iter[0] = iter0;
+    esolver->resid[0] = resid0;
+
+    lis_vector_copy(esolver->evector[0], esolver->x);
+
+    lis_esolver_destroy(esolver2);
+
+    lis_free(t);
+    lis_free(tq);
+    lis_free(tr);
+
+    lis_solver_destroy(solver);
+
+    LIS_DEBUG_FUNC_OUT;
+    esolver->retcode = final_status;
+    return final_status;
 callback_failure:
-  esolver->retcode = err;
-  esolver->iter[0] = 0;
-  esolver->resid[0] = NAN;
-  esolver->evalue[0] = (LIS_SCALAR)NAN;
-  if(solver) lis_solver_destroy(solver);
-  if(t) lis_free(t);
-  if(tq) lis_free(tq);
-  if(tr) lis_free(tr);
-  LIS_DEBUG_FUNC_OUT;
-  return err;
+    esolver->retcode = err;
+    esolver->iter[0] = 0;
+    esolver->resid[0] = NAN;
+    esolver->evalue[0] = (LIS_SCALAR)NAN;
+    if(solver) lis_solver_destroy(solver);
+    if(t) lis_free(t);
+    if(tq) lis_free(tq);
+    if(tr) lis_free(tr);
+    LIS_DEBUG_FUNC_OUT;
+    return err;
 }
 
 /***************************************
@@ -3053,16 +2958,16 @@ callback_failure:
    r         = r - beta(j-1) * w(j-1)
    alpha(j)  = <v(j), r>
    r         = r - alpha(j) * w(j)
-   reorthogonalization 
+   reorthogonalization
    solve B * q = r for q
    beta(j)   = |<q,r>|^1/2
  end for
- compute eigenvalues of a symmetric tridiagonal matrix 
+ compute eigenvalues of a symmetric tridiagonal matrix
  T(j) = ST'(j)S^*, where
      (alpha(1) beta(1)                      )
      (beta(1)  alpha(2)                     )
  T = (               ...                    )
-     (                  alpha(j-1) beta(j-1))                       
+     (                  alpha(j-1) beta(j-1))
      (                  beta(j-1)  alpha(j) )
  compute refined eigenpairs
  ***************************************/
@@ -3071,1343 +2976,1299 @@ callback_failure:
 #define NWORK 4
 #undef __FUNC__
 #define __FUNC__ "lis_egli_check_params"
-LIS_INT lis_egli_check_params(LIS_ESOLVER esolver)
-{
-        LIS_INT ss;
+LIS_INT lis_egli_check_params(LIS_ESOLVER esolver) {
+    LIS_INT ss;
 
-	LIS_DEBUG_FUNC_IN;
+    LIS_DEBUG_FUNC_IN;
 
-	ss = esolver->options[LIS_EOPTIONS_SUBSPACE];
-	if( ss<0 )
-	{
-		LIS_SETERR1(LIS_ERR_ILL_ARG,"Parameter LIS_OPTIONS_SUBSPACE(=%D) is less than 0\n",ss);
-		return LIS_ERR_ILL_ARG;
-	}
+    ss = esolver->options[LIS_EOPTIONS_SUBSPACE];
+    if(ss < 0) {
+        LIS_SETERR1(LIS_ERR_ILL_ARG, "Parameter LIS_OPTIONS_SUBSPACE(=%D) is less than 0\n", ss);
+        return LIS_ERR_ILL_ARG;
+    }
 
-	LIS_DEBUG_FUNC_OUT;
-	return LIS_SUCCESS;
+    LIS_DEBUG_FUNC_OUT;
+    return LIS_SUCCESS;
 }
 
 #undef __FUNC__
 #define __FUNC__ "lis_egli_malloc_work"
-LIS_INT lis_egli_malloc_work(LIS_ESOLVER esolver)
-{
-	LIS_VECTOR *work;
-	LIS_INT	i,j,worklen,err,ss;
+LIS_INT lis_egli_malloc_work(LIS_ESOLVER esolver) {
+    LIS_VECTOR* work;
+    LIS_INT i, j, worklen, err, ss;
 
-	LIS_DEBUG_FUNC_IN;
+    LIS_DEBUG_FUNC_IN;
 
-	ss = esolver->options[LIS_EOPTIONS_SUBSPACE];
+    ss = esolver->options[LIS_EOPTIONS_SUBSPACE];
 
-	/*
-	 * The untransformed generalized Lanczos recurrence keeps both
-	 * w_j = B*v_j and v_j for full reorthogonalization.  They must
-	 * not alias.  The transformed path uses one Lanczos basis.
-	 */
-	if( esolver->transform==LIS_EIGEN_TRANSFORM_AUTO )
-	{
-		if( esolver->block_size>1 )
-		{
-			worklen =
-				NWORK +
-				2*ss +
-				2*esolver->block_size;
-		}
-		else
-		{
-			worklen = NWORK + 2*ss;
-		}
-	}
-	else
-	{
-		worklen = NWORK + ss;
-	}
-	work    = (LIS_VECTOR *)lis_malloc( worklen*sizeof(LIS_VECTOR),"lis_egli_malloc_work::work" );
-	if( work==NULL )
-	{
-		LIS_SETERR_MEM(worklen*sizeof(LIS_VECTOR));
-		return LIS_ERR_OUT_OF_MEMORY;
-	}
-	if( esolver->eprecision==LIS_PRECISION_DEFAULT )
-	{
-		for(i=0;i<worklen;i++)
-		{
-			err = lis_vector_duplicate(esolver->A,&work[i]);
-			if( err ) break;
-		}
-	}
-	else
-	{
-		for(i=0;i<worklen;i++)
-		{
-			err = lis_vector_duplicateex(LIS_PRECISION_QUAD,esolver->A,&work[i]);
-			if( err ) break;
-		}
-	}
-	if( i<worklen )
-	{
-		for(j=0;j<i;j++) lis_vector_destroy(work[j]);
-		lis_free(work);
-		return err;
-	}
-	esolver->worklen = worklen;
-	esolver->work    = work;
+    /*
+     * The untransformed generalized Lanczos recurrence keeps both
+     * w_j = B*v_j and v_j for full reorthogonalization.  They must
+     * not alias.  The transformed path uses one Lanczos basis.
+     */
+    if(esolver->transform == LIS_EIGEN_TRANSFORM_AUTO) {
+        if(esolver->block_size > 1) {
+            worklen =
+                NWORK +
+                2 * ss +
+                2 * esolver->block_size;
+        }
+        else {
+            worklen = NWORK + 2 * ss;
+        }
+    }
+    else {
+        worklen = NWORK + ss;
+    }
+    work = (LIS_VECTOR*)lis_malloc(worklen * sizeof(LIS_VECTOR), "lis_egli_malloc_work::work");
+    if(work == NULL) {
+        LIS_SETERR_MEM(worklen * sizeof(LIS_VECTOR));
+        return LIS_ERR_OUT_OF_MEMORY;
+    }
+    if(esolver->eprecision == LIS_PRECISION_DEFAULT) {
+        for(i = 0; i < worklen; i++) {
+            err = lis_vector_duplicate(esolver->A, &work[i]);
+            if(err) break;
+        }
+    }
+    else {
+        for(i = 0; i < worklen; i++) {
+            err = lis_vector_duplicateex(LIS_PRECISION_QUAD, esolver->A, &work[i]);
+            if(err) break;
+        }
+    }
+    if(i < worklen) {
+        for(j = 0; j < i; j++) lis_vector_destroy(work[j]);
+        lis_free(work);
+        return err;
+    }
+    esolver->worklen = worklen;
+    esolver->work = work;
 
-	LIS_DEBUG_FUNC_OUT;
-	return LIS_SUCCESS;
+    LIS_DEBUG_FUNC_OUT;
+    return LIS_SUCCESS;
 }
 
 static LIS_INT
 lis_egli_solve_with_retry(
-        LIS_MATRIX S,
-        LIS_VECTOR b,
-        LIS_VECTOR x,
-        LIS_SOLVER solver,
-        LIS_PRECON *precon,
-        LIS_REAL acceptance_tol)
-{
-        LIS_INT err,status;
+    LIS_MATRIX S,
+    LIS_VECTOR b,
+    LIS_VECTOR x,
+    LIS_SOLVER solver,
+    LIS_PRECON* precon,
+    LIS_REAL acceptance_tol
+) {
+    LIS_INT err, status;
 
-        status =
-                lis_esolver_inner_solve_attempt(
-                        S,b,x,solver,*precon);
-        if( status==LIS_SUCCESS )
-        {
-                return LIS_SUCCESS;
-        }
+    status =
+        lis_esolver_inner_solve_attempt(
+            S, b, x, solver, *precon
+        );
+    if(status == LIS_SUCCESS) {
+        return LIS_SUCCESS;
+    }
 
-        if( !lis_esolver_inner_solve_can_retry(S,NULL,solver,status) )
-        {
-                return status;
-        }
+    if(!lis_esolver_inner_solve_can_retry(S, NULL, solver, status)) {
+        return status;
+    }
 
-        err = lis_esolver_rebuild_precon(
-                S,solver,precon);
-        if( err )
-        {
-                return err;
-        }
+    err = lis_esolver_rebuild_precon(
+        S, solver, precon
+    );
+    if(err) {
+        return err;
+    }
 
-        lis_vector_set_all(0.0,x);
+    lis_vector_set_all(0.0, x);
 
-        status =
-                lis_esolver_inner_solve_attempt(
-                        S,b,x,solver,*precon);
+    status =
+        lis_esolver_inner_solve_attempt(
+            S, b, x, solver, *precon
+        );
 
-        return lis_esolver_inner_solve_certify(
-                S,b,x,solver,
-                status,
-                acceptance_tol);
+    return lis_esolver_inner_solve_certify(
+        S, b, x, solver,
+        status,
+        acceptance_tol
+    );
 }
-
 
 static LIS_INT
 lis_egli_replace_shifted_operator(
-        LIS_MATRIX A,
-        LIS_MATRIX B,
-        LIS_SCALAR shift,
-        LIS_SOLVER solver,
-        LIS_PRECON *precon,
-        LIS_MATRIX *S,
-        LIS_MATRIX *Sop)
-{
-        LIS_INT err;
-        LIS_MATRIX trial_operator;
+    LIS_MATRIX A,
+    LIS_MATRIX B,
+    LIS_SCALAR shift,
+    LIS_SOLVER solver,
+    LIS_PRECON* precon,
+    LIS_MATRIX* S,
+    LIS_MATRIX* Sop
+) {
+    LIS_INT err;
+    LIS_MATRIX trial_operator;
 
-        trial_operator = NULL;
+    trial_operator = NULL;
 
-        err = lis_matrix_create_operator(
-                1.0,A,-shift,B,
-                &trial_operator);
-        if( err )
-        {
-                return err;
-        }
+    err = lis_matrix_create_operator(
+        1.0, A, -shift, B,
+        &trial_operator
+    );
+    if(err) {
+        return err;
+    }
 
-        err = lis_esolver_rebuild_precon(
-                trial_operator,
-                solver,
-                precon);
-        if( err )
-        {
-                /*
-                 * The rebuild helper has detached work/preconditioner
-                 * state tied to the previous operator.  Keep solver->A
-                 * valid for cleanup before discarding the failed trial.
-                 */
-                solver->A = *S;
-                lis_matrix_destroy(trial_operator);
-                return err;
-        }
+    err = lis_esolver_rebuild_precon(
+        trial_operator,
+        solver,
+        precon
+    );
+    if(err) {
+        /*
+         * The rebuild helper has detached work/preconditioner
+         * state tied to the previous operator.  Keep solver->A
+         * valid for cleanup before discarding the failed trial.
+         */
+        solver->A = *S;
+        lis_matrix_destroy(trial_operator);
+        return err;
+    }
 
-        if( *Sop )
-        {
-                lis_matrix_destroy(*Sop);
-        }
+    if(*Sop) {
+        lis_matrix_destroy(*Sop);
+    }
 
-        *Sop = trial_operator;
-        *S = trial_operator;
+    *Sop = trial_operator;
+    *S = trial_operator;
 
-        return LIS_SUCCESS;
+    return LIS_SUCCESS;
 }
-
 
 static LIS_INT
 lis_egli_first_solve_with_recovery(
-        LIS_MATRIX A,
-        LIS_MATRIX B,
-        LIS_VECTOR b,
-        LIS_VECTOR x,
-        LIS_SOLVER solver,
-        LIS_PRECON *precon,
-        LIS_MATRIX *S,
-        LIS_MATRIX *Sop,
-        LIS_SCALAR requested_shift,
-        LIS_REAL acceptance_tol,
-        LIS_SCALAR *active_shift)
-{
-        LIS_INT err,status,attempt;
-        LIS_REAL shift_magnitude;
-        LIS_REAL shift_scale;
-        LIS_REAL perturbation_magnitude;
-        LIS_REAL tolerance_factor;
-        LIS_SCALAR perturbation;
-        LIS_SCALAR trial_shift;
+    LIS_MATRIX A,
+    LIS_MATRIX B,
+    LIS_VECTOR b,
+    LIS_VECTOR x,
+    LIS_SOLVER solver,
+    LIS_PRECON* precon,
+    LIS_MATRIX* S,
+    LIS_MATRIX* Sop,
+    LIS_SCALAR requested_shift,
+    LIS_REAL acceptance_tol,
+    LIS_SCALAR* active_shift
+) {
+    LIS_INT err, status, attempt;
+    LIS_REAL shift_magnitude;
+    LIS_REAL shift_scale;
+    LIS_REAL perturbation_magnitude;
+    LIS_REAL tolerance_factor;
+    LIS_SCALAR perturbation;
+    LIS_SCALAR trial_shift;
 
-        *active_shift = requested_shift;
+    *active_shift = requested_shift;
 
-        status =
-                lis_esolver_inner_solve_attempt(
-                        *S,b,x,solver,*precon);
-        if( status==LIS_SUCCESS )
-        {
-                return LIS_SUCCESS;
-        }
+    status =
+        lis_esolver_inner_solve_attempt(
+            *S, b, x, solver, *precon
+        );
+    if(status == LIS_SUCCESS) {
+        return LIS_SUCCESS;
+    }
 
-        if( !lis_esolver_inner_solve_can_retry(A,B,solver,status) )
-        {
-                return status;
-        }
+    if(!lis_esolver_inner_solve_can_retry(A, B, solver, status)) {
+        return status;
+    }
 
-        err = lis_esolver_rebuild_precon(
-                *S,solver,precon);
-        if( err )
-        {
-                return err;
-        }
+    err = lis_esolver_rebuild_precon(
+        *S, solver, precon
+    );
+    if(err) {
+        return err;
+    }
 
-        lis_vector_set_all(0.0,x);
+    lis_vector_set_all(0.0, x);
 
-        status =
-                lis_esolver_inner_solve_attempt(
-                        *S,b,x,solver,*precon);
+    status =
+        lis_esolver_inner_solve_attempt(
+            *S, b, x, solver, *precon
+        );
 
-                status =
-                        lis_esolver_inner_solve_certify(
-                                *S,b,x,solver,
-                                status,
-                                acceptance_tol);
-        if( status==LIS_SUCCESS )
-        {
-                return LIS_SUCCESS;
-        }
+    status =
+        lis_esolver_inner_solve_certify(
+            *S, b, x, solver,
+            status,
+            acceptance_tol
+        );
+    if(status == LIS_SUCCESS) {
+        return LIS_SUCCESS;
+    }
 
-        if( !lis_esolver_inner_solve_can_retry(A,B,solver,status) )
-        {
-                return status;
-        }
+    if(!lis_esolver_inner_solve_can_retry(A, B, solver, status)) {
+        return status;
+    }
 
-        perturbation =
-                lis_esolver_shift_perturbation(
-                        requested_shift);
-        if( perturbation==0.0 )
-        {
-                return status;
-        }
+    perturbation =
+        lis_esolver_shift_perturbation(
+            requested_shift
+        );
+    if(perturbation == 0.0) {
+        return status;
+    }
 
-        /*
-         * The historical sqrt(epsilon)-scaled perturbation is enough
-         * to escape an exact pole at ordinary eigensolver tolerances,
-         * but it can leave the shifted operator too ill-conditioned
-         * for a tighter requested inner-solve tolerance.
-         *
-         * Let
-         *
-         *     base_relative = |delta| / max(|sigma|,1)
-         *
-         * which is approximately sqrt(machine epsilon).  A first-order
-         * solve-error model gives a useful tolerance-aware scale factor:
-         *
-         *     base_relative / acceptance_tol.
-         *
-         * Never make the perturbation smaller than the historical step.
-         * Cap the enlargement at 1000 base steps so recovery remains a
-         * small local shift rather than changing the spectral target.
-         * In real double precision this bounds the relative displacement
-         * to roughly 1.5e-5.
-         */
+    /*
+     * The historical sqrt(epsilon)-scaled perturbation is enough
+     * to escape an exact pole at ordinary eigensolver tolerances,
+     * but it can leave the shifted operator too ill-conditioned
+     * for a tighter requested inner-solve tolerance.
+     *
+     * Let
+     *
+     *     base_relative = |delta| / max(|sigma|,1)
+     *
+     * which is approximately sqrt(machine epsilon).  A first-order
+     * solve-error model gives a useful tolerance-aware scale factor:
+     *
+     *     base_relative / acceptance_tol.
+     *
+     * Never make the perturbation smaller than the historical step.
+     * Cap the enlargement at 1000 base steps so recovery remains a
+     * small local shift rather than changing the spectral target.
+     * In real double precision this bounds the relative displacement
+     * to roughly 1.5e-5.
+     */
 #ifdef _COMPLEX
-        shift_magnitude =
-                cabs(requested_shift);
+    shift_magnitude =
+        cabs(requested_shift);
 
-        perturbation_magnitude =
-                cabs(perturbation);
+    perturbation_magnitude =
+        cabs(perturbation);
 #else
-        shift_magnitude =
-                fabs(requested_shift);
+    shift_magnitude =
+        fabs(requested_shift);
 
-        perturbation_magnitude =
-                fabs(perturbation);
+    perturbation_magnitude =
+        fabs(perturbation);
 #endif
 
-        shift_scale =
-                shift_magnitude>1.0 ?
-                shift_magnitude :
-                1.0;
+    shift_scale =
+        shift_magnitude > 1.0 ?
+            shift_magnitude :
+            1.0;
 
-        tolerance_factor = 1.0;
+    tolerance_factor = 1.0;
 
-        if( isfinite((double)acceptance_tol) &&
-            acceptance_tol>0.0 &&
-            isfinite((double)perturbation_magnitude) &&
-            perturbation_magnitude>0.0 &&
-            isfinite((double)shift_scale) &&
-            shift_scale>0.0 )
-        {
-                tolerance_factor =
-                        (perturbation_magnitude/shift_scale) /
-                        acceptance_tol;
+    if(isfinite((double)acceptance_tol) &&
+       acceptance_tol > 0.0 &&
+       isfinite((double)perturbation_magnitude) &&
+       perturbation_magnitude > 0.0 &&
+       isfinite((double)shift_scale) &&
+       shift_scale > 0.0) {
+        tolerance_factor =
+            (perturbation_magnitude / shift_scale) /
+            acceptance_tol;
 
-                if( tolerance_factor<1.0 )
-                {
-                        tolerance_factor = 1.0;
-                }
-                else if( tolerance_factor>1000.0 )
-                {
-                        tolerance_factor = 1000.0;
-                }
-
-                perturbation *=
-                        tolerance_factor;
+        if(tolerance_factor < 1.0) {
+            tolerance_factor = 1.0;
+        }
+        else if(tolerance_factor > 1000.0) {
+            tolerance_factor = 1000.0;
         }
 
-        for(attempt=0;attempt<2;attempt++)
-        {
-                trial_shift =
-                        attempt==0 ?
-                        requested_shift+perturbation :
-                        requested_shift-perturbation;
+        perturbation *=
+            tolerance_factor;
+    }
 
-                err = lis_egli_replace_shifted_operator(
-                        A,B,trial_shift,
-                        solver,precon,
-                        S,Sop);
-                if( err )
-                {
-                        return err;
-                }
+    for(attempt = 0; attempt < 2; attempt++) {
+        trial_shift =
+            attempt == 0 ?
+                requested_shift + perturbation :
+                requested_shift - perturbation;
 
-                lis_vector_set_all(0.0,x);
-
-                status =
-                        lis_esolver_inner_solve_attempt(
-                                *S,b,x,solver,*precon);
-
-                status =
-                        lis_esolver_inner_solve_certify(
-                                *S,b,x,solver,
-                                status,
-                                acceptance_tol);
-
-                if( status==LIS_SUCCESS )
-                {
-                        *active_shift = trial_shift;
-                        return LIS_SUCCESS;
-                }
-
-                if( !lis_esolver_inner_solve_can_retry(A,B,solver,status) )
-                {
-                        return status;
-                }
+        err = lis_egli_replace_shifted_operator(
+            A, B, trial_shift,
+            solver, precon,
+            S, Sop
+        );
+        if(err) {
+            return err;
         }
 
-        return status;
+        lis_vector_set_all(0.0, x);
+
+        status =
+            lis_esolver_inner_solve_attempt(
+                *S, b, x, solver, *precon
+            );
+
+        status =
+            lis_esolver_inner_solve_certify(
+                *S, b, x, solver,
+                status,
+                acceptance_tol
+            );
+
+        if(status == LIS_SUCCESS) {
+            *active_shift = trial_shift;
+            return LIS_SUCCESS;
+        }
+
+        if(!lis_esolver_inner_solve_can_retry(A, B, solver, status)) {
+            return status;
+        }
+    }
+
+    return status;
 }
-
 
 #undef __FUNC__
 #define __FUNC__ "lis_egli_transformed"
-static LIS_INT lis_egli_transformed(LIS_ESOLVER esolver)
-{
-	LIS_Comm comm;
-	LIS_MATRIX A,B,M,S,Sop;
-	LIS_VECTOR q,r,z,*v,refine_backup;
-	LIS_SOLVER solver;
-	LIS_PRECON precon;
-	LIS_ESOLVER esolver2;
-	LIS_SCALAR *t,*tq,*tr;
-	LIS_SCALAR oshift,ishift,active_shift;
-	LIS_SCALAR alpha,dot,tmp,nu;
-	LIS_SCALAR evalue,evalue0;
-	LIS_SCALAR refine_ritz_evalue,refine_candidate_evalue;
-	LIS_SCALAR refine_num,refine_den;
-	LIS_REAL beta,beta_prev,mag,maxmag;
-	LIS_REAL tol,projerr;
-	LIS_REAL resid,resid0,nrm2;
-	LIS_REAL refine_ritz_resid,refine_candidate_resid;
-	LIS_REAL refine_candidate_norm;
-	LIS_INT transform,ss,nev,output,rval;
-	LIS_INT nigesolver,emaxiter;
-	LIS_INT i,j,k,imax,ic;
-	LIS_INT projiter,iter0;
-	LIS_INT err,inner_err;
-	LIS_INT refine_status,refine_iter,refine_candidate_valid;
-	LIS_INT nsol,precon_type;
-	LIS_INT final_status;
-	char solvername[128],preconname[128],esolvername[128];
-	double time,time0;
+static LIS_INT lis_egli_transformed(LIS_ESOLVER esolver) {
+    LIS_Comm comm;
+    LIS_MATRIX A, B, M, S, Sop;
+    LIS_VECTOR q, r, z, *v, refine_backup;
+    LIS_SOLVER solver;
+    LIS_PRECON precon;
+    LIS_ESOLVER esolver2;
+    LIS_SCALAR *t, *tq, *tr;
+    LIS_SCALAR oshift, ishift, active_shift;
+    LIS_SCALAR alpha, dot, tmp, nu;
+    LIS_SCALAR evalue, evalue0;
+    LIS_SCALAR refine_ritz_evalue, refine_candidate_evalue;
+    LIS_SCALAR refine_num, refine_den;
+    LIS_REAL beta, beta_prev, mag, maxmag;
+    LIS_REAL tol, projerr;
+    LIS_REAL resid, resid0, nrm2;
+    LIS_REAL refine_ritz_resid, refine_candidate_resid;
+    LIS_REAL refine_candidate_norm;
+    LIS_INT transform, ss, nev, output, rval;
+    LIS_INT nigesolver, emaxiter;
+    LIS_INT i, j, k, imax, ic;
+    LIS_INT projiter, iter0;
+    LIS_INT err, inner_err;
+    LIS_INT refine_status, refine_iter, refine_candidate_valid;
+    LIS_INT nsol, precon_type;
+    LIS_INT final_status;
+    char solvername[128], preconname[128], esolvername[128];
+    double time, time0;
 
-	LIS_DEBUG_FUNC_IN;
+    LIS_DEBUG_FUNC_IN;
 
-	comm = LIS_COMM_WORLD;
+    comm = LIS_COMM_WORLD;
 
-	A = esolver->A;
-	B = esolver->B;
+    A = esolver->A;
+    B = esolver->B;
 
-	ss = esolver->options[LIS_EOPTIONS_SUBSPACE];
-        nev = esolver->nev>0 ? esolver->nev : ss;
-	emaxiter = esolver->options[LIS_EOPTIONS_MAXITER];
-	tol = esolver->params[
-		LIS_EPARAMS_RESID-LIS_EOPTIONS_LEN];
+    ss = esolver->options[LIS_EOPTIONS_SUBSPACE];
+    nev = esolver->nev > 0 ? esolver->nev : ss;
+    emaxiter = esolver->options[LIS_EOPTIONS_MAXITER];
+    tol = esolver->params[LIS_EPARAMS_RESID - LIS_EOPTIONS_LEN];
 
-	output = esolver->options[LIS_EOPTIONS_OUTPUT];
-	rval = esolver->options[LIS_EOPTIONS_RVAL];
+    output = esolver->options[LIS_EOPTIONS_OUTPUT];
+    rval = esolver->options[LIS_EOPTIONS_RVAL];
 
-	nigesolver =
-		esolver->options[
-			LIS_EOPTIONS_INNER_GENERALIZED_ESOLVER];
+    nigesolver =
+        esolver->options[LIS_EOPTIONS_INNER_GENERALIZED_ESOLVER];
 
-	transform = esolver->transform;
+    transform = esolver->transform;
 
 #ifdef _COMPLEX
-	oshift =
-		esolver->params[
-			LIS_EPARAMS_SHIFT-LIS_EOPTIONS_LEN] +
-		esolver->params[
-			LIS_EPARAMS_SHIFT_IM-LIS_EOPTIONS_LEN]
-			*_Complex_I;
+    oshift =
+        esolver->params[LIS_EPARAMS_SHIFT - LIS_EOPTIONS_LEN] +
+        esolver->params[LIS_EPARAMS_SHIFT_IM - LIS_EOPTIONS_LEN] * _Complex_I;
 #else
-	oshift =
-		esolver->params[
-			LIS_EPARAMS_SHIFT-LIS_EOPTIONS_LEN];
+    oshift =
+        esolver->params[LIS_EPARAMS_SHIFT - LIS_EOPTIONS_LEN];
 #endif
 
-	ishift = esolver->ishift;
+    ishift = esolver->ishift;
 
-	if( ishift!=0.0 )
-	{
-		oshift = ishift;
-	}
+    if(ishift != 0.0) {
+        oshift = ishift;
+    }
 
-	active_shift = oshift;
+    active_shift = oshift;
 
-	if( ss<1 )
-	{
-		LIS_SETERR1(
-			LIS_ERR_ILL_ARG,
-			"Parameter LIS_EOPTIONS_SUBSPACE is %D "
-			"(Set greater than 0 for transformed Lanczos)\n",
-			ss);
-		return LIS_ERR_ILL_ARG;
-	}
+    if(ss < 1) {
+        LIS_SETERR1(
+            LIS_ERR_ILL_ARG,
+            "Parameter LIS_EOPTIONS_SUBSPACE is %D "
+            "(Set greater than 0 for transformed Lanczos)\n",
+            ss
+        );
+        return LIS_ERR_ILL_ARG;
+    }
 
-	if( nev<1 || nev>ss )
-	{
-	        LIS_SETERR2(
-	                LIS_ERR_ILL_ARG,
-	                "Parameter -nev is %D "
-	                "(Set between 1 and subspace size %D)\n",
-	                nev,
-	                ss);
-	        return LIS_ERR_ILL_ARG;
-	}
+    if(nev < 1 || nev > ss) {
+        LIS_SETERR2(
+            LIS_ERR_ILL_ARG,
+            "Parameter -nev is %D "
+            "(Set between 1 and subspace size %D)\n",
+            nev,
+            ss
+        );
+        return LIS_ERR_ILL_ARG;
+    }
 
-	if( transform==LIS_EIGEN_TRANSFORM_BUCKLING )
-	{
-		M = A;
-	}
-	else
-	{
-		M = B;
-	}
+    if(transform == LIS_EIGEN_TRANSFORM_BUCKLING) {
+        M = A;
+    }
+    else {
+        M = B;
+    }
 
-	S = A;
-	Sop = NULL;
-	solver = NULL;
-	precon = NULL;
-	esolver2 = NULL;
-	refine_backup = NULL;
+    S = A;
+    Sop = NULL;
+    solver = NULL;
+    precon = NULL;
+    esolver2 = NULL;
+    refine_backup = NULL;
 
-	t = NULL;
-	tq = NULL;
-	tr = NULL;
+    t = NULL;
+    tq = NULL;
+    tr = NULL;
 
-	t = (LIS_SCALAR *)lis_malloc(
-		ss*ss*sizeof(LIS_SCALAR),
-		"lis_egli_transformed::t");
+    t = (LIS_SCALAR*)lis_malloc(
+        ss * ss * sizeof(LIS_SCALAR),
+        "lis_egli_transformed::t"
+    );
 
-	tq = (LIS_SCALAR *)lis_malloc(
-		ss*ss*sizeof(LIS_SCALAR),
-		"lis_egli_transformed::tq");
+    tq = (LIS_SCALAR*)lis_malloc(
+        ss * ss * sizeof(LIS_SCALAR),
+        "lis_egli_transformed::tq"
+    );
 
-	tr = (LIS_SCALAR *)lis_malloc(
-		ss*ss*sizeof(LIS_SCALAR),
-		"lis_egli_transformed::tr");
+    tr = (LIS_SCALAR*)lis_malloc(
+        ss * ss * sizeof(LIS_SCALAR),
+        "lis_egli_transformed::tr"
+    );
 
-	if( t==NULL || tq==NULL || tr==NULL )
-	{
-		LIS_SETERR_MEM(ss*ss*sizeof(LIS_SCALAR));
-		err = LIS_ERR_OUT_OF_MEMORY;
-		goto cleanup;
-	}
+    if(t == NULL || tq == NULL || tr == NULL) {
+        LIS_SETERR_MEM(ss * ss * sizeof(LIS_SCALAR));
+        err = LIS_ERR_OUT_OF_MEMORY;
+        goto cleanup;
+    }
 
-	for(i=0;i<ss*ss;i++)
-	{
-		t[i] = 0.0;
-		tq[i] = 0.0;
-		tr[i] = 0.0;
-	}
+    for(i = 0; i < ss * ss; i++) {
+        t[i] = 0.0;
+        tq[i] = 0.0;
+        tr[i] = 0.0;
+    }
 
-	if( oshift!=0.0 )
-	{
-		err = lis_matrix_create_operator(
-			1.0,A,-oshift,B,&Sop);
+    if(oshift != 0.0) {
+        err = lis_matrix_create_operator(
+            1.0, A, -oshift, B, &Sop
+        );
 
-		if( err ) goto cleanup;
+        if(err) goto cleanup;
 
-		S = Sop;
-	}
+        S = Sop;
+    }
 
-	err = lis_solver_create(&solver);
-	if( err ) goto cleanup;
+    err = lis_solver_create(&solver);
+    if(err) goto cleanup;
 
-	lis_solver_set_option("-i bicg -p none",solver);
+    lis_solver_set_option("-i bicg -p none", solver);
 
-	if( esolver->linear_options && esolver->linear_options[0] )
-	{
-		err = lis_solver_set_option(esolver->linear_options,solver);
-		if( err ) goto cleanup;
-	}
+    if(esolver->linear_options && esolver->linear_options[0]) {
+        err = lis_solver_set_option(esolver->linear_options, solver);
+        if(err) goto cleanup;
+    }
 
-	err = lis_solver_set_optionC(solver);
-	if( err ) goto cleanup;
+    err = lis_solver_set_optionC(solver);
+    if(err) goto cleanup;
 
-	lis_solver_get_solver(solver,&nsol);
-	lis_solver_get_precon(solver,&precon_type);
+    lis_solver_get_solver(solver, &nsol);
+    lis_solver_get_precon(solver, &precon_type);
 
-	lis_solver_get_solvername(
-		nsol,solvername);
+    lis_solver_get_solvername(
+        nsol, solvername
+    );
 
-	lis_solver_get_preconname(
-		precon_type,preconname);
+    lis_solver_get_preconname(
+        precon_type, preconname
+    );
 
-	lis_esolver_get_esolvername(
-		nigesolver,esolvername);
+    lis_esolver_get_esolvername(
+        nigesolver, esolvername
+    );
 
-	if( output )
-	{
+    if(output) {
 #ifdef _COMPLEX
-		lis_printf(
-			comm,
-			"shift                 : (%e, %e)\n",
-			(double)creal(oshift),
-			(double)cimag(oshift));
+        lis_printf(
+            comm,
+            "shift                 : (%e, %e)\n",
+            (double)creal(oshift),
+            (double)cimag(oshift)
+        );
 #else
-		lis_printf(
-			comm,
-			"shift                 : %e\n",
-			(double)oshift);
+        lis_printf(
+            comm,
+            "shift                 : %e\n",
+            (double)oshift
+        );
 #endif
 
-		if( transform==
-		    LIS_EIGEN_TRANSFORM_SHIFT_INVERT )
-		{
-			lis_printf(
-				comm,
-				"spectral transform    : shift-invert\n");
-		}
-		else
-		{
-			lis_printf(
-				comm,
-				"spectral transform    : buckling\n");
-		}
+        if(transform ==
+           LIS_EIGEN_TRANSFORM_SHIFT_INVERT) {
+            lis_printf(
+                comm,
+                "spectral transform    : shift-invert\n"
+            );
+        }
+        else {
+            lis_printf(
+                comm,
+                "spectral transform    : buckling\n"
+            );
+        }
 
-		lis_printf(
-			comm,
-			"linear solver         : %s\n",
-			solvername);
+        lis_printf(
+            comm,
+            "linear solver         : %s\n",
+            solvername
+        );
 
-		lis_printf(
-			comm,
-			"preconditioner        : %s\n",
-			preconname);
+        lis_printf(
+            comm,
+            "preconditioner        : %s\n",
+            preconname
+        );
 
-		lis_printf(
-			comm,
-			"size of subspace      : %D\n",
-			ss);
-	}
+        lis_printf(
+            comm,
+            "size of subspace      : %D\n",
+            ss
+        );
+    }
 
-	err = lis_esolver_rebuild_precon(
-		S,solver,&precon);
-	if( err ) goto cleanup;
+    err = lis_esolver_rebuild_precon(
+        S, solver, &precon
+    );
+    if(err) goto cleanup;
 
-	q = esolver->work[0];
-	r = esolver->work[1];
-	z = esolver->work[2];
-	v = &esolver->work[3];
+    q = esolver->work[0];
+    r = esolver->work[1];
+    z = esolver->work[2];
+    v = &esolver->work[3];
 
-	lis_vector_set_all(0.0,v[0]);
-	lis_vector_set_all(1.0,q);
+    lis_vector_set_all(0.0, v[0]);
+    lis_vector_set_all(1.0, q);
 
-	/*
-	 * Normalize the starting vector in the M inner product.
-	 */
-	err = lis_matvec(M,q,r);
-	if( err ) goto cleanup;
+    /*
+     * Normalize the starting vector in the M inner product.
+     */
+    err = lis_matvec(M, q, r);
+    if(err) goto cleanup;
 
-	err = lis_vector_dot(q,r,&dot);
-	if( err ) goto cleanup;
-
-#ifdef _COMPLEX
-	beta = sqrt(cabs(dot));
-#else
-	beta = sqrt(fabs(dot));
-#endif
-
-	if( !isfinite((double)beta) || beta<=0.0 )
-	{
-		LIS_SETERR(
-			LIS_BREAKDOWN,
-			"invalid transformed Lanczos starting norm\n");
-		err = LIS_BREAKDOWN;
-		goto cleanup;
-	}
-
-	lis_vector_copy(q,v[1]);
-	lis_vector_scale(1.0/beta,v[1]);
-
-	beta_prev = 0.0;
-
-	time0 = lis_wtime();
-
-	for(j=1;j<=ss;j++)
-	{
-		/*
-		 * r = M v_j
-		 */
-		err = lis_matvec(M,v[j],r);
-		if( err ) goto cleanup;
-
-		/*
-		 * q = (A-sigma B)^-1 M v_j
-		 *
-		 * Only the first transformed solve may adopt a bounded
-		 * perturbed shift.  Once the Lanczos basis is started, all
-		 * remaining solves use the same transformed operator.
-		 */
-		if( j==1 )
-		{
-			err = lis_egli_first_solve_with_recovery(
-				A,B,r,q,solver,&precon,
-				&S,&Sop,oshift,tol,&active_shift);
-		}
-		else
-		{
-			err = lis_egli_solve_with_retry(
-				S,r,q,solver,&precon,tol);
-		}
-
-		if( err ) goto cleanup;
-
-		esolver->ptime += solver->ptime;
-		esolver->itime += solver->itime;
-		esolver->p_c_time += solver->p_c_time;
-		esolver->p_i_time += solver->p_i_time;
-
-		/*
-		 * alpha_j = <v_j,Tv_j>_M
-		 */
-		err = lis_vector_dot(r,q,&alpha);
-		if( err ) goto cleanup;
-
-		t[(j-1)*ss+(j-1)] = alpha;
-
-		if( j>1 )
-		{
-			lis_vector_axpy(
-				-beta_prev,
-				v[j-1],
-				q);
-		}
-
-		lis_vector_axpy(
-			-alpha,
-			v[j],
-			q);
-
-		/*
-		 * One full M-orthogonalization pass.
-		 */
-		err = lis_matvec(M,q,r);
-		if( err ) goto cleanup;
-
-		for(k=1;k<=j;k++)
-		{
-			err = lis_vector_dot(
-				v[k],r,&dot);
-
-			if( err ) goto cleanup;
-
-			lis_vector_axpy(
-				-dot,
-				v[k],
-				q);
-		}
-
-		if( j==ss )
-		{
-			break;
-		}
-
-		err = lis_matvec(M,q,r);
-		if( err ) goto cleanup;
-
-		err = lis_vector_dot(q,r,&dot);
-		if( err ) goto cleanup;
+    err = lis_vector_dot(q, r, &dot);
+    if(err) goto cleanup;
 
 #ifdef _COMPLEX
-		beta = sqrt(cabs(dot));
+    beta = sqrt(cabs(dot));
 #else
-		beta = sqrt(fabs(dot));
+    beta = sqrt(fabs(dot));
 #endif
 
-		if( !isfinite((double)beta) ||
-		    beta<=tol )
-		{
-			LIS_SETERR(
-				LIS_BREAKDOWN,
-				"transformed Lanczos invariant subspace "
-				"closed before requested subspace size\n");
-			err = LIS_BREAKDOWN;
-			goto cleanup;
-		}
+    if(!isfinite((double)beta) || beta <= 0.0) {
+        LIS_SETERR(
+            LIS_BREAKDOWN,
+            "invalid transformed Lanczos starting norm\n"
+        );
+        err = LIS_BREAKDOWN;
+        goto cleanup;
+    }
 
-		t[(j-1)*ss+j] = (LIS_SCALAR)beta;
-		t[j*ss+j-1] = (LIS_SCALAR)beta;
+    lis_vector_copy(q, v[1]);
+    lis_vector_scale(1.0 / beta, v[1]);
 
-		lis_vector_copy(
-			q,
-			v[j+1]);
+    beta_prev = 0.0;
 
-		lis_vector_scale(
-			1.0/beta,
-			v[j+1]);
+    time0 = lis_wtime();
 
-		beta_prev = beta;
-	}
+    for(j = 1; j <= ss; j++) {
+        /*
+         * r = M v_j
+         */
+        err = lis_matvec(M, v[j], r);
+        if(err) goto cleanup;
 
-	time = lis_wtime()-time0;
+        /*
+         * q = (A-sigma B)^-1 M v_j
+         *
+         * Only the first transformed solve may adopt a bounded
+         * perturbed shift.  Once the Lanczos basis is started, all
+         * remaining solves use the same transformed operator.
+         */
+        if(j == 1) {
+            err = lis_egli_first_solve_with_recovery(
+                A, B, r, q, solver, &precon,
+                &S, &Sop, oshift, tol, &active_shift
+            );
+        }
+        else {
+            err = lis_egli_solve_with_retry(
+                S, r, q, solver, &precon, tol
+            );
+        }
 
-	/*
-	 * Compute the complete eigensystem of the projected
-	 * symmetric tridiagonal matrix.
-	 */
-	for(i=0;i<ss*ss;i++)
-	{
-		tq[i] = t[i];
-	}
+        if(err) goto cleanup;
 
-	err = lis_eigen_projected_solve(
-		ss,
-		tq,
-		esolver->evalue,
-		tr,
-		&projiter,
-		&projerr);
+        esolver->ptime += solver->ptime;
+        esolver->itime += solver->itime;
+        esolver->p_c_time += solver->p_c_time;
+        esolver->p_i_time += solver->p_i_time;
 
-	if( err ) goto cleanup;
+        /*
+         * alpha_j = <v_j,Tv_j>_M
+         */
+        err = lis_vector_dot(r, q, &alpha);
+        if(err) goto cleanup;
 
-	/*
-	 * Sort transformed eigenpairs by decreasing |nu|.
-	 */
-	for(i=0;i<ss-1;i++)
-	{
-		imax = i;
+        t[(j - 1) * ss + (j - 1)] = alpha;
+
+        if(j > 1) {
+            lis_vector_axpy(
+                -beta_prev,
+                v[j - 1],
+                q
+            );
+        }
+
+        lis_vector_axpy(
+            -alpha,
+            v[j],
+            q
+        );
+
+        /*
+         * One full M-orthogonalization pass.
+         */
+        err = lis_matvec(M, q, r);
+        if(err) goto cleanup;
+
+        for(k = 1; k <= j; k++) {
+            err = lis_vector_dot(
+                v[k], r, &dot
+            );
+
+            if(err) goto cleanup;
+
+            lis_vector_axpy(
+                -dot,
+                v[k],
+                q
+            );
+        }
+
+        if(j == ss) {
+            break;
+        }
+
+        err = lis_matvec(M, q, r);
+        if(err) goto cleanup;
+
+        err = lis_vector_dot(q, r, &dot);
+        if(err) goto cleanup;
 
 #ifdef _COMPLEX
-		maxmag = cabs(esolver->evalue[i]);
+        beta = sqrt(cabs(dot));
 #else
-		maxmag = fabs(esolver->evalue[i]);
+        beta = sqrt(fabs(dot));
 #endif
 
-		for(j=i+1;j<ss;j++)
-		{
+        if(!isfinite((double)beta) ||
+           beta <= tol) {
+            LIS_SETERR(
+                LIS_BREAKDOWN,
+                "transformed Lanczos invariant subspace "
+                "closed before requested subspace size\n"
+            );
+            err = LIS_BREAKDOWN;
+            goto cleanup;
+        }
+
+        t[(j - 1) * ss + j] = (LIS_SCALAR)beta;
+        t[j * ss + j - 1] = (LIS_SCALAR)beta;
+
+        lis_vector_copy(
+            q,
+            v[j + 1]
+        );
+
+        lis_vector_scale(
+            1.0 / beta,
+            v[j + 1]
+        );
+
+        beta_prev = beta;
+    }
+
+    time = lis_wtime() - time0;
+
+    /*
+     * Compute the complete eigensystem of the projected
+     * symmetric tridiagonal matrix.
+     */
+    for(i = 0; i < ss * ss; i++) {
+        tq[i] = t[i];
+    }
+
+    err = lis_eigen_projected_solve(
+        ss,
+        tq,
+        esolver->evalue,
+        tr,
+        &projiter,
+        &projerr
+    );
+
+    if(err) goto cleanup;
+
+    /*
+     * Sort transformed eigenpairs by decreasing |nu|.
+     */
+    for(i = 0; i < ss - 1; i++) {
+        imax = i;
+
 #ifdef _COMPLEX
-			mag = cabs(esolver->evalue[j]);
+        maxmag = cabs(esolver->evalue[i]);
 #else
-			mag = fabs(esolver->evalue[j]);
+        maxmag = fabs(esolver->evalue[i]);
 #endif
 
-			if( mag>maxmag )
-			{
-				maxmag = mag;
-				imax = j;
-			}
-		}
-
-		if( imax!=i )
-		{
-			tmp = esolver->evalue[i];
-			esolver->evalue[i] =
-				esolver->evalue[imax];
-			esolver->evalue[imax] = tmp;
-
-			for(k=0;k<ss;k++)
-			{
-				tmp = tr[k*ss+i];
-				tr[k*ss+i] =
-					tr[k*ss+imax];
-				tr[k*ss+imax] = tmp;
-			}
-		}
-	}
-
-	/*
-	 * Map nu to the original generalized eigenvalue lambda.
-	 */
-	for(i=0;i<ss;i++)
-	{
-		nu = esolver->evalue[i];
-
-		if( transform==
-		    LIS_EIGEN_TRANSFORM_SHIFT_INVERT )
-		{
+        for(j = i + 1; j < ss; j++) {
 #ifdef _COMPLEX
-			mag = cabs(nu);
+            mag = cabs(esolver->evalue[j]);
 #else
-			mag = fabs(nu);
+            mag = fabs(esolver->evalue[j]);
 #endif
 
-			if( mag<=1.0e-30 )
-			{
-				LIS_SETERR(
-					LIS_BREAKDOWN,
-					"zero shift-invert Ritz value\n");
-				err = LIS_BREAKDOWN;
-				goto cleanup;
-			}
+            if(mag > maxmag) {
+                maxmag = mag;
+                imax = j;
+            }
+        }
 
-			esolver->evalue[i] =
-				active_shift+1.0/nu;
-		}
-		else
-		{
+        if(imax != i) {
+            tmp = esolver->evalue[i];
+            esolver->evalue[i] =
+                esolver->evalue[imax];
+            esolver->evalue[imax] = tmp;
+
+            for(k = 0; k < ss; k++) {
+                tmp = tr[k * ss + i];
+                tr[k * ss + i] =
+                    tr[k * ss + imax];
+                tr[k * ss + imax] = tmp;
+            }
+        }
+    }
+
+    /*
+     * Map nu to the original generalized eigenvalue lambda.
+     */
+    for(i = 0; i < ss; i++) {
+        nu = esolver->evalue[i];
+
+        if(transform ==
+           LIS_EIGEN_TRANSFORM_SHIFT_INVERT) {
 #ifdef _COMPLEX
-			mag = cabs(nu-1.0);
+            mag = cabs(nu);
 #else
-			mag = fabs(nu-1.0);
+            mag = fabs(nu);
 #endif
 
-			if( mag<=1.0e-30 )
-			{
-				LIS_SETERR(
-					LIS_BREAKDOWN,
-					"buckling Ritz value is too close to one\n");
-				err = LIS_BREAKDOWN;
-				goto cleanup;
-			}
+            if(mag <= 1.0e-30) {
+                LIS_SETERR(
+                    LIS_BREAKDOWN,
+                    "zero shift-invert Ritz value\n"
+                );
+                err = LIS_BREAKDOWN;
+                goto cleanup;
+            }
 
-			esolver->evalue[i] =
-				active_shift*nu/(nu-1.0);
-		}
-
-		esolver->iter[i] = ss;
-		esolver->resid[i] = 0.0;
-	}
-
-	if( output )
-	{
-		lis_printf(
-			comm,
-			"projected eigensolver iterations : %D\n",
-			projiter);
-
-		lis_printf(
-			comm,
-			"projected eigensolver error      : %e\n\n",
-			(double)projerr);
-
-		lis_printf(
-			comm,
-			"transformed Lanczos Ritz values:\n\n");
-
-		for(i=0;i<ss;i++)
-		{
+            esolver->evalue[i] =
+                active_shift + 1.0 / nu;
+        }
+        else {
 #ifdef _COMPLEX
-			lis_printf(
-				comm,
-				"Generalized Lanczos: mode number = %D, "
-				"eigenvalue = (%e, %e)\n",
-				i,
-				(double)creal(esolver->evalue[i]),
-				(double)cimag(esolver->evalue[i]));
+            mag = cabs(nu - 1.0);
 #else
-			lis_printf(
-				comm,
-				"Generalized Lanczos: mode number = %D, "
-				"eigenvalue = %e\n",
-				i,
-				(double)esolver->evalue[i]);
+            mag = fabs(nu - 1.0);
 #endif
-		}
 
-		lis_printf(
-			comm,
-			"Generalized Lanczos: elapsed time = %e sec.\n\n",
-			time);
-	}
+            if(mag <= 1.0e-30) {
+                LIS_SETERR(
+                    LIS_BREAKDOWN,
+                    "buckling Ritz value is too close to one\n"
+                );
+                err = LIS_BREAKDOWN;
+                goto cleanup;
+            }
 
-	/*
-	 * -rval keeps the established GLI behaviour: return the
-	 * Ritz values without constructing eigenvectors.
-	 */
-	if( rval )
-	{
-		esolver->retcode = LIS_SUCCESS;
-		err = LIS_SUCCESS;
-		goto cleanup;
-	}
+            esolver->evalue[i] =
+                active_shift * nu / (nu - 1.0);
+        }
 
-	/*
-	 * Build physical Ritz vectors:
-	 *
-	 *     x_i = V y_i
-	 *
-	 * where columns of tr are projected eigenvectors.
-	 */
-	final_status = LIS_SUCCESS;
-	evalue0 = 0.0;
-	iter0 = ss;
-	resid0 = 0.0;
+        esolver->iter[i] = ss;
+        esolver->resid[i] = 0.0;
+    }
 
-	err = lis_esolver_create(&esolver2);
-	if( err ) goto cleanup;
+    if(output) {
+        lis_printf(
+            comm,
+            "projected eigensolver iterations : %D\n",
+            projiter
+        );
 
-			if( esolver->refine_linear_options &&
-			    esolver->refine_linear_options[0] )
-			{
-				err = lis_esolver_set_linear_options(
-					esolver->refine_linear_options,
-					esolver2);
-				if( err ) goto cleanup;
-			}
-			else if( esolver->linear_options &&
-			         esolver->linear_options[0] )
-			{
-				err = lis_esolver_set_linear_options(
-					esolver->linear_options,
-					esolver2);
-				if( err ) goto cleanup;
-			}
-	if( err ) goto cleanup;
+        lis_printf(
+            comm,
+            "projected eigensolver error      : %e\n\n",
+            (double)projerr
+        );
 
-	err = lis_vector_duplicate(
-		A,
-		&refine_backup);
-	if( err ) goto cleanup;
+        lis_printf(
+            comm,
+            "transformed Lanczos Ritz values:\n\n"
+        );
 
+        for(i = 0; i < ss; i++) {
+#ifdef _COMPLEX
+            lis_printf(
+                comm,
+                "Generalized Lanczos: mode number = %D, "
+                "eigenvalue = (%e, %e)\n",
+                i,
+                (double)creal(esolver->evalue[i]),
+                (double)cimag(esolver->evalue[i])
+            );
+#else
+            lis_printf(
+                comm,
+                "Generalized Lanczos: mode number = %D, "
+                "eigenvalue = %e\n",
+                i,
+                (double)esolver->evalue[i]
+            );
+#endif
+        }
 
-	esolver2->options[LIS_EOPTIONS_ESOLVER] =
-		nigesolver;
+        lis_printf(
+            comm,
+            "Generalized Lanczos: elapsed time = %e sec.\n\n",
+            time
+        );
+    }
 
-	esolver2->options[LIS_EOPTIONS_SUBSPACE] =
-		1;
+    /*
+     * -rval keeps the established GLI behaviour: return the
+     * Ritz values without constructing eigenvectors.
+     */
+    if(rval) {
+        esolver->retcode = LIS_SUCCESS;
+        err = LIS_SUCCESS;
+        goto cleanup;
+    }
 
-	esolver2->options[LIS_EOPTIONS_MAXITER] =
-		emaxiter;
+    /*
+     * Build physical Ritz vectors:
+     *
+     *     x_i = V y_i
+     *
+     * where columns of tr are projected eigenvectors.
+     */
+    final_status = LIS_SUCCESS;
+    evalue0 = 0.0;
+    iter0 = ss;
+    resid0 = 0.0;
 
-	esolver2->options[LIS_EOPTIONS_OUTPUT] =
-		esolver->options[LIS_EOPTIONS_OUTPUT];
+    err = lis_esolver_create(&esolver2);
+    if(err) goto cleanup;
 
-	esolver2->options[LIS_EOPTIONS_INITGUESS_ONES] =
-		0;
+    if(esolver->refine_linear_options &&
+       esolver->refine_linear_options[0]) {
+        err = lis_esolver_set_linear_options(
+            esolver->refine_linear_options,
+            esolver2
+        );
+        if(err) goto cleanup;
+    }
+    else if(esolver->linear_options && esolver->linear_options[0]) {
+        err = lis_esolver_set_linear_options(
+            esolver->linear_options,
+            esolver2
+        );
+        if(err) goto cleanup;
+    }
+    if(err) goto cleanup;
 
-	esolver2->params[
-		LIS_EPARAMS_RESID-LIS_EOPTIONS_LEN] =
-		tol;
+    err = lis_vector_duplicate(
+        A,
+        &refine_backup
+    );
+    if(err) goto cleanup;
 
-	esolver2->transform =
-		LIS_EIGEN_TRANSFORM_AUTO;
+    esolver2->options[LIS_EOPTIONS_ESOLVER] =
+        nigesolver;
 
-	if( output )
-	{
-		lis_printf(
-			comm,
-			"inner eigensolver     : %s\n\n",
-			esolvername);
-	}
+    esolver2->options[LIS_EOPTIONS_SUBSPACE] =
+        1;
 
-	for(i=0;i<nev;i++)
-	{
-		err = lis_vector_duplicate(
-			A,
-			&esolver->evector[i]);
+    esolver2->options[LIS_EOPTIONS_MAXITER] =
+        emaxiter;
 
-		if( err ) goto cleanup;
+    esolver2->options[LIS_EOPTIONS_OUTPUT] =
+        esolver->options[LIS_EOPTIONS_OUTPUT];
 
-		err = lis_eigen_ritz_reconstruct(
-			ss,
-			&v[1],
-			1,
-			&tr[i],
-			ss,
-			&esolver->evector[i]);
+    esolver2->options[LIS_EOPTIONS_INITGUESS_ONES] =
+        0;
 
-		if( err ) goto cleanup;
+    esolver2->params[LIS_EPARAMS_RESID - LIS_EOPTIONS_LEN] =
+        tol;
 
-		err = lis_vector_nrm2(
-			esolver->evector[i],
-			&nrm2);
+    esolver2->transform =
+        LIS_EIGEN_TRANSFORM_AUTO;
 
-		if( err ) goto cleanup;
+    if(output) {
+        lis_printf(
+            comm,
+            "inner eigensolver     : %s\n\n",
+            esolvername
+        );
+    }
 
-		if( !isfinite((double)nrm2) ||
-		    nrm2<=0.0 )
-		{
-			LIS_SETERR(
-				LIS_BREAKDOWN,
-				"invalid transformed generalized Lanczos Ritz vector norm\n");
-			err = LIS_BREAKDOWN;
-			goto cleanup;
-		}
+    for(i = 0; i < nev; i++) {
+        err = lis_vector_duplicate(
+            A,
+            &esolver->evector[i]
+        );
 
-		lis_vector_scale(
-			1.0/nrm2,
-			esolver->evector[i]);
+        if(err) goto cleanup;
 
-		err = lis_esolver_generalized_residual(
-			A,
-			B,
-			esolver->evector[i],
-			esolver->evalue[i],
-			q,
-			r,
-			z,
-			&resid);
+        err = lis_eigen_ritz_reconstruct(
+            ss,
+            &v[1],
+            1,
+            &tr[i],
+            ss,
+            &esolver->evector[i]
+        );
 
-		if( err ) goto cleanup;
+        if(err) goto cleanup;
 
+        err = lis_vector_nrm2(
+            esolver->evector[i],
+            &nrm2
+        );
 
-		/*
-		 * Refine only when the physical generalized residual
-		 * is not already converged.
-		 */
-if( resid>tol )
-		{
-			esolver2->ishift =
-				esolver->evalue[i];
+        if(err) goto cleanup;
 
-			/*
-			 * Keep the inner inverse-iteration system away from the
-			 * nearly singular Ritz pole.  Use one percent of the
-			 * nearest distinct Ritz-value spacing and move toward
-			 * the original spectral target.
-			 */
+        if(!isfinite((double)nrm2) ||
+           nrm2 <= 0.0) {
+            LIS_SETERR(
+                LIS_BREAKDOWN,
+                "invalid transformed generalized Lanczos Ritz vector norm\n"
+            );
+            err = LIS_BREAKDOWN;
+            goto cleanup;
+        }
+
+        lis_vector_scale(
+            1.0 / nrm2,
+            esolver->evector[i]
+        );
+
+        err = lis_esolver_generalized_residual(
+            A,
+            B,
+            esolver->evector[i],
+            esolver->evalue[i],
+            q,
+            r,
+            z,
+            &resid
+        );
+
+        if(err) goto cleanup;
+
+        /*
+         * Refine only when the physical generalized residual
+         * is not already converged.
+         */
+        if(resid > tol) {
+            esolver2->ishift =
+                esolver->evalue[i];
+
+            /*
+             * Keep the inner inverse-iteration system away from the
+             * nearly singular Ritz pole.  Use one percent of the
+             * nearest distinct Ritz-value spacing and move toward
+             * the original spectral target.
+             */
 #ifndef _COMPLEX
-			{
-			        LIS_REAL gap;
-			        LIS_REAL d;
-			        LIS_REAL delta;
-			        LIS_INT jj;
+            {
+                LIS_REAL gap;
+                LIS_REAL d;
+                LIS_REAL delta;
+                LIS_INT jj;
 
-			        gap = 0.0;
+                gap = 0.0;
 
-			        for(jj=0;jj<ss;jj++)
-			        {
-			                if( jj==i )
-			                        continue;
+                for(jj = 0; jj < ss; jj++) {
+                    if(jj == i)
+                        continue;
 
-			                d = fabs(
-			                        (double)(
-			                                esolver->evalue[jj] -
-			                                esolver->evalue[i]));
+                    d = fabs(
+                        (double)(esolver->evalue[jj] -
+                                 esolver->evalue[i])
+                    );
 
-			                if( d>0.0 &&
-			                    (gap==0.0 || d<gap) )
-			                {
-			                        gap = d;
-			                }
-			        }
+                    if(d > 0.0 &&
+                       (gap == 0.0 || d < gap)) {
+                        gap = d;
+                    }
+                }
 
-			        if( gap>0.0 )
-			        {
-			                delta = esolver->refine_gap_fraction*gap;
+                if(gap > 0.0) {
+                    delta = esolver->refine_gap_fraction * gap;
 
-			                if( oshift<esolver->evalue[i] )
-			                        delta = -delta;
+                    if(oshift < esolver->evalue[i])
+                        delta = -delta;
 
-			                esolver2->ishift +=
-			                        (LIS_SCALAR)delta;
-			        }
-			}
+                    esolver2->ishift +=
+                        (LIS_SCALAR)delta;
+                }
+            }
 #endif
 
+            /*
+             * Transactional refinement:
+             * lis_gesolve() wrapper return is not the eigensolver status.
+             * Read esolver2->retcode and commit only a physically
+             * certified refined pair.
+             */
+            refine_ritz_evalue = esolver->evalue[i];
+            refine_ritz_resid = resid;
+            refine_candidate_evalue = refine_ritz_evalue;
+            refine_candidate_resid = refine_ritz_resid;
+            refine_candidate_valid = LIS_FALSE;
+            refine_status = LIS_SUCCESS;
+            refine_iter = 0;
 
-			/*
-			 * Transactional refinement:
-			 * lis_gesolve() wrapper return is not the eigensolver status.
-			 * Read esolver2->retcode and commit only a physically
-			 * certified refined pair.
-			 */
-			refine_ritz_evalue = esolver->evalue[i];
-			refine_ritz_resid = resid;
-			refine_candidate_evalue = refine_ritz_evalue;
-			refine_candidate_resid = refine_ritz_resid;
-			refine_candidate_valid = LIS_FALSE;
-			refine_status = LIS_SUCCESS;
-			refine_iter = 0;
+            err = lis_vector_copy(
+                esolver->evector[i],
+                refine_backup
+            );
+            if(err) goto cleanup;
 
-			err = lis_vector_copy(
-				esolver->evector[i],
-				refine_backup);
-			if( err ) goto cleanup;
+            evalue = refine_ritz_evalue;
 
-			evalue = refine_ritz_evalue;
+            inner_err = lis_gesolve(
+                A,
+                B,
+                esolver->evector[i],
+                &evalue,
+                esolver2
+            );
 
-			inner_err = lis_gesolve(
-				A,
-				B,
-				esolver->evector[i],
-				&evalue,
-				esolver2);
+            if(inner_err != LIS_SUCCESS) {
+                err = inner_err;
+                goto cleanup;
+            }
 
-			if( inner_err!=LIS_SUCCESS )
-			{
-				err = inner_err;
-				goto cleanup;
-			}
+            refine_status = esolver2->retcode;
+            if(lis_callback_scope_status()) {
+                err = lis_callback_scope_status();
+                goto cleanup;
+            }
 
-			refine_status = esolver2->retcode;
-                        if(lis_callback_scope_status())
-                        {
-                                err=lis_callback_scope_status();
-                                goto cleanup;
+            if((refine_status == LIS_SUCCESS ||
+                refine_status == LIS_MAXITER) &&
+               esolver2->iter != NULL &&
+               esolver2->iter[0] >= 0) {
+                refine_iter = esolver2->iter[0];
+            }
+
+            if(refine_status != LIS_SUCCESS &&
+               refine_status != LIS_MAXITER &&
+               refine_status != LIS_BREAKDOWN) {
+                err = refine_status;
+                goto cleanup;
+            }
+
+            if(refine_status == LIS_SUCCESS) {
+                refine_candidate_evalue = evalue;
+                refine_candidate_valid = LIS_TRUE;
+            }
+            else {
+                err = lis_vector_nrm2(
+                    esolver->evector[i],
+                    &refine_candidate_norm
+                );
+                if(err) goto cleanup;
+
+                if(isfinite((double)refine_candidate_norm) &&
+                   refine_candidate_norm > 0.0) {
+                    err = lis_vector_scale(
+                        1.0 / refine_candidate_norm,
+                        esolver->evector[i]
+                    );
+                    if(err) goto cleanup;
+
+                    err = lis_matvec(A, esolver->evector[i], q);
+                    if(err) goto cleanup;
+
+                    err = lis_matvec(B, esolver->evector[i], r);
+                    if(err) goto cleanup;
+
+                    err = lis_vector_dot(r, q, &refine_num);
+                    if(err) goto cleanup;
+
+                    err = lis_vector_dot(r, r, &refine_den);
+                    if(err) goto cleanup;
+
+                    if(lis_esolver_is_valid_denominator(refine_den)) {
+                        refine_candidate_evalue = refine_num / refine_den;
+                        if(lis_esolver_is_finite_scalar(refine_candidate_evalue)) {
+                            refine_candidate_valid = LIS_TRUE;
                         }
+                    }
+                }
+            }
 
-			if( (refine_status==LIS_SUCCESS ||
-			     refine_status==LIS_MAXITER) &&
-			    esolver2->iter!=NULL &&
-			    esolver2->iter[0]>=0 )
-			{
-				refine_iter = esolver2->iter[0];
-			}
+            if(refine_candidate_valid) {
+                err = lis_esolver_generalized_residual(
+                    A, B,
+                    esolver->evector[i],
+                    refine_candidate_evalue,
+                    q, r, z,
+                    &refine_candidate_resid
+                );
+                if(err) goto cleanup;
+            }
 
-			if( refine_status!=LIS_SUCCESS &&
-			    refine_status!=LIS_MAXITER &&
-			    refine_status!=LIS_BREAKDOWN )
-			{
-				err = refine_status;
-				goto cleanup;
-			}
+            if(refine_candidate_valid &&
+               refine_candidate_resid <= tol) {
+                esolver->evalue[i] = refine_candidate_evalue;
+                esolver->iter[i] = refine_iter;
+                resid = refine_candidate_resid;
+            }
+            else {
+                err = lis_vector_copy(
+                    refine_backup,
+                    esolver->evector[i]
+                );
+                if(err) goto cleanup;
 
-			if( refine_status==LIS_SUCCESS )
-			{
-				refine_candidate_evalue = evalue;
-				refine_candidate_valid = LIS_TRUE;
-			}
-			else
-			{
-				err = lis_vector_nrm2(
-					esolver->evector[i],
-					&refine_candidate_norm);
-				if( err ) goto cleanup;
+                esolver->evalue[i] = refine_ritz_evalue;
+                esolver->iter[i] = ss;
+                resid = refine_ritz_resid;
+                final_status = LIS_MAXITER;
+            }
+            if(i == 0) {
+                esolver->ptime += esolver2->ptime;
+                esolver->itime += esolver2->itime;
+                esolver->p_c_time += esolver2->p_c_time;
+                esolver->p_i_time += esolver2->p_i_time;
 
-				if( isfinite((double)refine_candidate_norm) &&
-				    refine_candidate_norm>0.0 )
-				{
-					err = lis_vector_scale(
-						1.0/refine_candidate_norm,
-						esolver->evector[i]);
-					if( err ) goto cleanup;
+                if(output & LIS_EPRINT_MEM) {
+                    for(ic = 0; ic < refine_iter + 1; ic++) {
+                        esolver->rhistory[ic] = esolver2->rhistory[ic];
+                    }
+                }
+            }
 
-					err = lis_matvec(A,esolver->evector[i],q);
-					if( err ) goto cleanup;
+            lis_esolver_work_destroy(esolver2);
+        }
+        esolver->resid[i] = resid;
 
-					err = lis_matvec(B,esolver->evector[i],r);
-					if( err ) goto cleanup;
+        if(resid > tol) {
+            final_status = LIS_MAXITER;
+        }
 
-					err = lis_vector_dot(r,q,&refine_num);
-					if( err ) goto cleanup;
-
-					err = lis_vector_dot(r,r,&refine_den);
-					if( err ) goto cleanup;
-
-					if( lis_esolver_is_valid_denominator(refine_den) )
-					{
-						refine_candidate_evalue = refine_num/refine_den;
-						if( lis_esolver_is_finite_scalar(refine_candidate_evalue) )
-						{
-							refine_candidate_valid = LIS_TRUE;
-						}
-					}
-				}
-			}
-
-			if( refine_candidate_valid )
-			{
-				err = lis_esolver_generalized_residual(
-					A,B,
-					esolver->evector[i],
-					refine_candidate_evalue,
-					q,r,z,
-					&refine_candidate_resid);
-				if( err ) goto cleanup;
-			}
-
-			if( refine_candidate_valid &&
-			    refine_candidate_resid<=tol )
-			{
-				esolver->evalue[i] = refine_candidate_evalue;
-				esolver->iter[i] = refine_iter;
-				resid = refine_candidate_resid;
-			}
-			else
-			{
-				err = lis_vector_copy(
-					refine_backup,
-					esolver->evector[i]);
-				if( err ) goto cleanup;
-
-				esolver->evalue[i] = refine_ritz_evalue;
-				esolver->iter[i] = ss;
-				resid = refine_ritz_resid;
-				final_status = LIS_MAXITER;
-			}
-if( i==0 )
-			{
-				esolver->ptime += esolver2->ptime;
-				esolver->itime += esolver2->itime;
-				esolver->p_c_time += esolver2->p_c_time;
-				esolver->p_i_time += esolver2->p_i_time;
-
-				if( output & LIS_EPRINT_MEM )
-				{
-					for(ic=0;ic<refine_iter+1;ic++)
-					{
-						esolver->rhistory[ic] = esolver2->rhistory[ic];
-					}
-				}
-			}
-
-			lis_esolver_work_destroy(esolver2);
-		}
-esolver->resid[i] = resid;
-
-		if( resid>tol )
-		{
-			final_status = LIS_MAXITER;
-		}
-
-		if( output )
-		{
-			lis_printf(
-				comm,
-				"Generalized Lanczos: mode number          = %D\n",
-				i);
+        if(output) {
+            lis_printf(
+                comm,
+                "Generalized Lanczos: mode number          = %D\n",
+                i
+            );
 
 #ifdef _COMPLEX
-			lis_printf(
-				comm,
-				"Generalized Lanczos: eigenvalue           = (%e, %e)\n",
-				(double)creal(esolver->evalue[i]),
-				(double)cimag(esolver->evalue[i]));
+            lis_printf(
+                comm,
+                "Generalized Lanczos: eigenvalue           = (%e, %e)\n",
+                (double)creal(esolver->evalue[i]),
+                (double)cimag(esolver->evalue[i])
+            );
 #else
-			lis_printf(
-				comm,
-				"Generalized Lanczos: eigenvalue           = %e\n",
-				(double)esolver->evalue[i]);
+            lis_printf(
+                comm,
+                "Generalized Lanczos: eigenvalue           = %e\n",
+                (double)esolver->evalue[i]
+            );
 #endif
 
-			lis_printf(
-				comm,
-				"Generalized Lanczos: true residual        = %e\n\n",
-				(double)esolver->resid[i]);
-		}
+            lis_printf(
+                comm,
+                "Generalized Lanczos: true residual        = %e\n\n",
+                (double)esolver->resid[i]
+            );
+        }
 
-		if( i==0 )
-		{
-			evalue0 = esolver->evalue[0];
-			iter0 = esolver->iter[0];
-			resid0 = esolver->resid[0];
-		}
-	}
+        if(i == 0) {
+            evalue0 = esolver->evalue[0];
+            iter0 = esolver->iter[0];
+            resid0 = esolver->resid[0];
+        }
+    }
 
-	esolver->evalue[0] = evalue0;
-	esolver->iter[0] = iter0;
-	esolver->resid[0] = resid0;
+    esolver->evalue[0] = evalue0;
+    esolver->iter[0] = iter0;
+    esolver->resid[0] = resid0;
 
-	lis_vector_copy(
-		esolver->evector[0],
-		esolver->x);
+    lis_vector_copy(
+        esolver->evector[0],
+        esolver->x
+    );
 
-	esolver->time = time;
-esolver->retcode = final_status;
+    esolver->time = time;
+    esolver->retcode = final_status;
 
-	err = final_status;
+    err = final_status;
 
 cleanup:
 
-	if( err!=LIS_SUCCESS )
-	{
-		esolver->retcode = err;
-	}
+    if(err != LIS_SUCCESS) {
+        esolver->retcode = err;
+    }
 
-	if( esolver2 )
-	{
-		lis_esolver_destroy(esolver2);
-	}
+    if(esolver2) {
+        lis_esolver_destroy(esolver2);
+    }
 
-	if( refine_backup )
-	{
-		lis_vector_destroy(refine_backup);
-		refine_backup = NULL;
-	}
+    if(refine_backup) {
+        lis_vector_destroy(refine_backup);
+        refine_backup = NULL;
+    }
 
-	if( precon )
-	{
-		lis_precon_destroy(precon);
-	}
+    if(precon) {
+        lis_precon_destroy(precon);
+    }
 
-	if( solver )
-	{
-		lis_solver_destroy(solver);
-	}
+    if(solver) {
+        lis_solver_destroy(solver);
+    }
 
-	if( Sop )
-	{
-		lis_matrix_destroy(Sop);
-	}
+    if(Sop) {
+        lis_matrix_destroy(Sop);
+    }
 
-	if( t ) lis_free(t);
-	if( tq ) lis_free(tq);
-	if( tr ) lis_free(tr);
+    if(t) lis_free(t);
+    if(tq) lis_free(tq);
+    if(tr) lis_free(tr);
 
-	LIS_DEBUG_FUNC_OUT;
-	return err;
+    LIS_DEBUG_FUNC_OUT;
+    return err;
 }
-
 
 /*
  * Generalized Block Lanczos dispatch boundary.
@@ -4448,39 +4309,39 @@ lis_egli_block_initial_basis(
     LIS_VECTOR dual_basis[],
     LIS_VECTOR candidate[],
     LIS_VECTOR dual_candidate[],
-    LIS_INT *active_rank)
-{
+    LIS_INT* active_rank
+) {
     LIS_INT err;
     LIS_INT block_size;
     LIS_REAL rank_tol;
-    LIS_SCALAR *gram;
-    LIS_SCALAR *eval;
-    LIS_SCALAR *evec;
-    LIS_SCALAR *transform;
+    LIS_SCALAR* gram;
+    LIS_SCALAR* eval;
+    LIS_SCALAR* evec;
+    LIS_SCALAR* transform;
 
-    if( esolver==NULL ||
-        esolver->B==NULL ||
-        nominal_rank<1 ||
-        basis==NULL ||
-        dual_basis==NULL ||
-        candidate==NULL ||
-        dual_candidate==NULL ||
-        active_rank==NULL )
-    {
+    if(esolver == NULL ||
+       esolver->B == NULL ||
+       nominal_rank < 1 ||
+       basis == NULL ||
+       dual_basis == NULL ||
+       candidate == NULL ||
+       dual_candidate == NULL ||
+       active_rank == NULL) {
         LIS_SETERR(
             LIS_ERR_ILL_ARG,
-            "invalid generalized Block Lanczos initial-basis arguments\n");
+            "invalid generalized Block Lanczos initial-basis arguments\n"
+        );
         return LIS_ERR_ILL_ARG;
     }
 
     block_size = esolver->block_size;
 
-    if( block_size<1 ||
-        nominal_rank>block_size )
-    {
+    if(block_size < 1 ||
+       nominal_rank > block_size) {
         LIS_SETERR(
             LIS_ERR_ILL_ARG,
-            "invalid generalized Block Lanczos initial rank\n");
+            "invalid generalized Block Lanczos initial rank\n"
+        );
         return LIS_ERR_ILL_ARG;
     }
 
@@ -4493,34 +4354,38 @@ lis_egli_block_initial_basis(
     evec = NULL;
     transform = NULL;
 
-    gram = (LIS_SCALAR *)lis_malloc(
-        block_size*block_size*sizeof(LIS_SCALAR),
-        "lis_egli_block_initial_basis::gram");
+    gram = (LIS_SCALAR*)lis_malloc(
+        block_size * block_size * sizeof(LIS_SCALAR),
+        "lis_egli_block_initial_basis::gram"
+    );
 
-    eval = (LIS_SCALAR *)lis_malloc(
-        block_size*sizeof(LIS_SCALAR),
-        "lis_egli_block_initial_basis::eval");
+    eval = (LIS_SCALAR*)lis_malloc(
+        block_size * sizeof(LIS_SCALAR),
+        "lis_egli_block_initial_basis::eval"
+    );
 
-    evec = (LIS_SCALAR *)lis_malloc(
-        block_size*block_size*sizeof(LIS_SCALAR),
-        "lis_egli_block_initial_basis::evec");
+    evec = (LIS_SCALAR*)lis_malloc(
+        block_size * block_size * sizeof(LIS_SCALAR),
+        "lis_egli_block_initial_basis::evec"
+    );
 
-    transform = (LIS_SCALAR *)lis_malloc(
-        block_size*block_size*sizeof(LIS_SCALAR),
-        "lis_egli_block_initial_basis::transform");
+    transform = (LIS_SCALAR*)lis_malloc(
+        block_size * block_size * sizeof(LIS_SCALAR),
+        "lis_egli_block_initial_basis::transform"
+    );
 
-    if( gram==NULL ||
-        eval==NULL ||
-        evec==NULL ||
-        transform==NULL )
-    {
-        if( transform ) lis_free(transform);
-        if( evec ) lis_free(evec);
-        if( eval ) lis_free(eval);
-        if( gram ) lis_free(gram);
+    if(gram == NULL ||
+       eval == NULL ||
+       evec == NULL ||
+       transform == NULL) {
+        if(transform) lis_free(transform);
+        if(evec) lis_free(evec);
+        if(eval) lis_free(eval);
+        if(gram) lis_free(gram);
 
         LIS_SETERR_MEM(
-            block_size*block_size*sizeof(LIS_SCALAR));
+            block_size * block_size * sizeof(LIS_SCALAR)
+        );
 
         return LIS_ERR_OUT_OF_MEMORY;
     }
@@ -4528,9 +4393,10 @@ lis_egli_block_initial_basis(
     err = lis_lanczos_block_initial_raw(
         block_size,
         nominal_rank,
-        candidate);
+        candidate
+    );
 
-    if( err )
+    if(err)
         goto cleanup;
 
     err = lis_eigen_block_brank_deflate(
@@ -4546,16 +4412,17 @@ lis_egli_block_initial_basis(
         gram,
         eval,
         evec,
-        transform);
+        transform
+    );
 
-    if( err )
+    if(err)
         goto cleanup;
 
-    if( *active_rank==0 )
-    {
+    if(*active_rank == 0) {
         LIS_SETERR(
             LIS_BREAKDOWN,
-            "generalized Block Lanczos initial block has zero B-rank\n");
+            "generalized Block Lanczos initial block has zero B-rank\n"
+        );
 
         err = LIS_BREAKDOWN;
         goto cleanup;
@@ -4573,7 +4440,6 @@ cleanup:
     return err;
 }
 
-
 /*
  * Create the metric solver used by untransformed generalized
  * Block Lanczos for B^{-1} applications.
@@ -4585,19 +4451,19 @@ cleanup:
 static LIS_INT
 lis_egli_block_create_metric_solver(
     LIS_ESOLVER esolver,
-    LIS_SOLVER *solver,
-    LIS_PRECON *precon)
-{
+    LIS_SOLVER* solver,
+    LIS_PRECON* precon
+) {
     LIS_INT err;
 
-    if( esolver==NULL ||
-        esolver->B==NULL ||
-        solver==NULL ||
-        precon==NULL )
-    {
+    if(esolver == NULL ||
+       esolver->B == NULL ||
+       solver == NULL ||
+       precon == NULL) {
         LIS_SETERR(
             LIS_ERR_ILL_ARG,
-            "invalid generalized Block Lanczos metric-solver arguments\n");
+            "invalid generalized Block Lanczos metric-solver arguments\n"
+        );
         return LIS_ERR_ILL_ARG;
     }
 
@@ -4605,20 +4471,22 @@ lis_egli_block_create_metric_solver(
     *precon = NULL;
 
     err = lis_solver_create(
-        solver);
+        solver
+    );
 
-    if( err )
+    if(err)
         return err;
 
     lis_solver_set_option(
         "-i bicg -p none",
-        *solver);
+        *solver
+    );
 
     err = lis_solver_set_optionC(
-        *solver);
+        *solver
+    );
 
-    if( err )
-    {
+    if(err) {
         lis_solver_destroy(*solver);
         *solver = NULL;
         return err;
@@ -4628,10 +4496,10 @@ lis_egli_block_create_metric_solver(
 
     err = lis_precon_create(
         *solver,
-        precon);
+        precon
+    );
 
-    if( err )
-    {
+    if(err) {
         lis_solver_destroy(*solver);
         *solver = NULL;
         *precon = NULL;
@@ -4640,7 +4508,6 @@ lis_egli_block_create_metric_solver(
 
     return LIS_SUCCESS;
 }
-
 
 /*
  * Perform the first generalized Block Lanczos recurrence.
@@ -4672,29 +4539,29 @@ lis_egli_block_first_recurrence(
     LIS_VECTOR dual_candidate[],
     LIS_SOLVER solver,
     LIS_PRECON precon,
-    LIS_SCALAR *alpha,
-    LIS_SCALAR *coeff,
-    LIS_SCALAR *gram_work)
-{
-    LIS_INT i,j,err;
+    LIS_SCALAR* alpha,
+    LIS_SCALAR* coeff,
+    LIS_SCALAR* gram_work
+) {
+    LIS_INT i, j, err;
 
-    if( esolver==NULL ||
-        esolver->A==NULL ||
-        esolver->B==NULL ||
-        active_rank<1 ||
-        basis==NULL ||
-        dual_basis==NULL ||
-        candidate==NULL ||
-        dual_candidate==NULL ||
-        solver==NULL ||
-        precon==NULL ||
-        alpha==NULL ||
-        coeff==NULL ||
-        gram_work==NULL )
-    {
+    if(esolver == NULL ||
+       esolver->A == NULL ||
+       esolver->B == NULL ||
+       active_rank < 1 ||
+       basis == NULL ||
+       dual_basis == NULL ||
+       candidate == NULL ||
+       dual_candidate == NULL ||
+       solver == NULL ||
+       precon == NULL ||
+       alpha == NULL ||
+       coeff == NULL ||
+       gram_work == NULL) {
         LIS_SETERR(
             LIS_ERR_ILL_ARG,
-            "invalid generalized Block Lanczos first-recurrence arguments\n");
+            "invalid generalized Block Lanczos first-recurrence arguments\n"
+        );
         return LIS_ERR_ILL_ARG;
     }
 
@@ -4705,9 +4572,10 @@ lis_egli_block_first_recurrence(
         esolver->A,
         active_rank,
         basis,
-        dual_candidate);
+        dual_candidate
+    );
 
-    if( err )
+    if(err)
         return err;
 
     err = lis_eigen_block_gram(
@@ -4715,24 +4583,24 @@ lis_egli_block_first_recurrence(
         basis,
         active_rank,
         dual_candidate,
-        alpha);
+        alpha
+    );
 
-    if( err )
+    if(err)
         return err;
 
     /*
      * dual_candidate becomes R = A*Q - BQ*Alpha.
      */
-    for(j=0;j<active_rank;j++)
-    {
-        for(i=0;i<active_rank;i++)
-        {
+    for(j = 0; j < active_rank; j++) {
+        for(i = 0; i < active_rank; i++) {
             err = lis_vector_axpy(
-                -alpha[i*active_rank+j],
+                -alpha[i * active_rank + j],
                 dual_basis[i],
-                dual_candidate[j]);
+                dual_candidate[j]
+            );
 
-            if( err )
+            if(err)
                 return err;
         }
     }
@@ -4740,13 +4608,13 @@ lis_egli_block_first_recurrence(
     /*
      * Solve B*Z = R column by column.
      */
-    for(j=0;j<active_rank;j++)
-    {
+    for(j = 0; j < active_rank; j++) {
         err = lis_vector_set_all(
             0.0,
-            candidate[j]);
+            candidate[j]
+        );
 
-        if( err )
+        if(err)
             return err;
 
         err = lis_solve_kernel(
@@ -4754,10 +4622,11 @@ lis_egli_block_first_recurrence(
             dual_candidate[j],
             candidate[j],
             solver,
-            precon);
-        if(lis_callback_scope_status()) err=lis_callback_scope_status();
+            precon
+        );
+        if(lis_callback_scope_status()) err = lis_callback_scope_status();
 
-        if( err )
+        if(err)
             return err;
     }
 
@@ -4773,14 +4642,14 @@ lis_egli_block_first_recurrence(
         dual_candidate,
         1,
         coeff,
-        gram_work);
+        gram_work
+    );
 
-    if( err )
+    if(err)
         return err;
 
     return LIS_SUCCESS;
 }
-
 
 /*
  * Convert the first B-orthogonal generalized Lanczos residual block
@@ -4809,13 +4678,13 @@ lis_egli_block_next_block(
     LIS_VECTOR dual_basis[],
     LIS_VECTOR candidate[],
     LIS_VECTOR dual_candidate[],
-    LIS_SCALAR *t,
-    LIS_SCALAR *gram,
-    LIS_SCALAR *evec,
-    LIS_SCALAR *transform,
-    LIS_INT *next_rank)
-{
-    LIS_INT i,j,err;
+    LIS_SCALAR* t,
+    LIS_SCALAR* gram,
+    LIS_SCALAR* evec,
+    LIS_SCALAR* transform,
+    LIS_INT* next_rank
+) {
+    LIS_INT i, j, err;
     LIS_INT remaining;
     LIS_INT full_next_rank;
     LIS_INT retained_rank;
@@ -4824,33 +4693,33 @@ lis_egli_block_next_block(
     LIS_REAL residual_norm;
     LIS_REAL residual_max;
     LIS_SCALAR bnorm2;
-    LIS_SCALAR *eval;
-    LIS_VECTOR *next_q;
-    LIS_VECTOR *next_bq;
-    LIS_VECTOR *partial_q;
-    LIS_VECTOR *partial_bq;
+    LIS_SCALAR* eval;
+    LIS_VECTOR* next_q;
+    LIS_VECTOR* next_bq;
+    LIS_VECTOR* partial_q;
+    LIS_VECTOR* partial_bq;
 
-    if( esolver==NULL ||
-        esolver->B==NULL ||
-        ss<1 ||
-        previous_offset<0 ||
-        previous_rank<1 ||
-        previous_offset+previous_rank>ss ||
-        next_offset<0 ||
-        next_offset>ss ||
-        basis==NULL ||
-        dual_basis==NULL ||
-        candidate==NULL ||
-        dual_candidate==NULL ||
-        t==NULL ||
-        gram==NULL ||
-        evec==NULL ||
-        transform==NULL ||
-        next_rank==NULL )
-    {
+    if(esolver == NULL ||
+       esolver->B == NULL ||
+       ss < 1 ||
+       previous_offset < 0 ||
+       previous_rank < 1 ||
+       previous_offset + previous_rank > ss ||
+       next_offset < 0 ||
+       next_offset > ss ||
+       basis == NULL ||
+       dual_basis == NULL ||
+       candidate == NULL ||
+       dual_candidate == NULL ||
+       t == NULL ||
+       gram == NULL ||
+       evec == NULL ||
+       transform == NULL ||
+       next_rank == NULL) {
         LIS_SETERR(
             LIS_ERR_ILL_ARG,
-            "invalid generalized Block Lanczos next-block arguments\n");
+            "invalid generalized Block Lanczos next-block arguments\n"
+        );
         return LIS_ERR_ILL_ARG;
     }
 
@@ -4858,7 +4727,7 @@ lis_egli_block_next_block(
 
     remaining = ss - next_offset;
 
-    if( remaining<=0 )
+    if(remaining <= 0)
         return LIS_SUCCESS;
 
     /*
@@ -4874,54 +4743,56 @@ lis_egli_block_next_block(
      * artificial directions by a purely relative rank test.
      */
     tol =
-        esolver->params[
-            LIS_EPARAMS_RESID -
-            LIS_EOPTIONS_LEN];
+        esolver->params[LIS_EPARAMS_RESID - LIS_EOPTIONS_LEN];
 
     residual_max = 0.0;
 
-    for(i=0;i<previous_rank;i++)
-    {
+    for(i = 0; i < previous_rank; i++) {
         err = lis_vector_dot(
             candidate[i],
             dual_candidate[i],
-            &bnorm2);
+            &bnorm2
+        );
 
-        if( err )
+        if(err)
             return err;
 
 #ifdef _COMPLEX
         residual_norm =
             sqrt(
                 fabs(
-                    (double)creal(bnorm2)));
+                    (double)creal(bnorm2)
+                )
+            );
 #else
         residual_norm =
             sqrt(
                 fabs(
-                    (double)bnorm2));
+                    (double)bnorm2
+                )
+            );
 #endif
 
-        if( residual_norm>residual_max )
+        if(residual_norm > residual_max)
             residual_max = residual_norm;
     }
 
-    if( residual_max<=tol )
-    {
-        for(i=0;i<remaining;i++)
-        {
+    if(residual_max <= tol) {
+        for(i = 0; i < remaining; i++) {
             err = lis_vector_set_all(
                 0.0,
-                basis[next_offset+i]);
+                basis[next_offset + i]
+            );
 
-            if( err )
+            if(err)
                 return err;
 
             err = lis_vector_set_all(
                 0.0,
-                dual_basis[next_offset+i]);
+                dual_basis[next_offset + i]
+            );
 
-            if( err )
+            if(err)
                 return err;
         }
 
@@ -4937,83 +4808,84 @@ lis_egli_block_next_block(
     partial_q = NULL;
     partial_bq = NULL;
 
-    eval = (LIS_SCALAR *)lis_malloc(
-        previous_rank*sizeof(LIS_SCALAR),
-        "lis_egli_block_first_next_block::eval");
+    eval = (LIS_SCALAR*)lis_malloc(
+        previous_rank * sizeof(LIS_SCALAR),
+        "lis_egli_block_first_next_block::eval"
+    );
 
-    if( eval==NULL )
-    {
+    if(eval == NULL) {
         LIS_SETERR_MEM(
-            previous_rank*sizeof(LIS_SCALAR));
+            previous_rank * sizeof(LIS_SCALAR)
+        );
         return LIS_ERR_OUT_OF_MEMORY;
     }
 
-    if( remaining>=previous_rank )
-    {
+    if(remaining >= previous_rank) {
         next_q = &basis[next_offset];
         next_bq = &dual_basis[next_offset];
     }
-    else
-    {
-        partial_q = (LIS_VECTOR *)lis_malloc(
-            previous_rank*sizeof(LIS_VECTOR),
-            "lis_egli_block_first_next_block::partial_q");
+    else {
+        partial_q = (LIS_VECTOR*)lis_malloc(
+            previous_rank * sizeof(LIS_VECTOR),
+            "lis_egli_block_first_next_block::partial_q"
+        );
 
-        partial_bq = (LIS_VECTOR *)lis_malloc(
-            previous_rank*sizeof(LIS_VECTOR),
-            "lis_egli_block_first_next_block::partial_bq");
+        partial_bq = (LIS_VECTOR*)lis_malloc(
+            previous_rank * sizeof(LIS_VECTOR),
+            "lis_egli_block_first_next_block::partial_bq"
+        );
 
-        if( partial_q==NULL ||
-            partial_bq==NULL )
-        {
-            if( partial_bq ) lis_free(partial_bq);
-            if( partial_q ) lis_free(partial_q);
+        if(partial_q == NULL ||
+           partial_bq == NULL) {
+            if(partial_bq) lis_free(partial_bq);
+            if(partial_q) lis_free(partial_q);
             lis_free(eval);
 
             LIS_SETERR_MEM(
-                2*previous_rank*sizeof(LIS_VECTOR));
+                2 * previous_rank * sizeof(LIS_VECTOR)
+            );
             return LIS_ERR_OUT_OF_MEMORY;
         }
 
-        for(i=0;i<previous_rank;i++)
-        {
+        for(i = 0; i < previous_rank; i++) {
             partial_q[i] = NULL;
             partial_bq[i] = NULL;
         }
 
-        for(i=0;i<previous_rank;i++)
-        {
-            if( esolver->eprecision==
-                LIS_PRECISION_DEFAULT )
-            {
+        for(i = 0; i < previous_rank; i++) {
+            if(esolver->eprecision ==
+               LIS_PRECISION_DEFAULT) {
                 err = lis_vector_duplicate(
                     esolver->A,
-                    &partial_q[i]);
+                    &partial_q[i]
+                );
 
-                if( err )
+                if(err)
                     goto cleanup;
 
                 err = lis_vector_duplicate(
                     esolver->A,
-                    &partial_bq[i]);
+                    &partial_bq[i]
+                );
             }
-            else
-            {
+            else {
                 err = lis_vector_duplicateex(
                     LIS_PRECISION_QUAD,
                     esolver->A,
-                    &partial_q[i]);
+                    &partial_q[i]
+                );
 
-                if( err )
+                if(err)
                     goto cleanup;
 
                 err = lis_vector_duplicateex(
                     LIS_PRECISION_QUAD,
                     esolver->A,
-                    &partial_bq[i]);
+                    &partial_bq[i]
+                );
             }
 
-            if( err )
+            if(err)
                 goto cleanup;
         }
 
@@ -5036,38 +4908,38 @@ lis_egli_block_next_block(
         gram,
         eval,
         evec,
-        transform);
+        transform
+    );
 
-    if( err )
+    if(err)
         goto cleanup;
 
     retained_rank = full_next_rank;
 
-    if( retained_rank>remaining )
+    if(retained_rank > remaining)
         retained_rank = remaining;
 
-    if( partial_q!=NULL )
-    {
-        for(i=0;i<retained_rank;i++)
-        {
+    if(partial_q != NULL) {
+        for(i = 0; i < retained_rank; i++) {
             err = lis_vector_copy(
                 partial_q[i],
-                basis[next_offset+i]);
+                basis[next_offset + i]
+            );
 
-            if( err )
+            if(err)
                 goto cleanup;
 
             err = lis_vector_copy(
                 partial_bq[i],
-                dual_basis[next_offset+i]);
+                dual_basis[next_offset + i]
+            );
 
-            if( err )
+            if(err)
                 goto cleanup;
         }
     }
 
-    if( retained_rank>0 )
-    {
+    if(retained_rank > 0) {
         /*
          * transform[] is no longer needed after B-rank deflation,
          * so reuse it for the rectangular Beta1 coupling.
@@ -5077,9 +4949,10 @@ lis_egli_block_next_block(
             retained_rank,
             eval,
             evec,
-            transform);
+            transform
+        );
 
-        if( err )
+        if(err)
             goto cleanup;
 
         err = lis_lanczos_block_projected_set_beta(
@@ -5089,9 +4962,10 @@ lis_egli_block_next_block(
             previous_rank,
             next_offset,
             retained_rank,
-            transform);
+            transform
+        );
 
-        if( err )
+        if(err)
             goto cleanup;
     }
 
@@ -5100,34 +4974,29 @@ lis_egli_block_next_block(
 
 cleanup:
 
-    if( partial_q!=NULL )
-    {
-        for(j=0;j<previous_rank;j++)
-        {
-            if( partial_q[j] )
+    if(partial_q != NULL) {
+        for(j = 0; j < previous_rank; j++) {
+            if(partial_q[j])
                 lis_vector_destroy(partial_q[j]);
         }
 
         lis_free(partial_q);
     }
 
-    if( partial_bq!=NULL )
-    {
-        for(j=0;j<previous_rank;j++)
-        {
-            if( partial_bq[j] )
+    if(partial_bq != NULL) {
+        for(j = 0; j < previous_rank; j++) {
+            if(partial_bq[j])
                 lis_vector_destroy(partial_bq[j]);
         }
 
         lis_free(partial_bq);
     }
 
-    if( eval )
+    if(eval)
         lis_free(eval);
 
     return err;
 }
-
 
 /*
  * Continue the untransformed generalized Block Lanczos recurrence
@@ -5159,16 +5028,16 @@ lis_egli_block_continue_recurrence(
     LIS_VECTOR dual_candidate[],
     LIS_SOLVER solver,
     LIS_PRECON precon,
-    LIS_SCALAR *t,
+    LIS_SCALAR* t,
     LIS_INT block_offset[],
     LIS_INT block_rank[],
-    LIS_INT *basis_count_io,
-    LIS_INT *active_block_count_io,
-    LIS_SCALAR *alpha,
-    LIS_SCALAR *coeff,
-    LIS_SCALAR *gram_work)
-{
-    LIS_INT i,j,err;
+    LIS_INT* basis_count_io,
+    LIS_INT* active_block_count_io,
+    LIS_SCALAR* alpha,
+    LIS_SCALAR* coeff,
+    LIS_SCALAR* gram_work
+) {
+    LIS_INT i, j, err;
     LIS_INT current_block;
     LIS_INT previous_offset;
     LIS_INT previous_rank;
@@ -5179,55 +5048,54 @@ lis_egli_block_continue_recurrence(
     LIS_INT basis_count;
     LIS_INT active_block_count;
 
-    if( esolver==NULL ||
-        esolver->A==NULL ||
-        esolver->B==NULL ||
-        ss<1 ||
-        block_size<1 ||
-        basis==NULL ||
-        dual_basis==NULL ||
-        candidate==NULL ||
-        dual_candidate==NULL ||
-        solver==NULL ||
-        precon==NULL ||
-        t==NULL ||
-        block_offset==NULL ||
-        block_rank==NULL ||
-        basis_count_io==NULL ||
-        active_block_count_io==NULL ||
-        alpha==NULL ||
-        coeff==NULL ||
-        gram_work==NULL )
-    {
+    if(esolver == NULL ||
+       esolver->A == NULL ||
+       esolver->B == NULL ||
+       ss < 1 ||
+       block_size < 1 ||
+       basis == NULL ||
+       dual_basis == NULL ||
+       candidate == NULL ||
+       dual_candidate == NULL ||
+       solver == NULL ||
+       precon == NULL ||
+       t == NULL ||
+       block_offset == NULL ||
+       block_rank == NULL ||
+       basis_count_io == NULL ||
+       active_block_count_io == NULL ||
+       alpha == NULL ||
+       coeff == NULL ||
+       gram_work == NULL) {
         LIS_SETERR(
             LIS_ERR_ILL_ARG,
-            "invalid generalized Block Lanczos continuation arguments\n");
+            "invalid generalized Block Lanczos continuation arguments\n"
+        );
         return LIS_ERR_ILL_ARG;
     }
 
     basis_count = *basis_count_io;
     active_block_count = *active_block_count_io;
 
-    if( basis_count<1 ||
-        basis_count>ss ||
-        active_block_count<1 ||
-        active_block_count>ss )
-    {
+    if(basis_count < 1 ||
+       basis_count > ss ||
+       active_block_count < 1 ||
+       active_block_count > ss) {
         LIS_SETERR(
             LIS_ERR_ILL_ARG,
-            "invalid generalized Block Lanczos continuation state\n");
+            "invalid generalized Block Lanczos continuation state\n"
+        );
         return LIS_ERR_ILL_ARG;
     }
 
     current_block = 1;
 
-    while( current_block<active_block_count )
-    {
+    while(current_block < active_block_count) {
         previous_offset =
-            block_offset[current_block-1];
+            block_offset[current_block - 1];
 
         previous_rank =
-            block_rank[current_block-1];
+            block_rank[current_block - 1];
 
         current_offset =
             block_offset[current_block];
@@ -5235,17 +5103,17 @@ lis_egli_block_continue_recurrence(
         current_rank =
             block_rank[current_block];
 
-        if( previous_offset<0 ||
-            previous_rank<1 ||
-            current_offset<0 ||
-            current_rank<1 ||
-            previous_offset+previous_rank>basis_count ||
-            current_offset+current_rank>basis_count ||
-            current_rank>block_size )
-        {
+        if(previous_offset < 0 ||
+           previous_rank < 1 ||
+           current_offset < 0 ||
+           current_rank < 1 ||
+           previous_offset + previous_rank > basis_count ||
+           current_offset + current_rank > basis_count ||
+           current_rank > block_size) {
             LIS_SETERR(
                 LIS_ERR_ILL_ARG,
-                "invalid numerical generalized Block Lanczos layout\n");
+                "invalid numerical generalized Block Lanczos layout\n"
+            );
             return LIS_ERR_ILL_ARG;
         }
 
@@ -5256,9 +5124,10 @@ lis_egli_block_continue_recurrence(
             esolver->A,
             current_rank,
             &basis[current_offset],
-            dual_candidate);
+            dual_candidate
+        );
 
-        if( err )
+        if(err)
             return err;
 
         /*
@@ -5269,20 +5138,16 @@ lis_egli_block_continue_recurrence(
          *
          * set_beta() stores Beta_j^H in T[previous,current].
          */
-        for(j=0;j<current_rank;j++)
-        {
-            for(i=0;i<previous_rank;i++)
-            {
+        for(j = 0; j < current_rank; j++) {
+            for(i = 0; i < previous_rank; i++) {
                 err = lis_vector_axpy(
-                    -t[
-                        (previous_offset+i)*ss+
-                        (current_offset+j)
-                    ],
-                    dual_basis[
-                        previous_offset+i],
-                    dual_candidate[j]);
+                    -t[(previous_offset + i) * ss +
+                       (current_offset + j)],
+                    dual_basis[previous_offset + i],
+                    dual_candidate[j]
+                );
 
-                if( err )
+                if(err)
                     return err;
             }
         }
@@ -5295,9 +5160,10 @@ lis_egli_block_continue_recurrence(
             &basis[current_offset],
             current_rank,
             dual_candidate,
-            alpha);
+            alpha
+        );
 
-        if( err )
+        if(err)
             return err;
 
         err = lis_lanczos_block_projected_set_alpha(
@@ -5305,16 +5171,17 @@ lis_egli_block_continue_recurrence(
             t,
             current_offset,
             current_rank,
-            alpha);
+            alpha
+        );
 
-        if( err )
+        if(err)
             return err;
 
         /*
          * Once the linear basis capacity is full, Alpha_j completes
          * the final active diagonal block. No next residual is needed.
          */
-        if( basis_count>=ss )
+        if(basis_count >= ss)
             break;
 
         /*
@@ -5322,17 +5189,15 @@ lis_egli_block_continue_recurrence(
          *
          *     R_j -= B Q_j Alpha_j.
          */
-        for(j=0;j<current_rank;j++)
-        {
-            for(i=0;i<current_rank;i++)
-            {
+        for(j = 0; j < current_rank; j++) {
+            for(i = 0; i < current_rank; i++) {
                 err = lis_vector_axpy(
-                    -alpha[i*current_rank+j],
-                    dual_basis[
-                        current_offset+i],
-                    dual_candidate[j]);
+                    -alpha[i * current_rank + j],
+                    dual_basis[current_offset + i],
+                    dual_candidate[j]
+                );
 
-                if( err )
+                if(err)
                     return err;
             }
         }
@@ -5342,13 +5207,13 @@ lis_egli_block_continue_recurrence(
          *
          *     B Z_(j+1) = R_j.
          */
-        for(j=0;j<current_rank;j++)
-        {
+        for(j = 0; j < current_rank; j++) {
             err = lis_vector_set_all(
                 0.0,
-                candidate[j]);
+                candidate[j]
+            );
 
-            if( err )
+            if(err)
                 return err;
 
             err = lis_solve_kernel(
@@ -5356,10 +5221,11 @@ lis_egli_block_continue_recurrence(
                 dual_candidate[j],
                 candidate[j],
                 solver,
-                precon);
-            if(lis_callback_scope_status()) err=lis_callback_scope_status();
+                precon
+            );
+            if(lis_callback_scope_status()) err = lis_callback_scope_status();
 
-            if( err )
+            if(err)
                 return err;
         }
 
@@ -5377,9 +5243,10 @@ lis_egli_block_continue_recurrence(
             dual_candidate,
             1,
             coeff,
-            gram_work);
+            gram_work
+        );
 
-        if( err )
+        if(err)
             return err;
 
         next_offset = basis_count;
@@ -5399,22 +5266,23 @@ lis_egli_block_continue_recurrence(
             coeff,
             gram_work,
             alpha,
-            &next_rank);
+            &next_rank
+        );
 
-        if( err )
+        if(err)
             return err;
 
         /*
          * Rank zero is a valid invariant-subspace closure.
          */
-        if( next_rank==0 )
+        if(next_rank == 0)
             break;
 
-        if( active_block_count>=ss )
-        {
+        if(active_block_count >= ss) {
             LIS_SETERR(
                 LIS_ERR_ILL_ARG,
-                "generalized Block Lanczos metadata overflow\n");
+                "generalized Block Lanczos metadata overflow\n"
+            );
             return LIS_ERR_ILL_ARG;
         }
 
@@ -5435,7 +5303,6 @@ lis_egli_block_continue_recurrence(
 
     return LIS_SUCCESS;
 }
-
 
 /*
  * Solve the active generalized Block Lanczos projected problem and
@@ -5460,12 +5327,12 @@ lis_egli_block_project_results(
     LIS_INT ss,
     LIS_INT basis_count,
     LIS_VECTOR basis[],
-    LIS_SCALAR *t,
+    LIS_SCALAR* t,
     LIS_VECTOR scratch_Ax,
     LIS_VECTOR scratch_Bx,
-    LIS_VECTOR scratch_r)
-{
-    LIS_INT i,j,err;
+    LIS_VECTOR scratch_r
+) {
+    LIS_INT i, j, err;
     LIS_INT projected_dim;
     LIS_INT projected_niter;
     LIS_INT allocated_vectors;
@@ -5473,25 +5340,25 @@ lis_egli_block_project_results(
     LIS_REAL projected_error;
     LIS_REAL cert_resid;
     LIS_REAL cert_tol;
-    LIS_SCALAR *projected_matrix;
-    LIS_SCALAR *projected_eval;
-    LIS_SCALAR *projected_evec;
+    LIS_SCALAR* projected_matrix;
+    LIS_SCALAR* projected_eval;
+    LIS_SCALAR* projected_evec;
 
-    if( esolver==NULL ||
-        esolver->A==NULL ||
-        esolver->B==NULL ||
-        ss<1 ||
-        basis_count<1 ||
-        basis_count>ss ||
-        basis==NULL ||
-        t==NULL ||
-        scratch_Ax==NULL ||
-        scratch_Bx==NULL ||
-        scratch_r==NULL )
-    {
+    if(esolver == NULL ||
+       esolver->A == NULL ||
+       esolver->B == NULL ||
+       ss < 1 ||
+       basis_count < 1 ||
+       basis_count > ss ||
+       basis == NULL ||
+       t == NULL ||
+       scratch_Ax == NULL ||
+       scratch_Bx == NULL ||
+       scratch_r == NULL) {
         LIS_SETERR(
             LIS_ERR_ILL_ARG,
-            "invalid generalized Block Lanczos result arguments\n");
+            "invalid generalized Block Lanczos result arguments\n"
+        );
         return LIS_ERR_ILL_ARG;
     }
 
@@ -5502,9 +5369,7 @@ lis_egli_block_project_results(
     final_status = LIS_SUCCESS;
 
     cert_tol =
-        esolver->params[
-            LIS_EPARAMS_RESID -
-            LIS_EOPTIONS_LEN];
+        esolver->params[LIS_EPARAMS_RESID - LIS_EOPTIONS_LEN];
 
     projected_matrix = NULL;
     projected_eval = NULL;
@@ -5517,33 +5382,36 @@ lis_egli_block_project_results(
     esolver->nev = projected_dim;
 
     projected_matrix =
-        (LIS_SCALAR *)lis_malloc(
-            projected_dim*projected_dim*
-            sizeof(LIS_SCALAR),
-            "lis_egli_block_project_results::matrix");
+        (LIS_SCALAR*)lis_malloc(
+            projected_dim * projected_dim *
+                sizeof(LIS_SCALAR),
+            "lis_egli_block_project_results::matrix"
+        );
 
     projected_eval =
-        (LIS_SCALAR *)lis_malloc(
-            projected_dim*sizeof(LIS_SCALAR),
-            "lis_egli_block_project_results::eval");
+        (LIS_SCALAR*)lis_malloc(
+            projected_dim * sizeof(LIS_SCALAR),
+            "lis_egli_block_project_results::eval"
+        );
 
     projected_evec =
-        (LIS_SCALAR *)lis_malloc(
-            projected_dim*projected_dim*
-            sizeof(LIS_SCALAR),
-            "lis_egli_block_project_results::evec");
+        (LIS_SCALAR*)lis_malloc(
+            projected_dim * projected_dim *
+                sizeof(LIS_SCALAR),
+            "lis_egli_block_project_results::evec"
+        );
 
-    if( projected_matrix==NULL ||
-        projected_eval==NULL ||
-        projected_evec==NULL )
-    {
-        if( projected_evec ) lis_free(projected_evec);
-        if( projected_eval ) lis_free(projected_eval);
-        if( projected_matrix ) lis_free(projected_matrix);
+    if(projected_matrix == NULL ||
+       projected_eval == NULL ||
+       projected_evec == NULL) {
+        if(projected_evec) lis_free(projected_evec);
+        if(projected_eval) lis_free(projected_eval);
+        if(projected_matrix) lis_free(projected_matrix);
 
         LIS_SETERR_MEM(
-            projected_dim*projected_dim*
-            sizeof(LIS_SCALAR));
+            projected_dim * projected_dim *
+            sizeof(LIS_SCALAR)
+        );
 
         return LIS_ERR_OUT_OF_MEMORY;
     }
@@ -5553,14 +5421,10 @@ lis_egli_block_project_results(
      * eigensolver modifies its matrix argument, so compact-copy only
      * the active numerical basis block.
      */
-    for(i=0;i<projected_dim;i++)
-    {
-        for(j=0;j<projected_dim;j++)
-        {
-            projected_matrix[
-                i*projected_dim+j
-            ] =
-                t[i*ss+j];
+    for(i = 0; i < projected_dim; i++) {
+        for(j = 0; j < projected_dim; j++) {
+            projected_matrix[i * projected_dim + j] =
+                t[i * ss + j];
         }
     }
 
@@ -5570,43 +5434,44 @@ lis_egli_block_project_results(
         projected_eval,
         projected_evec,
         &projected_niter,
-        &projected_error);
+        &projected_error
+    );
 
-    if( err )
+    if(err)
         goto fail;
 
     /*
      * Preserve the common projected ordering exactly.
      */
-    for(i=0;i<projected_dim;i++)
-    {
+    for(i = 0; i < projected_dim; i++) {
         esolver->evalue[i] =
             projected_eval[i];
     }
 
-    if( esolver->options[LIS_EOPTIONS_OUTPUT] )
-    {
+    if(esolver->options[LIS_EOPTIONS_OUTPUT]) {
         lis_printf(
             LIS_COMM_WORLD,
             "Generalized Block Lanczos projected dimension : %D\n",
-            projected_dim);
+            projected_dim
+        );
 
         lis_printf(
             LIS_COMM_WORLD,
             "projected eigensolver iterations              : %D\n",
-            projected_niter);
+            projected_niter
+        );
 
         lis_printf(
             LIS_COMM_WORLD,
             "projected eigensolver error                   : %e\n",
-            (double)projected_error);
+            (double)projected_error
+        );
     }
 
     /*
      * Raw Ritz mode ends here. Physical reconstruction is not needed.
      */
-    if( esolver->options[LIS_EOPTIONS_RVAL] )
-    {
+    if(esolver->options[LIS_EOPTIONS_RVAL]) {
         esolver->retcode = LIS_SUCCESS;
 
         lis_free(projected_evec);
@@ -5616,44 +5481,43 @@ lis_egli_block_project_results(
         return LIS_SUCCESS;
     }
 
-    if( esolver->evector==NULL )
-    {
+    if(esolver->evector == NULL) {
         LIS_SETERR(
             LIS_ERR_ILL_ARG,
-            "generalized Block Lanczos eigenvector storage is unavailable\n");
+            "generalized Block Lanczos eigenvector storage is unavailable\n"
+        );
 
         err = LIS_ERR_ILL_ARG;
         goto fail;
     }
 
-    for(i=0;i<projected_dim;i++)
-    {
-        if( esolver->evector[i]!=NULL )
-        {
+    for(i = 0; i < projected_dim; i++) {
+        if(esolver->evector[i] != NULL) {
             LIS_SETERR(
                 LIS_ERR_ILL_ARG,
-                "generalized Block Lanczos eigenvector slot is already in use\n");
+                "generalized Block Lanczos eigenvector slot is already in use\n"
+            );
 
             err = LIS_ERR_ILL_ARG;
             goto fail;
         }
 
-        if( esolver->eprecision==
-            LIS_PRECISION_DEFAULT )
-        {
+        if(esolver->eprecision ==
+           LIS_PRECISION_DEFAULT) {
             err = lis_vector_duplicate(
                 esolver->A,
-                &esolver->evector[i]);
+                &esolver->evector[i]
+            );
         }
-        else
-        {
+        else {
             err = lis_vector_duplicateex(
                 LIS_PRECISION_QUAD,
                 esolver->A,
-                &esolver->evector[i]);
+                &esolver->evector[i]
+            );
         }
 
-        if( err )
+        if(err)
             goto fail;
 
         allocated_vectors++;
@@ -5665,16 +5529,18 @@ lis_egli_block_project_results(
         projected_dim,
         projected_evec,
         projected_dim,
-        esolver->evector);
+        esolver->evector
+    );
 
-    if( err )
+    if(err)
         goto fail;
 
     err = lis_vector_copy(
         esolver->evector[0],
-        esolver->x);
+        esolver->x
+    );
 
-    if( err )
+    if(err)
         goto fail;
 
     /*
@@ -5684,8 +5550,7 @@ lis_egli_block_project_results(
      *
      * using the common normalized generalized residual contract.
      */
-    for(i=0;i<projected_dim;i++)
-    {
+    for(i = 0; i < projected_dim; i++) {
         err = lis_esolver_generalized_residual(
             esolver->A,
             esolver->B,
@@ -5694,17 +5559,17 @@ lis_egli_block_project_results(
             scratch_Ax,
             scratch_Bx,
             scratch_r,
-            &cert_resid);
+            &cert_resid
+        );
 
-        if( err )
+        if(err)
             goto fail;
 
         esolver->resid[i] =
             cert_resid;
 
-        if( cert_resid>cert_tol &&
-            final_status==LIS_SUCCESS )
-        {
+        if(cert_resid > cert_tol &&
+           final_status == LIS_SUCCESS) {
             final_status = LIS_MAXITER;
         }
     }
@@ -5720,29 +5585,27 @@ lis_egli_block_project_results(
 
 fail:
 
-    for(i=0;i<allocated_vectors;i++)
-    {
-        if( esolver->evector[i]!=NULL )
-        {
+    for(i = 0; i < allocated_vectors; i++) {
+        if(esolver->evector[i] != NULL) {
             lis_vector_destroy(
-                esolver->evector[i]);
+                esolver->evector[i]
+            );
 
             esolver->evector[i] = NULL;
         }
     }
 
-    if( projected_evec )
+    if(projected_evec)
         lis_free(projected_evec);
 
-    if( projected_eval )
+    if(projected_eval)
         lis_free(projected_eval);
 
-    if( projected_matrix )
+    if(projected_matrix)
         lis_free(projected_matrix);
 
     return err;
 }
-
 
 /*
  * Allocate a temporary vector block using the eigensolver precision.
@@ -5751,60 +5614,59 @@ static LIS_INT
 lis_egli_block_alloc_vectors(
     LIS_ESOLVER esolver,
     LIS_INT count,
-    LIS_VECTOR **vectors)
-{
-    LIS_INT i,err;
-    LIS_VECTOR *v;
+    LIS_VECTOR** vectors
+) {
+    LIS_INT i, err;
+    LIS_VECTOR* v;
 
-    if( esolver==NULL ||
-        esolver->A==NULL ||
-        count<1 ||
-        vectors==NULL )
-    {
+    if(esolver == NULL ||
+       esolver->A == NULL ||
+       count < 1 ||
+       vectors == NULL) {
         LIS_SETERR(
             LIS_ERR_ILL_ARG,
-            "invalid generalized Block Lanczos vector-block arguments\n");
+            "invalid generalized Block Lanczos vector-block arguments\n"
+        );
         return LIS_ERR_ILL_ARG;
     }
 
     *vectors = NULL;
 
-    v = (LIS_VECTOR *)lis_malloc(
-        count*sizeof(LIS_VECTOR),
-        "lis_egli_block_alloc_vectors::vectors");
+    v = (LIS_VECTOR*)lis_malloc(
+        count * sizeof(LIS_VECTOR),
+        "lis_egli_block_alloc_vectors::vectors"
+    );
 
-    if( v==NULL )
-    {
+    if(v == NULL) {
         LIS_SETERR_MEM(
-            count*sizeof(LIS_VECTOR));
+            count * sizeof(LIS_VECTOR)
+        );
         return LIS_ERR_OUT_OF_MEMORY;
     }
 
-    for(i=0;i<count;i++)
+    for(i = 0; i < count; i++)
         v[i] = NULL;
 
-    for(i=0;i<count;i++)
-    {
-        if( esolver->eprecision==
-            LIS_PRECISION_DEFAULT )
-        {
+    for(i = 0; i < count; i++) {
+        if(esolver->eprecision ==
+           LIS_PRECISION_DEFAULT) {
             err = lis_vector_duplicate(
                 esolver->A,
-                &v[i]);
+                &v[i]
+            );
         }
-        else
-        {
+        else {
             err = lis_vector_duplicateex(
                 LIS_PRECISION_QUAD,
                 esolver->A,
-                &v[i]);
+                &v[i]
+            );
         }
 
-        if( err )
-        {
+        if(err) {
             LIS_INT j;
 
-            for(j=0;j<i;j++)
+            for(j = 0; j < i; j++)
                 lis_vector_destroy(v[j]);
 
             lis_free(v);
@@ -5816,26 +5678,23 @@ lis_egli_block_alloc_vectors(
     return LIS_SUCCESS;
 }
 
-
 static void
 lis_egli_block_free_vectors(
     LIS_INT count,
-    LIS_VECTOR *vectors)
-{
+    LIS_VECTOR* vectors
+) {
     LIS_INT i;
 
-    if( vectors==NULL )
+    if(vectors == NULL)
         return;
 
-    for(i=0;i<count;i++)
-    {
-        if( vectors[i]!=NULL )
+    for(i = 0; i < count; i++) {
+        if(vectors[i] != NULL)
             lis_vector_destroy(vectors[i]);
     }
 
     lis_free(vectors);
 }
-
 
 /*
  * Apply the first transformed operator to a complete RHS block.
@@ -5862,42 +5721,42 @@ lis_egli_block_first_solve_with_recovery(
     LIS_VECTOR rhs[],
     LIS_VECTOR x[],
     LIS_SOLVER solver,
-    LIS_PRECON *precon,
-    LIS_MATRIX *S,
-    LIS_MATRIX *Sop,
+    LIS_PRECON* precon,
+    LIS_MATRIX* S,
+    LIS_MATRIX* Sop,
     LIS_SCALAR requested_shift,
     LIS_REAL acceptance_tol,
-    LIS_SCALAR *active_shift)
-{
-    LIS_INT i,j,err;
+    LIS_SCALAR* active_shift
+) {
+    LIS_INT i, j, err;
     LIS_SCALAR trial_shift;
 
-    if( A==NULL ||
-        B==NULL ||
-        nrhs<1 ||
-        rhs==NULL ||
-        x==NULL ||
-        solver==NULL ||
-        precon==NULL ||
-        S==NULL ||
-        Sop==NULL ||
-        active_shift==NULL )
-    {
+    if(A == NULL ||
+       B == NULL ||
+       nrhs < 1 ||
+       rhs == NULL ||
+       x == NULL ||
+       solver == NULL ||
+       precon == NULL ||
+       S == NULL ||
+       Sop == NULL ||
+       active_shift == NULL) {
         LIS_SETERR(
             LIS_ERR_ILL_ARG,
-            "invalid transformed Block Lanczos recovery arguments\n");
+            "invalid transformed Block Lanczos recovery arguments\n"
+        );
         return LIS_ERR_ILL_ARG;
     }
 
     *active_shift = requested_shift;
 
-    for(i=0;i<nrhs;i++)
-    {
+    for(i = 0; i < nrhs; i++) {
         err = lis_vector_set_all(
             0.0,
-            x[i]);
+            x[i]
+        );
 
-        if( err )
+        if(err)
             return err;
 
         trial_shift = requested_shift;
@@ -5913,26 +5772,26 @@ lis_egli_block_first_solve_with_recovery(
             Sop,
             requested_shift,
             acceptance_tol,
-            &trial_shift);
+            &trial_shift
+        );
 
-        if( err )
+        if(err)
             return err;
 
-        if( trial_shift!=requested_shift )
-        {
+        if(trial_shift != requested_shift) {
             /*
              * Recovery changed S. Recompute every column so no block
              * mixes vectors from two transformed operators.
              */
             *active_shift = trial_shift;
 
-            for(j=0;j<nrhs;j++)
-            {
+            for(j = 0; j < nrhs; j++) {
                 err = lis_vector_set_all(
                     0.0,
-                    x[j]);
+                    x[j]
+                );
 
-                if( err )
+                if(err)
                     return err;
 
                 err = lis_egli_solve_with_retry(
@@ -5941,9 +5800,10 @@ lis_egli_block_first_solve_with_recovery(
                     x[j],
                     solver,
                     precon,
-                    acceptance_tol);
+                    acceptance_tol
+                );
 
-                if( err )
+                if(err)
                     return err;
             }
 
@@ -5953,7 +5813,6 @@ lis_egli_block_first_solve_with_recovery(
 
     return LIS_SUCCESS;
 }
-
 
 /*
  * Convert one M-orthogonal transformed residual block into the next
@@ -5980,14 +5839,14 @@ lis_egli_block_transformed_next_block(
     LIS_VECTOR metric_candidate[],
     LIS_VECTOR metric_basis[],
     LIS_VECTOR partial_q[],
-    LIS_SCALAR *t,
-    LIS_SCALAR *gram,
-    LIS_SCALAR *eval,
-    LIS_SCALAR *evec,
-    LIS_SCALAR *transform,
-    LIS_INT *next_rank)
-{
-    LIS_INT i,err;
+    LIS_SCALAR* t,
+    LIS_SCALAR* gram,
+    LIS_SCALAR* eval,
+    LIS_SCALAR* evec,
+    LIS_SCALAR* transform,
+    LIS_INT* next_rank
+) {
+    LIS_INT i, err;
     LIS_INT remaining;
     LIS_INT full_next_rank;
     LIS_INT retained_rank;
@@ -5996,31 +5855,31 @@ lis_egli_block_transformed_next_block(
     LIS_REAL residual_norm;
     LIS_REAL residual_max;
     LIS_SCALAR dot;
-    LIS_VECTOR *next_q;
+    LIS_VECTOR* next_q;
 
-    if( esolver==NULL ||
-        M==NULL ||
-        ss<1 ||
-        previous_offset<0 ||
-        previous_rank<1 ||
-        previous_offset+previous_rank>ss ||
-        next_offset<0 ||
-        next_offset>ss ||
-        basis==NULL ||
-        candidate==NULL ||
-        metric_candidate==NULL ||
-        metric_basis==NULL ||
-        partial_q==NULL ||
-        t==NULL ||
-        gram==NULL ||
-        eval==NULL ||
-        evec==NULL ||
-        transform==NULL ||
-        next_rank==NULL )
-    {
+    if(esolver == NULL ||
+       M == NULL ||
+       ss < 1 ||
+       previous_offset < 0 ||
+       previous_rank < 1 ||
+       previous_offset + previous_rank > ss ||
+       next_offset < 0 ||
+       next_offset > ss ||
+       basis == NULL ||
+       candidate == NULL ||
+       metric_candidate == NULL ||
+       metric_basis == NULL ||
+       partial_q == NULL ||
+       t == NULL ||
+       gram == NULL ||
+       eval == NULL ||
+       evec == NULL ||
+       transform == NULL ||
+       next_rank == NULL) {
         LIS_SETERR(
             LIS_ERR_ILL_ARG,
-            "invalid transformed Block Lanczos next-block arguments\n");
+            "invalid transformed Block Lanczos next-block arguments\n"
+        );
         return LIS_ERR_ILL_ARG;
     }
 
@@ -6028,54 +5887,55 @@ lis_egli_block_transformed_next_block(
 
     remaining = ss - next_offset;
 
-    if( remaining<=0 )
+    if(remaining <= 0)
         return LIS_SUCCESS;
 
     tol =
-        esolver->params[
-            LIS_EPARAMS_RESID -
-            LIS_EOPTIONS_LEN];
+        esolver->params[LIS_EPARAMS_RESID - LIS_EOPTIONS_LEN];
 
     residual_max = 0.0;
 
-    for(i=0;i<previous_rank;i++)
-    {
+    for(i = 0; i < previous_rank; i++) {
         err = lis_vector_dot(
             candidate[i],
             metric_candidate[i],
-            &dot);
+            &dot
+        );
 
-        if( err )
+        if(err)
             return err;
 
 #ifdef _COMPLEX
         residual_norm =
             sqrt(
                 fabs(
-                    (double)creal(dot)));
+                    (double)creal(dot)
+                )
+            );
 #else
         residual_norm =
             sqrt(
                 fabs(
-                    (double)dot));
+                    (double)dot
+                )
+            );
 #endif
 
-        if( residual_norm>residual_max )
+        if(residual_norm > residual_max)
             residual_max = residual_norm;
     }
 
     /*
      * Absolute happy breakdown must precede the relative rank test.
      */
-    if( residual_max<=tol )
-    {
-        for(i=0;i<remaining;i++)
-        {
+    if(residual_max <= tol) {
+        for(i = 0; i < remaining; i++) {
             err = lis_vector_set_all(
                 0.0,
-                basis[next_offset+i]);
+                basis[next_offset + i]
+            );
 
-            if( err )
+            if(err)
                 return err;
         }
 
@@ -6085,7 +5945,7 @@ lis_egli_block_transformed_next_block(
 
     rank_tol = (LIS_REAL)1.0e-12;
 
-    if( remaining>=previous_rank )
+    if(remaining >= previous_rank)
         next_q = &basis[next_offset];
     else
         next_q = partial_q;
@@ -6105,39 +5965,39 @@ lis_egli_block_transformed_next_block(
         gram,
         eval,
         evec,
-        transform);
+        transform
+    );
 
-    if( err )
+    if(err)
         return err;
 
     retained_rank = full_next_rank;
 
-    if( retained_rank>remaining )
+    if(retained_rank > remaining)
         retained_rank = remaining;
 
-    if( next_q==partial_q )
-    {
-        for(i=0;i<retained_rank;i++)
-        {
+    if(next_q == partial_q) {
+        for(i = 0; i < retained_rank; i++) {
             err = lis_vector_copy(
                 partial_q[i],
-                basis[next_offset+i]);
+                basis[next_offset + i]
+            );
 
-            if( err )
+            if(err)
                 return err;
         }
     }
 
-    if( retained_rank>0 )
-    {
+    if(retained_rank > 0) {
         err = lis_eigen_block_rectangular_coupling(
             previous_rank,
             retained_rank,
             eval,
             evec,
-            transform);
+            transform
+        );
 
-        if( err )
+        if(err)
             return err;
 
         err = lis_lanczos_block_projected_set_beta(
@@ -6147,9 +6007,10 @@ lis_egli_block_transformed_next_block(
             previous_rank,
             next_offset,
             retained_rank,
-            transform);
+            transform
+        );
 
-        if( err )
+        if(err)
             return err;
     }
 
@@ -6157,7 +6018,6 @@ lis_egli_block_transformed_next_block(
 
     return LIS_SUCCESS;
 }
-
 
 /*
  * Block Lanczos recurrence for the scalar transformed GLI operator:
@@ -6195,13 +6055,13 @@ lis_egli_block_transformed_project_results(
     LIS_INT ss,
     LIS_INT basis_count,
     LIS_VECTOR basis[],
-    LIS_SCALAR *t,
+    LIS_SCALAR* t,
     LIS_SCALAR active_shift,
     LIS_VECTOR scratch_Ax,
     LIS_VECTOR scratch_Bx,
-    LIS_VECTOR scratch_r)
-{
-    LIS_INT i,j,k,err;
+    LIS_VECTOR scratch_r
+) {
+    LIS_INT i, j, k, err;
     LIS_INT imax;
     LIS_INT projected_dim;
     LIS_INT projected_niter;
@@ -6221,36 +6081,36 @@ lis_egli_block_transformed_project_results(
     LIS_REAL denom;
     LIS_SCALAR nu;
     LIS_SCALAR tmp;
-    LIS_SCALAR *projected_matrix;
-    LIS_SCALAR *projected_eval;
-    LIS_SCALAR *projected_evec;
+    LIS_SCALAR* projected_matrix;
+    LIS_SCALAR* projected_eval;
+    LIS_SCALAR* projected_evec;
 
-    if( esolver==NULL ||
-        esolver->A==NULL ||
-        esolver->B==NULL ||
-        ss<1 ||
-        basis_count<1 ||
-        basis_count>ss ||
-        basis==NULL ||
-        t==NULL ||
-        scratch_Ax==NULL ||
-        scratch_Bx==NULL ||
-        scratch_r==NULL )
-    {
+    if(esolver == NULL ||
+       esolver->A == NULL ||
+       esolver->B == NULL ||
+       ss < 1 ||
+       basis_count < 1 ||
+       basis_count > ss ||
+       basis == NULL ||
+       t == NULL ||
+       scratch_Ax == NULL ||
+       scratch_Bx == NULL ||
+       scratch_r == NULL) {
         LIS_SETERR(
             LIS_ERR_ILL_ARG,
-            "invalid transformed generalized Block Lanczos result arguments\n");
+            "invalid transformed generalized Block Lanczos result arguments\n"
+        );
         return LIS_ERR_ILL_ARG;
     }
 
-    if( transform_mode!=
-            LIS_EIGEN_TRANSFORM_SHIFT_INVERT &&
-        transform_mode!=
-            LIS_EIGEN_TRANSFORM_BUCKLING )
-    {
+    if(transform_mode !=
+           LIS_EIGEN_TRANSFORM_SHIFT_INVERT &&
+       transform_mode !=
+           LIS_EIGEN_TRANSFORM_BUCKLING) {
         LIS_SETERR(
             LIS_ERR_ILL_ARG,
-            "invalid transformed generalized Block Lanczos result transform\n");
+            "invalid transformed generalized Block Lanczos result transform\n"
+        );
         return LIS_ERR_ILL_ARG;
     }
 
@@ -6261,9 +6121,7 @@ lis_egli_block_transformed_project_results(
     final_status = LIS_SUCCESS;
 
     cert_tol =
-        esolver->params[
-            LIS_EPARAMS_RESID -
-            LIS_EOPTIONS_LEN];
+        esolver->params[LIS_EPARAMS_RESID - LIS_EOPTIONS_LEN];
 
     projected_matrix = NULL;
     projected_eval = NULL;
@@ -6273,48 +6131,47 @@ lis_egli_block_transformed_project_results(
         projected_dim;
 
     projected_matrix =
-        (LIS_SCALAR *)lis_malloc(
-            projected_dim*projected_dim*
-            sizeof(LIS_SCALAR),
-            "lis_egli_block_transformed_project_results::matrix");
+        (LIS_SCALAR*)lis_malloc(
+            projected_dim * projected_dim *
+                sizeof(LIS_SCALAR),
+            "lis_egli_block_transformed_project_results::matrix"
+        );
 
     projected_eval =
-        (LIS_SCALAR *)lis_malloc(
-            projected_dim*sizeof(LIS_SCALAR),
-            "lis_egli_block_transformed_project_results::eval");
+        (LIS_SCALAR*)lis_malloc(
+            projected_dim * sizeof(LIS_SCALAR),
+            "lis_egli_block_transformed_project_results::eval"
+        );
 
     projected_evec =
-        (LIS_SCALAR *)lis_malloc(
-            projected_dim*projected_dim*
-            sizeof(LIS_SCALAR),
-            "lis_egli_block_transformed_project_results::evec");
+        (LIS_SCALAR*)lis_malloc(
+            projected_dim * projected_dim *
+                sizeof(LIS_SCALAR),
+            "lis_egli_block_transformed_project_results::evec"
+        );
 
-    if( projected_matrix==NULL ||
-        projected_eval==NULL ||
-        projected_evec==NULL )
-    {
-        if( projected_evec )
+    if(projected_matrix == NULL ||
+       projected_eval == NULL ||
+       projected_evec == NULL) {
+        if(projected_evec)
             lis_free(projected_evec);
-        if( projected_eval )
+        if(projected_eval)
             lis_free(projected_eval);
-        if( projected_matrix )
+        if(projected_matrix)
             lis_free(projected_matrix);
 
         LIS_SETERR_MEM(
-            projected_dim*projected_dim*
-            sizeof(LIS_SCALAR));
+            projected_dim * projected_dim *
+            sizeof(LIS_SCALAR)
+        );
 
         return LIS_ERR_OUT_OF_MEMORY;
     }
 
-    for(i=0;i<projected_dim;i++)
-    {
-        for(j=0;j<projected_dim;j++)
-        {
-            projected_matrix[
-                i*projected_dim+j
-            ] =
-                t[i*ss+j];
+    for(i = 0; i < projected_dim; i++) {
+        for(j = 0; j < projected_dim; j++) {
+            projected_matrix[i * projected_dim + j] =
+                t[i * ss + j];
         }
     }
 
@@ -6324,16 +6181,16 @@ lis_egli_block_transformed_project_results(
         projected_eval,
         projected_evec,
         &projected_niter,
-        &projected_error);
+        &projected_error
+    );
 
-    if( err )
+    if(err)
         goto fail;
 
     /*
      * Scalar transformed GLI ordering: decreasing |nu|.
      */
-    for(i=0;i<projected_dim-1;i++)
-    {
+    for(i = 0; i < projected_dim - 1; i++) {
         imax = i;
 
 #ifdef _COMPLEX
@@ -6342,44 +6199,34 @@ lis_egli_block_transformed_project_results(
         maxmag = fabs(projected_eval[i]);
 #endif
 
-        for(j=i+1;j<projected_dim;j++)
-        {
+        for(j = i + 1; j < projected_dim; j++) {
 #ifdef _COMPLEX
             mag = cabs(projected_eval[j]);
 #else
             mag = fabs(projected_eval[j]);
 #endif
 
-            if( mag>maxmag )
-            {
+            if(mag > maxmag) {
                 maxmag = mag;
                 imax = j;
             }
         }
 
-        if( imax!=i )
-        {
+        if(imax != i) {
             tmp = projected_eval[i];
             projected_eval[i] =
                 projected_eval[imax];
             projected_eval[imax] =
                 tmp;
 
-            for(k=0;k<projected_dim;k++)
-            {
+            for(k = 0; k < projected_dim; k++) {
                 tmp =
-                    projected_evec[
-                        k*projected_dim+i];
+                    projected_evec[k * projected_dim + i];
 
-                projected_evec[
-                    k*projected_dim+i
-                ] =
-                    projected_evec[
-                        k*projected_dim+imax];
+                projected_evec[k * projected_dim + i] =
+                    projected_evec[k * projected_dim + imax];
 
-                projected_evec[
-                    k*projected_dim+imax
-                ] =
+                projected_evec[k * projected_dim + imax] =
                     tmp;
             }
         }
@@ -6388,25 +6235,23 @@ lis_egli_block_transformed_project_results(
     /*
      * Inverse map with the actual active recovered shift.
      */
-    for(i=0;i<projected_dim;i++)
-    {
+    for(i = 0; i < projected_dim; i++) {
         nu = projected_eval[i];
 
-        if( transform_mode==
-            LIS_EIGEN_TRANSFORM_SHIFT_INVERT )
-        {
+        if(transform_mode ==
+           LIS_EIGEN_TRANSFORM_SHIFT_INVERT) {
 #ifdef _COMPLEX
             mag = cabs(nu);
 #else
             mag = fabs(nu);
 #endif
 
-            if( !isfinite((double)mag) ||
-                mag<=1.0e-30 )
-            {
+            if(!isfinite((double)mag) ||
+               mag <= 1.0e-30) {
                 LIS_SETERR(
                     LIS_BREAKDOWN,
-                    "zero transformed Block Lanczos shift-invert Ritz value\n");
+                    "zero transformed Block Lanczos shift-invert Ritz value\n"
+                );
 
                 err = LIS_BREAKDOWN;
                 goto fail;
@@ -6414,30 +6259,29 @@ lis_egli_block_transformed_project_results(
 
             esolver->evalue[i] =
                 active_shift +
-                1.0/nu;
+                1.0 / nu;
         }
-        else
-        {
+        else {
 #ifdef _COMPLEX
-            mag = cabs(nu-1.0);
+            mag = cabs(nu - 1.0);
 #else
-            mag = fabs(nu-1.0);
+            mag = fabs(nu - 1.0);
 #endif
 
-            if( !isfinite((double)mag) ||
-                mag<=1.0e-30 )
-            {
+            if(!isfinite((double)mag) ||
+               mag <= 1.0e-30) {
                 LIS_SETERR(
                     LIS_BREAKDOWN,
-                    "transformed Block Lanczos buckling Ritz value is too close to one\n");
+                    "transformed Block Lanczos buckling Ritz value is too close to one\n"
+                );
 
                 err = LIS_BREAKDOWN;
                 goto fail;
             }
 
             esolver->evalue[i] =
-                active_shift*nu/
-                (nu-1.0);
+                active_shift * nu /
+                (nu - 1.0);
         }
 
         esolver->iter[i] =
@@ -6462,48 +6306,47 @@ lis_egli_block_transformed_project_results(
     spectral_scale = fabs(active_shift);
 #endif
 
-    for(i=0;i<projected_dim;i++)
-    {
+    for(i = 0; i < projected_dim; i++) {
 #ifdef _COMPLEX
         mag = cabs(esolver->evalue[i]);
 #else
         mag = fabs(esolver->evalue[i]);
 #endif
 
-        if( mag>spectral_scale )
+        if(mag > spectral_scale)
             spectral_scale = mag;
     }
 
     zero_threshold =
-        100.0*DBL_EPSILON*
-        (spectral_scale>0.0 ?
-            spectral_scale : 1.0);
+        100.0 * DBL_EPSILON *
+        (spectral_scale > 0.0 ?
+             spectral_scale :
+             1.0);
 
-    if( esolver->options[
-        LIS_EOPTIONS_OUTPUT] )
-    {
+    if(esolver->options[LIS_EOPTIONS_OUTPUT]) {
         lis_printf(
             LIS_COMM_WORLD,
             "Transformed generalized Block Lanczos projected dimension : %D\n",
-            projected_dim);
+            projected_dim
+        );
 
         lis_printf(
             LIS_COMM_WORLD,
             "projected eigensolver iterations                          : %D\n",
-            projected_niter);
+            projected_niter
+        );
 
         lis_printf(
             LIS_COMM_WORLD,
             "projected eigensolver error                               : %e\n",
-            (double)projected_error);
+            (double)projected_error
+        );
     }
 
     /*
      * -rval returns mapped physical Ritz values without vectors.
      */
-    if( esolver->options[
-        LIS_EOPTIONS_RVAL] )
-    {
+    if(esolver->options[LIS_EOPTIONS_RVAL]) {
         esolver->retcode =
             LIS_SUCCESS;
 
@@ -6514,44 +6357,43 @@ lis_egli_block_transformed_project_results(
         return LIS_SUCCESS;
     }
 
-    if( esolver->evector==NULL )
-    {
+    if(esolver->evector == NULL) {
         LIS_SETERR(
             LIS_ERR_ILL_ARG,
-            "transformed generalized Block Lanczos eigenvector storage is unavailable\n");
+            "transformed generalized Block Lanczos eigenvector storage is unavailable\n"
+        );
 
         err = LIS_ERR_ILL_ARG;
         goto fail;
     }
 
-    for(i=0;i<projected_dim;i++)
-    {
-        if( esolver->evector[i]!=NULL )
-        {
+    for(i = 0; i < projected_dim; i++) {
+        if(esolver->evector[i] != NULL) {
             LIS_SETERR(
                 LIS_ERR_ILL_ARG,
-                "transformed generalized Block Lanczos eigenvector slot is already in use\n");
+                "transformed generalized Block Lanczos eigenvector slot is already in use\n"
+            );
 
             err = LIS_ERR_ILL_ARG;
             goto fail;
         }
 
-        if( esolver->eprecision==
-            LIS_PRECISION_DEFAULT )
-        {
+        if(esolver->eprecision ==
+           LIS_PRECISION_DEFAULT) {
             err = lis_vector_duplicate(
                 esolver->A,
-                &esolver->evector[i]);
+                &esolver->evector[i]
+            );
         }
-        else
-        {
+        else {
             err = lis_vector_duplicateex(
                 LIS_PRECISION_QUAD,
                 esolver->A,
-                &esolver->evector[i]);
+                &esolver->evector[i]
+            );
         }
 
-        if( err )
+        if(err)
             goto fail;
 
         allocated_vectors++;
@@ -6563,20 +6405,21 @@ lis_egli_block_transformed_project_results(
         projected_dim,
         projected_evec,
         projected_dim,
-        esolver->evector);
+        esolver->evector
+    );
 
-    if( err )
+    if(err)
         goto fail;
 
     err = lis_vector_copy(
         esolver->evector[0],
-        esolver->x);
+        esolver->x
+    );
 
-    if( err )
+    if(err)
         goto fail;
 
-    for(i=0;i<projected_dim;i++)
-    {
+    for(i = 0; i < projected_dim; i++) {
         err = lis_esolver_generalized_residual(
             esolver->A,
             esolver->B,
@@ -6585,9 +6428,10 @@ lis_egli_block_transformed_project_results(
             scratch_Ax,
             scratch_Bx,
             scratch_r,
-            &cert_resid);
+            &cert_resid
+        );
 
-        if( err )
+        if(err)
             goto fail;
 
 #ifdef _COMPLEX
@@ -6596,9 +6440,8 @@ lis_egli_block_transformed_project_results(
         lmag = fabs(esolver->evalue[i]);
 #endif
 
-        if( spectral_scale>0.0 &&
-            lmag<=zero_threshold )
-        {
+        if(spectral_scale > 0.0 &&
+           lmag <= zero_threshold) {
             /*
              * The common helper has already formed scratch_Ax,
              * scratch_Bx and scratch_r. Reuse them; zero-mode
@@ -6606,58 +6449,59 @@ lis_egli_block_transformed_project_results(
              */
             err = lis_vector_nrm2(
                 scratch_Ax,
-                &anrm);
+                &anrm
+            );
 
-            if( err )
+            if(err)
                 goto fail;
 
             err = lis_vector_nrm2(
                 scratch_Bx,
-                &bnrm);
+                &bnrm
+            );
 
-            if( err )
+            if(err)
                 goto fail;
 
             err = lis_vector_nrm2(
                 scratch_r,
-                &rnrm);
+                &rnrm
+            );
 
-            if( err )
+            if(err)
                 goto fail;
 
             denom =
                 anrm +
-                spectral_scale*bnrm;
+                spectral_scale * bnrm;
 
-            if( !isfinite((double)anrm) ||
-                !isfinite((double)bnrm) ||
-                !isfinite((double)rnrm) ||
-                !isfinite((double)denom) )
-            {
+            if(!isfinite((double)anrm) ||
+               !isfinite((double)bnrm) ||
+               !isfinite((double)rnrm) ||
+               !isfinite((double)denom)) {
                 LIS_SETERR(
                     LIS_BREAKDOWN,
-                    "non-finite zero-mode Block Lanczos certification data\n");
+                    "non-finite zero-mode Block Lanczos certification data\n"
+                );
 
                 err = LIS_BREAKDOWN;
                 goto fail;
             }
 
-            if( denom>0.0 )
-            {
+            if(denom > 0.0) {
                 cert_resid =
-                    rnrm/denom;
+                    rnrm / denom;
             }
-            else
-            {
+            else {
                 cert_resid =
                     rnrm;
             }
 
-            if( !isfinite((double)cert_resid) )
-            {
+            if(!isfinite((double)cert_resid)) {
                 LIS_SETERR(
                     LIS_BREAKDOWN,
-                    "non-finite zero-mode Block Lanczos certification residual\n");
+                    "non-finite zero-mode Block Lanczos certification residual\n"
+                );
 
                 err = LIS_BREAKDOWN;
                 goto fail;
@@ -6668,18 +6512,17 @@ lis_egli_block_transformed_project_results(
             cert_resid;
 
         /* Only explicitly requested Ritz pairs determine convergence. */
-        if( cert_resid>cert_tol &&
-            (!esolver->requested_nev_active ||
-             esolver->requested_nev<=0 || i<esolver->requested_nev) &&
-            final_status==LIS_SUCCESS )
-        {
+        if(cert_resid > cert_tol &&
+           (!esolver->requested_nev_active ||
+            esolver->requested_nev <= 0 || i < esolver->requested_nev) &&
+           final_status == LIS_SUCCESS) {
             final_status =
                 LIS_MAXITER;
         }
     }
 
-    if( esolver->requested_nev_active &&
-        esolver->requested_nev>projected_dim )
+    if(esolver->requested_nev_active &&
+       esolver->requested_nev > projected_dim)
         final_status = LIS_MAXITER;
 
     esolver->retcode =
@@ -6693,34 +6536,32 @@ lis_egli_block_transformed_project_results(
 
 fail:
 
-    for(i=0;i<allocated_vectors;i++)
-    {
-        if( esolver->evector[i]!=NULL )
-        {
+    for(i = 0; i < allocated_vectors; i++) {
+        if(esolver->evector[i] != NULL) {
             lis_vector_destroy(
-                esolver->evector[i]);
+                esolver->evector[i]
+            );
 
             esolver->evector[i] =
                 NULL;
         }
     }
 
-    if( projected_evec )
+    if(projected_evec)
         lis_free(projected_evec);
-    if( projected_eval )
+    if(projected_eval)
         lis_free(projected_eval);
-    if( projected_matrix )
+    if(projected_matrix)
         lis_free(projected_matrix);
 
     return err;
 }
 
-
 static LIS_INT
 lis_egli_block_transformed(
-    LIS_ESOLVER esolver)
-{
-    LIS_INT i,j,err;
+    LIS_ESOLVER esolver
+) {
+    LIS_INT i, j, err;
     LIS_INT transform_mode;
     LIS_INT ss;
     LIS_INT block_size;
@@ -6752,29 +6593,30 @@ lis_egli_block_transformed(
     LIS_SOLVER solver;
     LIS_PRECON precon;
 
-    LIS_VECTOR *basis;
-    LIS_VECTOR *raw;
-    LIS_VECTOR *candidate;
-    LIS_VECTOR *metric_candidate;
-    LIS_VECTOR *metric_basis;
+    LIS_VECTOR* basis;
+    LIS_VECTOR* raw;
+    LIS_VECTOR* candidate;
+    LIS_VECTOR* metric_candidate;
+    LIS_VECTOR* metric_basis;
 
-    LIS_INT *block_offset;
-    LIS_INT *block_rank;
+    LIS_INT* block_offset;
+    LIS_INT* block_rank;
 
-    LIS_SCALAR *t;
-    LIS_SCALAR *alpha;
-    LIS_SCALAR *coeff;
-    LIS_SCALAR *gram_work;
-    LIS_SCALAR *eval;
-    LIS_SCALAR *evec;
-    LIS_SCALAR *rank_transform;
+    LIS_SCALAR* t;
+    LIS_SCALAR* alpha;
+    LIS_SCALAR* coeff;
+    LIS_SCALAR* gram_work;
+    LIS_SCALAR* eval;
+    LIS_SCALAR* evec;
+    LIS_SCALAR* rank_transform;
 
     LIS_DEBUG_FUNC_IN;
 
 #ifdef _COMPLEX
     LIS_SETERR(
         LIS_ERR_NOT_IMPLEMENTED,
-        "complex transformed generalized Block Lanczos is not implemented yet\n");
+        "complex transformed generalized Block Lanczos is not implemented yet\n"
+    );
 
     esolver->retcode =
         LIS_ERR_NOT_IMPLEMENTED;
@@ -6782,13 +6624,13 @@ lis_egli_block_transformed(
     return LIS_ERR_NOT_IMPLEMENTED;
 #endif
 
-    if( esolver==NULL ||
-        esolver->A==NULL ||
-        esolver->B==NULL )
-    {
+    if(esolver == NULL ||
+       esolver->A == NULL ||
+       esolver->B == NULL) {
         LIS_SETERR(
             LIS_ERR_ILL_ARG,
-            "invalid transformed generalized Block Lanczos state\n");
+            "invalid transformed generalized Block Lanczos state\n"
+        );
         return LIS_ERR_ILL_ARG;
     }
 
@@ -6798,36 +6640,33 @@ lis_egli_block_transformed(
     transform_mode =
         esolver->transform;
 
-    if( transform_mode!=
-            LIS_EIGEN_TRANSFORM_SHIFT_INVERT &&
-        transform_mode!=
-            LIS_EIGEN_TRANSFORM_BUCKLING )
-    {
+    if(transform_mode !=
+           LIS_EIGEN_TRANSFORM_SHIFT_INVERT &&
+       transform_mode !=
+           LIS_EIGEN_TRANSFORM_BUCKLING) {
         LIS_SETERR(
             LIS_ERR_ILL_ARG,
-            "unsupported generalized Block Lanczos spectral transform\n");
+            "unsupported generalized Block Lanczos spectral transform\n"
+        );
         return LIS_ERR_ILL_ARG;
     }
 
     ss =
-        esolver->options[
-            LIS_EOPTIONS_SUBSPACE];
+        esolver->options[LIS_EOPTIONS_SUBSPACE];
 
     block_size =
         esolver->block_size;
 
     tol =
-        esolver->params[
-            LIS_EPARAMS_RESID -
-            LIS_EOPTIONS_LEN];
+        esolver->params[LIS_EPARAMS_RESID - LIS_EOPTIONS_LEN];
 
-    if( ss<1 ||
-        block_size<2 ||
-        block_size>ss )
-    {
+    if(ss < 1 ||
+       block_size < 2 ||
+       block_size > ss) {
         LIS_SETERR(
             LIS_ERR_ILL_ARG,
-            "invalid transformed generalized Block Lanczos block layout\n");
+            "invalid transformed generalized Block Lanczos block layout\n"
+        );
         return LIS_ERR_ILL_ARG;
     }
 
@@ -6835,25 +6674,20 @@ lis_egli_block_transformed(
      * Scalar transformed GLI uses A as the positive metric for
      * buckling and B otherwise.
      */
-    if( transform_mode==
-        LIS_EIGEN_TRANSFORM_BUCKLING )
-    {
+    if(transform_mode ==
+       LIS_EIGEN_TRANSFORM_BUCKLING) {
         M = A;
     }
-    else
-    {
+    else {
         M = B;
     }
 
     requested_shift =
         esolver->ishift;
 
-    if( requested_shift==0.0 )
-    {
+    if(requested_shift == 0.0) {
         requested_shift =
-            esolver->params[
-                LIS_EPARAMS_SHIFT -
-                LIS_EOPTIONS_LEN];
+            esolver->params[LIS_EPARAMS_SHIFT - LIS_EOPTIONS_LEN];
     }
 
     active_shift =
@@ -6880,12 +6714,12 @@ lis_egli_block_transformed(
     evec = NULL;
     rank_transform = NULL;
 
-    if( esolver->work==NULL ||
-        esolver->worklen<3+ss )
-    {
+    if(esolver->work == NULL ||
+       esolver->worklen < 3 + ss) {
         LIS_SETERR(
             LIS_ERR_ILL_ARG,
-            "transformed generalized Block Lanczos workspace is too small\n");
+            "transformed generalized Block Lanczos workspace is too small\n"
+        );
         return LIS_ERR_ILL_ARG;
     }
 
@@ -6897,9 +6731,10 @@ lis_egli_block_transformed(
         block_size,
         &nominal_block_count,
         &block_offset,
-        &block_rank);
+        &block_rank
+    );
 
-    if( err )
+    if(err)
         goto cleanup;
 
     nominal_rank =
@@ -6908,96 +6743,109 @@ lis_egli_block_transformed(
     err = lis_egli_block_alloc_vectors(
         esolver,
         block_size,
-        &raw);
+        &raw
+    );
 
-    if( err )
+    if(err)
         goto cleanup;
 
     err = lis_egli_block_alloc_vectors(
         esolver,
         block_size,
-        &candidate);
+        &candidate
+    );
 
-    if( err )
+    if(err)
         goto cleanup;
 
     err = lis_egli_block_alloc_vectors(
         esolver,
         block_size,
-        &metric_candidate);
+        &metric_candidate
+    );
 
-    if( err )
+    if(err)
         goto cleanup;
 
     err = lis_egli_block_alloc_vectors(
         esolver,
         block_size,
-        &metric_basis);
+        &metric_basis
+    );
 
-    if( err )
+    if(err)
         goto cleanup;
 
-    t = (LIS_SCALAR *)lis_malloc(
-        ss*ss*sizeof(LIS_SCALAR),
-        "lis_egli_block_transformed::t");
+    t = (LIS_SCALAR*)lis_malloc(
+        ss * ss * sizeof(LIS_SCALAR),
+        "lis_egli_block_transformed::t"
+    );
 
-    alpha = (LIS_SCALAR *)lis_malloc(
-        block_size*block_size*sizeof(LIS_SCALAR),
-        "lis_egli_block_transformed::alpha");
+    alpha = (LIS_SCALAR*)lis_malloc(
+        block_size * block_size * sizeof(LIS_SCALAR),
+        "lis_egli_block_transformed::alpha"
+    );
 
-    coeff = (LIS_SCALAR *)lis_malloc(
-        ss*block_size*sizeof(LIS_SCALAR),
-        "lis_egli_block_transformed::coeff");
+    coeff = (LIS_SCALAR*)lis_malloc(
+        ss * block_size * sizeof(LIS_SCALAR),
+        "lis_egli_block_transformed::coeff"
+    );
 
-    gram_work = (LIS_SCALAR *)lis_malloc(
-        ss*block_size*sizeof(LIS_SCALAR),
-        "lis_egli_block_transformed::gram_work");
+    gram_work = (LIS_SCALAR*)lis_malloc(
+        ss * block_size * sizeof(LIS_SCALAR),
+        "lis_egli_block_transformed::gram_work"
+    );
 
-    eval = (LIS_SCALAR *)lis_malloc(
-        block_size*sizeof(LIS_SCALAR),
-        "lis_egli_block_transformed::eval");
+    eval = (LIS_SCALAR*)lis_malloc(
+        block_size * sizeof(LIS_SCALAR),
+        "lis_egli_block_transformed::eval"
+    );
 
-    evec = (LIS_SCALAR *)lis_malloc(
-        block_size*block_size*sizeof(LIS_SCALAR),
-        "lis_egli_block_transformed::evec");
+    evec = (LIS_SCALAR*)lis_malloc(
+        block_size * block_size * sizeof(LIS_SCALAR),
+        "lis_egli_block_transformed::evec"
+    );
 
-    rank_transform = (LIS_SCALAR *)lis_malloc(
-        block_size*block_size*sizeof(LIS_SCALAR),
-        "lis_egli_block_transformed::rank_transform");
+    rank_transform = (LIS_SCALAR*)lis_malloc(
+        block_size * block_size * sizeof(LIS_SCALAR),
+        "lis_egli_block_transformed::rank_transform"
+    );
 
-    if( t==NULL ||
-        alpha==NULL ||
-        coeff==NULL ||
-        gram_work==NULL ||
-        eval==NULL ||
-        evec==NULL ||
-        rank_transform==NULL )
-    {
+    if(t == NULL ||
+       alpha == NULL ||
+       coeff == NULL ||
+       gram_work == NULL ||
+       eval == NULL ||
+       evec == NULL ||
+       rank_transform == NULL) {
         LIS_SETERR_MEM(
-            ss*ss*sizeof(LIS_SCALAR));
+            ss * ss * sizeof(LIS_SCALAR)
+        );
 
         err = LIS_ERR_OUT_OF_MEMORY;
         goto cleanup;
     }
 
-    for(i=0;i<ss*ss;i++)
+    for(i = 0; i < ss * ss; i++)
         t[i] = 0.0;
 
     err = lis_lanczos_block_initial_raw(
         block_size,
         nominal_rank,
-        raw);
+        raw
+    );
 
-    if( err )
+    if(err)
         goto cleanup;
 
     err = lis_matvec_block(
         M,
         nominal_rank,
         raw,
-        metric_candidate);
+        metric_candidate
+    );
 
-    if( err )
+    if(err)
         goto cleanup;
 
     rank_tol =
@@ -7018,16 +6866,17 @@ lis_egli_block_transformed(
         coeff,
         eval,
         evec,
-        rank_transform);
+        rank_transform
+    );
 
-    if( err )
+    if(err)
         goto cleanup;
 
-    if( active_rank==0 )
-    {
+    if(active_rank == 0) {
         LIS_SETERR(
             LIS_BREAKDOWN,
-            "transformed generalized Block Lanczos initial block has zero rank\n");
+            "transformed generalized Block Lanczos initial block has zero rank\n"
+        );
 
         err = LIS_BREAKDOWN;
         goto cleanup;
@@ -7038,72 +6887,72 @@ lis_egli_block_transformed(
     basis_count = active_rank;
     active_block_count = 1;
 
-    for(i=1;i<ss;i++)
-    {
+    for(i = 1; i < ss; i++) {
         block_offset[i] = -1;
         block_rank[i] = 0;
     }
 
-    if( requested_shift!=0.0 )
-    {
+    if(requested_shift != 0.0) {
         err = lis_matrix_create_operator(
             1.0,
             A,
             -requested_shift,
             B,
-            &Sop);
+            &Sop
+        );
 
-        if( err )
+        if(err)
             goto cleanup;
 
         S = Sop;
     }
 
     err = lis_solver_create(
-        &solver);
+        &solver
+    );
 
-    if( err )
+    if(err)
         goto cleanup;
 
     lis_solver_set_option(
         "-i bicg -p none",
-        solver);
+        solver
+    );
 
-    if( esolver->linear_options && esolver->linear_options[0] )
-    {
-        err = lis_solver_set_option(esolver->linear_options,solver);
-        if( err ) goto cleanup;
+    if(esolver->linear_options && esolver->linear_options[0]) {
+        err = lis_solver_set_option(esolver->linear_options, solver);
+        if(err) goto cleanup;
     }
 
     err = lis_solver_set_optionC(
-        solver);
+        solver
+    );
 
-    if( err )
+    if(err)
         goto cleanup;
 
-    err = lis_esolver_rebuild_precon(S,solver,&precon);
+    err = lis_esolver_rebuild_precon(S, solver, &precon);
 
-    if( err )
+    if(err)
         goto cleanup;
 
     current_block = 0;
 
-    while( current_block<active_block_count )
-    {
+    while(current_block < active_block_count) {
         current_offset =
             block_offset[current_block];
 
         current_rank =
             block_rank[current_block];
 
-        if( current_offset<0 ||
-            current_rank<1 ||
-            current_rank>block_size ||
-            current_offset+current_rank>basis_count )
-        {
+        if(current_offset < 0 ||
+           current_rank < 1 ||
+           current_rank > block_size ||
+           current_offset + current_rank > basis_count) {
             LIS_SETERR(
                 LIS_ERR_ILL_ARG,
-                "invalid transformed generalized Block Lanczos numerical layout\n");
+                "invalid transformed generalized Block Lanczos numerical layout\n"
+            );
 
             err = LIS_ERR_ILL_ARG;
             goto cleanup;
@@ -7113,13 +6962,13 @@ lis_egli_block_transformed(
             M,
             current_rank,
             &basis[current_offset],
-            metric_candidate);
+            metric_candidate
+        );
 
-        if( err )
+        if(err)
             goto cleanup;
 
-        if( current_block==0 )
-        {
+        if(current_block == 0) {
             err =
                 lis_egli_block_first_solve_with_recovery(
                     A,
@@ -7133,17 +6982,17 @@ lis_egli_block_transformed(
                     &Sop,
                     requested_shift,
                     tol,
-                    &active_shift);
+                    &active_shift
+                );
         }
-        else
-        {
-            for(j=0;j<current_rank;j++)
-            {
+        else {
+            for(j = 0; j < current_rank; j++) {
                 err = lis_vector_set_all(
                     0.0,
-                    candidate[j]);
+                    candidate[j]
+                );
 
-                if( err )
+                if(err)
                     break;
 
                 err = lis_egli_solve_with_retry(
@@ -7152,40 +7001,34 @@ lis_egli_block_transformed(
                     candidate[j],
                     solver,
                     &precon,
-                    tol);
+                    tol
+                );
 
-                if( err )
+                if(err)
                     break;
             }
         }
 
-        if( err )
+        if(err)
             goto cleanup;
 
-        if( current_block>0 )
-        {
+        if(current_block > 0) {
             previous_offset =
-                block_offset[
-                    current_block-1];
+                block_offset[current_block - 1];
 
             previous_rank =
-                block_rank[
-                    current_block-1];
+                block_rank[current_block - 1];
 
-            for(j=0;j<current_rank;j++)
-            {
-                for(i=0;i<previous_rank;i++)
-                {
+            for(j = 0; j < current_rank; j++) {
+                for(i = 0; i < previous_rank; i++) {
                     err = lis_vector_axpy(
-                        -t[
-                            (previous_offset+i)*ss+
-                            (current_offset+j)
-                        ],
-                        basis[
-                            previous_offset+i],
-                        candidate[j]);
+                        -t[(previous_offset + i) * ss +
+                           (current_offset + j)],
+                        basis[previous_offset + i],
+                        candidate[j]
+                    );
 
-                    if( err )
+                    if(err)
                         goto cleanup;
                 }
             }
@@ -7198,9 +7041,10 @@ lis_egli_block_transformed(
             current_rank,
             candidate,
             metric_candidate,
-            alpha);
+            alpha
+        );
 
-        if( err )
+        if(err)
             goto cleanup;
 
         err = lis_lanczos_block_projected_set_alpha(
@@ -7208,26 +7052,24 @@ lis_egli_block_transformed(
             t,
             current_offset,
             current_rank,
-            alpha);
+            alpha
+        );
 
-        if( err )
+        if(err)
             goto cleanup;
 
-        if( basis_count>=ss )
+        if(basis_count >= ss)
             break;
 
-        for(j=0;j<current_rank;j++)
-        {
-            for(i=0;i<current_rank;i++)
-            {
+        for(j = 0; j < current_rank; j++) {
+            for(i = 0; i < current_rank; i++) {
                 err = lis_vector_axpy(
-                    -alpha[
-                        i*current_rank+j],
-                    basis[
-                        current_offset+i],
-                    candidate[j]);
+                    -alpha[i * current_rank + j],
+                    basis[current_offset + i],
+                    candidate[j]
+                );
 
-                if( err )
+                if(err)
                     goto cleanup;
             }
         }
@@ -7236,9 +7078,10 @@ lis_egli_block_transformed(
             M,
             current_rank,
             candidate,
-            metric_candidate);
+            metric_candidate
+        );
 
-        if( err )
+        if(err)
             goto cleanup;
 
         err = lis_eigen_block_borthogonalize(
@@ -7250,9 +7093,10 @@ lis_egli_block_transformed(
             metric_candidate,
             1,
             coeff,
-            gram_work);
+            gram_work
+        );
 
-        if( err )
+        if(err)
             goto cleanup;
 
         next_offset =
@@ -7278,30 +7122,29 @@ lis_egli_block_transformed(
                 eval,
                 evec,
                 rank_transform,
-                &next_rank);
+                &next_rank
+            );
 
-        if( err )
+        if(err)
             goto cleanup;
 
-        if( next_rank==0 )
+        if(next_rank == 0)
             break;
 
-        if( active_block_count>=ss )
-        {
+        if(active_block_count >= ss) {
             LIS_SETERR(
                 LIS_ERR_ILL_ARG,
-                "transformed generalized Block Lanczos metadata overflow\n");
+                "transformed generalized Block Lanczos metadata overflow\n"
+            );
 
             err = LIS_ERR_ILL_ARG;
             goto cleanup;
         }
 
-        block_offset[
-            active_block_count] =
+        block_offset[active_block_count] =
             next_offset;
 
-        block_rank[
-            active_block_count] =
+        block_rank[active_block_count] =
             next_rank;
 
         basis_count += next_rank;
@@ -7312,23 +7155,24 @@ lis_egli_block_transformed(
     esolver->nev =
         basis_count;
 
-    if( esolver->options[
-        LIS_EOPTIONS_OUTPUT] )
-    {
+    if(esolver->options[LIS_EOPTIONS_OUTPUT]) {
         lis_printf(
             LIS_COMM_WORLD,
             "Transformed generalized Block Lanczos basis dimension : %D\n",
-            basis_count);
+            basis_count
+        );
 
         lis_printf(
             LIS_COMM_WORLD,
             "Transformed generalized Block Lanczos active blocks   : %D\n",
-            active_block_count);
+            active_block_count
+        );
 
         lis_printf(
             LIS_COMM_WORLD,
             "Transformed generalized Block Lanczos active shift    : %e\n",
-            (double)active_shift);
+            (double)active_shift
+        );
     }
 
     /*
@@ -7345,76 +7189,79 @@ lis_egli_block_transformed(
             active_shift,
             esolver->work[0],
             esolver->work[1],
-            esolver->work[2]);
+            esolver->work[2]
+        );
 
 cleanup:
 
-    if( err!=LIS_SUCCESS )
+    if(err != LIS_SUCCESS)
         esolver->retcode = err;
 
-    if( precon )
+    if(precon)
         lis_precon_destroy(precon);
 
-    if( solver )
+    if(solver)
         lis_solver_destroy(solver);
 
-    if( Sop )
+    if(Sop)
         lis_matrix_destroy(Sop);
 
-    if( rank_transform )
+    if(rank_transform)
         lis_free(rank_transform);
 
-    if( evec )
+    if(evec)
         lis_free(evec);
 
-    if( eval )
+    if(eval)
         lis_free(eval);
 
-    if( gram_work )
+    if(gram_work)
         lis_free(gram_work);
 
-    if( coeff )
+    if(coeff)
         lis_free(coeff);
 
-    if( alpha )
+    if(alpha)
         lis_free(alpha);
 
-    if( t )
+    if(t)
         lis_free(t);
 
-    if( block_rank )
+    if(block_rank)
         lis_free(block_rank);
 
-    if( block_offset )
+    if(block_offset)
         lis_free(block_offset);
 
     lis_egli_block_free_vectors(
         block_size,
-        metric_basis);
+        metric_basis
+    );
 
     lis_egli_block_free_vectors(
         block_size,
-        metric_candidate);
+        metric_candidate
+    );
 
     lis_egli_block_free_vectors(
         block_size,
-        candidate);
+        candidate
+    );
 
     lis_egli_block_free_vectors(
         block_size,
-        raw);
+        raw
+    );
 
     LIS_DEBUG_FUNC_OUT;
 
     return err;
 }
 
-
 #undef __FUNC__
 #define __FUNC__ "lis_egli_block"
-LIS_INT lis_egli_block(LIS_ESOLVER esolver)
-{
-    LIS_INT i,err;
+LIS_INT lis_egli_block(LIS_ESOLVER esolver) {
+    LIS_INT i, err;
     LIS_INT ss;
     LIS_INT block_size;
     LIS_INT block_count;
@@ -7425,16 +7272,16 @@ LIS_INT lis_egli_block(LIS_ESOLVER esolver)
     LIS_INT basis_count;
     LIS_INT active_block_count;
     LIS_INT expected_worklen;
-    LIS_INT *block_offset;
-    LIS_INT *block_rank;
-    LIS_VECTOR *basis;
-    LIS_VECTOR *dual_basis;
-    LIS_VECTOR *candidate;
-    LIS_VECTOR *dual_candidate;
-    LIS_SCALAR *t;
-    LIS_SCALAR *alpha;
-    LIS_SCALAR *coeff;
-    LIS_SCALAR *gram_work;
+    LIS_INT* block_offset;
+    LIS_INT* block_rank;
+    LIS_VECTOR* basis;
+    LIS_VECTOR* dual_basis;
+    LIS_VECTOR* candidate;
+    LIS_VECTOR* dual_candidate;
+    LIS_SCALAR* t;
+    LIS_SCALAR* alpha;
+    LIS_SCALAR* coeff;
+    LIS_SCALAR* gram_work;
     LIS_SOLVER solver;
     LIS_PRECON precon;
 
@@ -7443,35 +7290,33 @@ LIS_INT lis_egli_block(LIS_ESOLVER esolver)
     block_offset = NULL;
     block_rank = NULL;
 
-    if( esolver==NULL ||
-        esolver->block_size<=1 )
-    {
+    if(esolver == NULL ||
+       esolver->block_size <= 1) {
         LIS_SETERR(
             LIS_ERR_ILL_ARG,
-            "invalid generalized Block Lanczos dispatch arguments\n");
+            "invalid generalized Block Lanczos dispatch arguments\n"
+        );
         return LIS_ERR_ILL_ARG;
     }
 
-    if( esolver->transform !=
-        LIS_EIGEN_TRANSFORM_AUTO )
-    {
-        return
-            lis_egli_block_transformed(
-                esolver);
+    if(esolver->transform !=
+       LIS_EIGEN_TRANSFORM_AUTO) {
+        return lis_egli_block_transformed(
+            esolver
+        );
     }
 
     ss =
-        esolver->options[
-            LIS_EOPTIONS_SUBSPACE];
+        esolver->options[LIS_EOPTIONS_SUBSPACE];
 
     block_size = esolver->block_size;
 
-    if( ss<1 ||
-        block_size>ss )
-    {
+    if(ss < 1 ||
+       block_size > ss) {
         LIS_SETERR(
             LIS_ERR_ILL_ARG,
-            "invalid generalized Block Lanczos workspace dimensions\n");
+            "invalid generalized Block Lanczos workspace dimensions\n"
+        );
         return LIS_ERR_ILL_ARG;
     }
 
@@ -7499,15 +7344,15 @@ LIS_INT lis_egli_block(LIS_ESOLVER esolver)
      */
     expected_worklen =
         NWORK +
-        2*ss +
-        2*block_size;
+        2 * ss +
+        2 * block_size;
 
-    if( esolver->work==NULL ||
-        esolver->worklen!=expected_worklen )
-    {
+    if(esolver->work == NULL ||
+       esolver->worklen != expected_worklen) {
         LIS_SETERR(
             LIS_ERR_ILL_ARG,
-            "invalid generalized Block Lanczos work layout\n");
+            "invalid generalized Block Lanczos work layout\n"
+        );
         return LIS_ERR_ILL_ARG;
     }
 
@@ -7515,37 +7360,34 @@ LIS_INT lis_egli_block(LIS_ESOLVER esolver)
         &esolver->work[NWORK];
 
     dual_basis =
-        &esolver->work[NWORK+ss];
+        &esolver->work[NWORK + ss];
 
     candidate =
-        &esolver->work[NWORK+2*ss];
+        &esolver->work[NWORK + 2 * ss];
 
     dual_candidate =
-        &esolver->work[
-            NWORK+2*ss+block_size];
+        &esolver->work[NWORK + 2 * ss + block_size];
 
-    for(i=0;i<ss;i++)
-    {
-        if( basis[i]==NULL ||
-            dual_basis[i]==NULL ||
-            basis[i]==dual_basis[i] )
-        {
+    for(i = 0; i < ss; i++) {
+        if(basis[i] == NULL ||
+           dual_basis[i] == NULL ||
+           basis[i] == dual_basis[i]) {
             LIS_SETERR(
                 LIS_ERR_ILL_ARG,
-                "invalid generalized Block Lanczos basis workspace\n");
+                "invalid generalized Block Lanczos basis workspace\n"
+            );
             return LIS_ERR_ILL_ARG;
         }
     }
 
-    for(i=0;i<block_size;i++)
-    {
-        if( candidate[i]==NULL ||
-            dual_candidate[i]==NULL ||
-            candidate[i]==dual_candidate[i] )
-        {
+    for(i = 0; i < block_size; i++) {
+        if(candidate[i] == NULL ||
+           dual_candidate[i] == NULL ||
+           candidate[i] == dual_candidate[i]) {
             LIS_SETERR(
                 LIS_ERR_ILL_ARG,
-                "invalid generalized Block Lanczos candidate workspace\n");
+                "invalid generalized Block Lanczos candidate workspace\n"
+            );
             return LIS_ERR_ILL_ARG;
         }
     }
@@ -7559,24 +7401,24 @@ LIS_INT lis_egli_block(LIS_ESOLVER esolver)
         block_size,
         &block_count,
         &block_offset,
-        &block_rank);
+        &block_rank
+    );
 
-    if( err )
-    {
+    if(err) {
         return err;
     }
 
-    if( block_count<1 ||
-        block_offset[0]!=0 ||
-        block_rank[0]<1 ||
-        block_rank[0]>block_size )
-    {
+    if(block_count < 1 ||
+       block_offset[0] != 0 ||
+       block_rank[0] < 1 ||
+       block_rank[0] > block_size) {
         lis_free(block_rank);
         lis_free(block_offset);
 
         LIS_SETERR(
             LIS_ERR_ILL_ARG,
-            "invalid generalized Block Lanczos nominal layout\n");
+            "invalid generalized Block Lanczos nominal layout\n"
+        );
         return LIS_ERR_ILL_ARG;
     }
 
@@ -7590,10 +7432,10 @@ LIS_INT lis_egli_block(LIS_ESOLVER esolver)
         dual_basis,
         candidate,
         dual_candidate,
-        &active_rank);
+        &active_rank
+    );
 
-    if( err )
-    {
+    if(err) {
         lis_free(block_rank);
         lis_free(block_offset);
         return err;
@@ -7609,8 +7451,7 @@ LIS_INT lis_egli_block(LIS_ESOLVER esolver)
     basis_count = active_rank;
     active_block_count = 1;
 
-    for(i=1;i<ss;i++)
-    {
+    for(i = 1; i < ss; i++) {
         block_rank[i] = 0;
         block_offset[i] = -1;
     }
@@ -7622,52 +7463,56 @@ LIS_INT lis_egli_block(LIS_ESOLVER esolver)
     solver = NULL;
     precon = NULL;
 
-    t = (LIS_SCALAR *)lis_malloc(
-        ss*ss*sizeof(LIS_SCALAR),
-        "lis_egli_block::t");
+    t = (LIS_SCALAR*)lis_malloc(
+        ss * ss * sizeof(LIS_SCALAR),
+        "lis_egli_block::t"
+    );
 
-    alpha = (LIS_SCALAR *)lis_malloc(
-        block_size*block_size*sizeof(LIS_SCALAR),
-        "lis_egli_block::alpha");
+    alpha = (LIS_SCALAR*)lis_malloc(
+        block_size * block_size * sizeof(LIS_SCALAR),
+        "lis_egli_block::alpha"
+    );
 
-    coeff = (LIS_SCALAR *)lis_malloc(
-        ss*block_size*sizeof(LIS_SCALAR),
-        "lis_egli_block::coeff");
+    coeff = (LIS_SCALAR*)lis_malloc(
+        ss * block_size * sizeof(LIS_SCALAR),
+        "lis_egli_block::coeff"
+    );
 
-    gram_work = (LIS_SCALAR *)lis_malloc(
-        ss*block_size*sizeof(LIS_SCALAR),
-        "lis_egli_block::gram_work");
+    gram_work = (LIS_SCALAR*)lis_malloc(
+        ss * block_size * sizeof(LIS_SCALAR),
+        "lis_egli_block::gram_work"
+    );
 
-    if( t==NULL ||
-        alpha==NULL ||
-        coeff==NULL ||
-        gram_work==NULL )
-    {
-        if( gram_work ) lis_free(gram_work);
-        if( coeff ) lis_free(coeff);
-        if( alpha ) lis_free(alpha);
-        if( t ) lis_free(t);
+    if(t == NULL ||
+       alpha == NULL ||
+       coeff == NULL ||
+       gram_work == NULL) {
+        if(gram_work) lis_free(gram_work);
+        if(coeff) lis_free(coeff);
+        if(alpha) lis_free(alpha);
+        if(t) lis_free(t);
 
         lis_free(block_rank);
         lis_free(block_offset);
 
         LIS_SETERR_MEM(
-            ss*ss*sizeof(LIS_SCALAR));
+            ss * ss * sizeof(LIS_SCALAR)
+        );
 
         return LIS_ERR_OUT_OF_MEMORY;
     }
 
-    for(i=0;i<ss*ss;i++)
-    {
+    for(i = 0; i < ss * ss; i++) {
         t[i] = 0.0;
     }
 
     err = lis_egli_block_create_metric_solver(
         esolver,
         &solver,
-        &precon);
+        &precon
+    );
 
-    if( err )
+    if(err)
         goto f4_cleanup;
 
     err = lis_egli_block_first_recurrence(
@@ -7681,9 +7526,10 @@ LIS_INT lis_egli_block(LIS_ESOLVER esolver)
         precon,
         alpha,
         coeff,
-        gram_work);
+        gram_work
+    );
 
-    if( err )
+    if(err)
         goto f4_cleanup;
 
     err = lis_lanczos_block_projected_set_alpha(
@@ -7691,9 +7537,10 @@ LIS_INT lis_egli_block(LIS_ESOLVER esolver)
         t,
         block_offset[0],
         active_rank,
-        alpha);
+        alpha
+    );
 
-    if( err )
+    if(err)
         goto f4_cleanup;
 
     next_offset = active_rank;
@@ -7713,13 +7560,13 @@ LIS_INT lis_egli_block(LIS_ESOLVER esolver)
         coeff,
         gram_work,
         alpha,
-        &next_rank);
+        &next_rank
+    );
 
-    if( err )
+    if(err)
         goto f4_cleanup;
 
-    if( next_rank>0 )
-    {
+    if(next_rank > 0) {
         block_offset[1] = next_offset;
         block_rank[1] = next_rank;
         basis_count += next_rank;
@@ -7747,9 +7594,10 @@ LIS_INT lis_egli_block(LIS_ESOLVER esolver)
         &active_block_count,
         alpha,
         coeff,
-        gram_work);
+        gram_work
+    );
 
-    if( err )
+    if(err)
         goto f4_cleanup;
 
     /*
@@ -7766,35 +7614,33 @@ LIS_INT lis_egli_block(LIS_ESOLVER esolver)
         t,
         esolver->work[0],
         esolver->work[1],
-        esolver->work[2]);
+        esolver->work[2]
+    );
 
 f4_cleanup:
 
-    if( solver )
-    {
+    if(solver) {
         lis_solver_work_destroy(solver);
     }
 
-    if( precon )
-    {
+    if(precon) {
         lis_precon_destroy(precon);
     }
 
-    if( solver )
-    {
+    if(solver) {
         lis_solver_destroy(solver);
     }
 
-    if( gram_work )
+    if(gram_work)
         lis_free(gram_work);
 
-    if( coeff )
+    if(coeff)
         lis_free(coeff);
 
-    if( alpha )
+    if(alpha)
         lis_free(alpha);
 
-    if( t )
+    if(t)
         lis_free(t);
 
     lis_free(block_rank);
@@ -7805,294 +7651,286 @@ f4_cleanup:
 
 #undef __FUNC__
 #define __FUNC__ "lis_egli"
-LIS_INT lis_egli(LIS_ESOLVER esolver)
-{
-  LIS_Comm comm;
+LIS_INT lis_egli(LIS_ESOLVER esolver) {
+    LIS_Comm comm;
 
-  if( esolver->block_size>1 )
-    {
-      return lis_egli_block(esolver);
+    if(esolver->block_size > 1) {
+        return lis_egli_block(esolver);
     }
 
-  if( esolver->transform != LIS_EIGEN_TRANSFORM_AUTO )
-    {
-      return lis_egli_transformed(esolver);
+    if(esolver->transform != LIS_EIGEN_TRANSFORM_AUTO) {
+        return lis_egli_transformed(esolver);
     }
-  LIS_INT err;
-  LIS_MATRIX A,B;
-  LIS_INT ss,ic;
-  LIS_INT emaxiter,iter0,qriter;
-  LIS_REAL tol,qrerr;
-  double time,time0;    
-  LIS_INT i,j,k;
-  LIS_INT output, nigesolver;
-  LIS_REAL resid0;
-  LIS_SCALAR beta,dot;
-  LIS_VECTOR q,r,*w,*v;
-  LIS_SCALAR *t,*tq,*tr,evalue,evalue0;
-  LIS_SOLVER solver=NULL;
-  LIS_PRECON precon=NULL;
-  LIS_ESOLVER esolver2;
-  char esolvername[128],solvername[128],preconname[128];
-  LIS_INT nsol,precon_type;
-  LIS_INT rval;  
+    LIS_INT err;
+    LIS_MATRIX A, B;
+    LIS_INT ss, ic;
+    LIS_INT emaxiter, iter0, qriter;
+    LIS_REAL tol, qrerr;
+    double time, time0;
+    LIS_INT i, j, k;
+    LIS_INT output, nigesolver;
+    LIS_REAL resid0;
+    LIS_SCALAR beta, dot;
+    LIS_VECTOR q, r, *w, *v;
+    LIS_SCALAR *t, *tq, *tr, evalue, evalue0;
+    LIS_SOLVER solver = NULL;
+    LIS_PRECON precon = NULL;
+    LIS_ESOLVER esolver2;
+    char esolvername[128], solvername[128], preconname[128];
+    LIS_INT nsol, precon_type;
+    LIS_INT rval;
 
-  LIS_DEBUG_FUNC_IN;
+    LIS_DEBUG_FUNC_IN;
 
-  comm = LIS_COMM_WORLD;
+    comm = LIS_COMM_WORLD;
 
-  ss = esolver->options[LIS_EOPTIONS_SUBSPACE];
-  emaxiter = esolver->options[LIS_EOPTIONS_MAXITER];
-  tol = esolver->params[LIS_EPARAMS_RESID - LIS_EOPTIONS_LEN]; 
-  output  = esolver->options[LIS_EOPTIONS_OUTPUT];
-  nigesolver = esolver->options[LIS_EOPTIONS_INNER_GENERALIZED_ESOLVER];
-  rval = esolver->options[LIS_EOPTIONS_RVAL];    
+    ss = esolver->options[LIS_EOPTIONS_SUBSPACE];
+    emaxiter = esolver->options[LIS_EOPTIONS_MAXITER];
+    tol = esolver->params[LIS_EPARAMS_RESID - LIS_EOPTIONS_LEN];
+    output = esolver->options[LIS_EOPTIONS_OUTPUT];
+    nigesolver = esolver->options[LIS_EOPTIONS_INNER_GENERALIZED_ESOLVER];
+    rval = esolver->options[LIS_EOPTIONS_RVAL];
 
-  t = (LIS_SCALAR *)lis_malloc(ss*ss*sizeof(LIS_SCALAR), "lis_egli::t");
-  tq = (LIS_SCALAR *)lis_malloc(ss*ss*sizeof(LIS_SCALAR), "lis_egli::tq");
-  tr = (LIS_SCALAR *)lis_malloc(ss*ss*sizeof(LIS_SCALAR), "lis_egli::tr");
-  if(!t || !tq || !tr) { err=LIS_OUT_OF_MEMORY; goto callback_failure; }
-  
-  A = esolver->A;
-  B = esolver->B;
-  q = esolver->work[0];  
-  r = esolver->work[1];
-  w = &esolver->work[2];
-  v = &esolver->work[2+ss];
-  lis_vector_set_all(0.0,w[0]);  
-  lis_vector_set_all(0.0,v[0]);
-  lis_vector_set_all(1.0,q);
-
-  /* create linear solver */
-  err = lis_solver_create(&solver);
-  if(err) goto callback_failure;
-  err = lis_solver_set_option("-i bicg -p none",solver);
-  if(err) goto callback_failure;
-  err = lis_solver_set_optionC(solver);
-  if(err) goto callback_failure;
-  lis_solver_get_solver(solver, &nsol);
-  lis_solver_get_precon(solver, &precon_type);
-  lis_solver_get_solvername(nsol, solvername);
-  lis_solver_get_preconname(precon_type, preconname);
-  lis_esolver_get_esolvername(nigesolver, esolvername);
-  if( output )
-    {
-      lis_printf(comm,"inner eigensolver     : %s\n", esolvername);
-      lis_printf(comm,"linear solver         : %s\n", solvername);
-      lis_printf(comm,"preconditioner        : %s\n", preconname);
+    t = (LIS_SCALAR*)lis_malloc(ss * ss * sizeof(LIS_SCALAR), "lis_egli::t");
+    tq = (LIS_SCALAR*)lis_malloc(ss * ss * sizeof(LIS_SCALAR), "lis_egli::tq");
+    tr = (LIS_SCALAR*)lis_malloc(ss * ss * sizeof(LIS_SCALAR), "lis_egli::tr");
+    if(!t || !tq || !tr) {
+        err = LIS_OUT_OF_MEMORY;
+        goto callback_failure;
     }
 
-  /* create preconditioner */
-  solver->A = B;
-  err = lis_precon_create(solver, &precon);
-  if(err) { precon=NULL; goto callback_failure; }
+    A = esolver->A;
+    B = esolver->B;
+    q = esolver->work[0];
+    r = esolver->work[1];
+    w = &esolver->work[2];
+    v = &esolver->work[2 + ss];
+    lis_vector_set_all(0.0, w[0]);
+    lis_vector_set_all(0.0, v[0]);
+    lis_vector_set_all(1.0, q);
 
-  for (i=0;i<ss*ss;i++) t[i] = 0.0;
-
-  j=0;
-  while (j<ss-1)
-    {
-      j = j+1;
-
-      /* w(j) = r / beta(j-1) */      
-      /* v(j) = r / beta(j-1) */
-      /* r = A * v(j) */
-      /* r = r - beta(j-1) * w(j-1) */
-      
-      if (j==1) {
- 	err = lis_matvec(B, q, r);
- 	if(err) goto callback_failure;
-	lis_vector_dot(q, r, &beta);
-	beta = sqrt(fabs(beta));
-	lis_vector_copy(r, w[j]);
-	lis_vector_copy(q, v[j]);	
-	lis_vector_scale(1.0/beta, w[j]);
-	lis_vector_scale(1.0/beta, v[j]);	
-	err = lis_matvec(A, v[j], r);
-	if(err) goto callback_failure;
-	lis_vector_axpy(-beta, w[j-1], r); 	
-      }
-      else {
-	lis_vector_copy(r, w[j]);
-	lis_vector_copy(q, v[j]);	
-	lis_vector_scale(1.0/t[(j-2)*ss+j-1], w[j]);	
-	lis_vector_scale(1.0/t[(j-2)*ss+j-1], v[j]);
-	err = lis_matvec(A, v[j], r);
-	if(err) goto callback_failure;
-	lis_vector_axpy(-t[(j-2)*ss+j-1], w[j-1], r); 
-      }
-
-      /* alpha(j)  = <v(j), r> */
-      lis_vector_dot(v[j], r, &t[(j-1)*ss+j-1]); 
-
-      /* r = r - alpha(j) * w(j) */
-      lis_vector_axpy(-t[(j-1)*ss+j-1], w[j], r); 
-
-      /*
-       * Reorthogonalize the dual residual.  With w(k)=B*v(k),
-       * subtracting <v(k),r>*w(k) makes q=B^-1*r orthogonal
-       * to the existing basis in the B inner product.
-       */
-      err = lis_lanczos_reorthogonalize_dual_residual(
-          v,
-          w,
-          1,
-          j,
-          r);
-      if( err ) goto callback_failure;
-
-      /* solve B * q = r */
-      err = lis_solve_kernel(B, r, q, solver, precon);
-      if(!err)
-    {
-      lis_solver_get_status(solver,&err);
-      /* Preserve the legacy numerical-status policy for built-in operators. */
-      if(lis_callback_scope_status()) err=lis_callback_scope_status();
-      else if( B->matrix_type!=LIS_MATRIX_USER && B->matrix_type!=LIS_MATRIX_OPERATOR &&
-          solver->options[LIS_OPTIONS_PRECON]<LIS_PRECON_TYPE_USERDEF &&
-          (err==LIS_MAXITER || err==LIS_BREAKDOWN) ) err = LIS_SUCCESS;
-    }
-      if(err) goto callback_failure;
-
-      /* beta(j) = |<q,r>|^1/2 */
-      lis_vector_dot(q, r, &beta);
-      beta = sqrt(fabs(beta));
-      t[(j-1)*ss+j] = (LIS_REAL)beta;
-      
-      /* convergence check */
-      if (fabs(t[(j-1)*ss+j])<tol) break;  
-      t[j*ss+j-1] = t[(j-1)*ss+j];
+    /* create linear solver */
+    err = lis_solver_create(&solver);
+    if(err) goto callback_failure;
+    err = lis_solver_set_option("-i bicg -p none", solver);
+    if(err) goto callback_failure;
+    err = lis_solver_set_optionC(solver);
+    if(err) goto callback_failure;
+    lis_solver_get_solver(solver, &nsol);
+    lis_solver_get_precon(solver, &precon_type);
+    lis_solver_get_solvername(nsol, solvername);
+    lis_solver_get_preconname(precon_type, preconname);
+    lis_esolver_get_esolvername(nigesolver, esolvername);
+    if(output) {
+        lis_printf(comm, "inner eigensolver     : %s\n", esolvername);
+        lis_printf(comm, "linear solver         : %s\n", solvername);
+        lis_printf(comm, "preconditioner        : %s\n", preconname);
     }
 
-  /* compute eigenvalues of a symmetric tridiagonal matrix 
-     T(j) = ST'(j)S^* */
-  time0 = lis_wtime();
-  lis_array_qr(ss,t,tq,tr,&qriter,&qrerr);
-  time = lis_wtime() - time0;
-
-  for (i=0;i<ss;i++)
-    {
-      esolver->evalue[i] = t[i*ss+i];
+    /* create preconditioner */
+    solver->A = B;
+    err = lis_precon_create(solver, &precon);
+    if(err) {
+        precon = NULL;
+        goto callback_failure;
     }
 
-  if( output ) 
-    {
-      lis_printf(comm,"size of subspace      : %D\n\n", ss);
-      lis_printf(comm,"Ritz values :\n\n");
-      for (i=0;i<ss;i++)
-	{
-	  lis_printf(comm,"Generalized Lanczos: mode number          = %D\n", i);
-#ifdef _COMPLEX	  
-	  lis_printf(comm,"Generalized Lanczos: Ritz value           = (%e, %e)\n", (double)creal(esolver->evalue[i]), (double)cimag(esolver->evalue[i]));
-#else
-	  lis_printf(comm,"Generalized Lanczos: Ritz value           = %e\n", (double)esolver->evalue[i]);
-#endif	  
-	}
-      lis_printf(comm,"Lanczos: elapsed time         = %e sec.\n\n", time);  
+    for(i = 0; i < ss * ss; i++) t[i] = 0.0;
+
+    j = 0;
+    while(j < ss - 1) {
+        j = j + 1;
+
+        /* w(j) = r / beta(j-1) */
+        /* v(j) = r / beta(j-1) */
+        /* r = A * v(j) */
+        /* r = r - beta(j-1) * w(j-1) */
+
+        if(j == 1) {
+            err = lis_matvec(B, q, r);
+            if(err) goto callback_failure;
+            lis_vector_dot(q, r, &beta);
+            beta = sqrt(fabs(beta));
+            lis_vector_copy(r, w[j]);
+            lis_vector_copy(q, v[j]);
+            lis_vector_scale(1.0 / beta, w[j]);
+            lis_vector_scale(1.0 / beta, v[j]);
+            err = lis_matvec(A, v[j], r);
+            if(err) goto callback_failure;
+            lis_vector_axpy(-beta, w[j - 1], r);
+        }
+        else {
+            lis_vector_copy(r, w[j]);
+            lis_vector_copy(q, v[j]);
+            lis_vector_scale(1.0 / t[(j - 2) * ss + j - 1], w[j]);
+            lis_vector_scale(1.0 / t[(j - 2) * ss + j - 1], v[j]);
+            err = lis_matvec(A, v[j], r);
+            if(err) goto callback_failure;
+            lis_vector_axpy(-t[(j - 2) * ss + j - 1], w[j - 1], r);
+        }
+
+        /* alpha(j)  = <v(j), r> */
+        lis_vector_dot(v[j], r, &t[(j - 1) * ss + j - 1]);
+
+        /* r = r - alpha(j) * w(j) */
+        lis_vector_axpy(-t[(j - 1) * ss + j - 1], w[j], r);
+
+        /*
+         * Reorthogonalize the dual residual.  With w(k)=B*v(k),
+         * subtracting <v(k),r>*w(k) makes q=B^-1*r orthogonal
+         * to the existing basis in the B inner product.
+         */
+        err = lis_lanczos_reorthogonalize_dual_residual(
+            v,
+            w,
+            1,
+            j,
+            r
+        );
+        if(err) goto callback_failure;
+
+        /* solve B * q = r */
+        err = lis_solve_kernel(B, r, q, solver, precon);
+        if(!err) {
+            lis_solver_get_status(solver, &err);
+            /* Preserve the legacy numerical-status policy for built-in operators. */
+            if(lis_callback_scope_status()) err = lis_callback_scope_status();
+            else if(B->matrix_type != LIS_MATRIX_USER && B->matrix_type != LIS_MATRIX_OPERATOR && solver->options[LIS_OPTIONS_PRECON] < LIS_PRECON_TYPE_USERDEF && (err == LIS_MAXITER || err == LIS_BREAKDOWN)) err = LIS_SUCCESS;
+        }
+        if(err) goto callback_failure;
+
+        /* beta(j) = |<q,r>|^1/2 */
+        lis_vector_dot(q, r, &beta);
+        beta = sqrt(fabs(beta));
+        t[(j - 1) * ss + j] = (LIS_REAL)beta;
+
+        /* convergence check */
+        if(fabs(t[(j - 1) * ss + j]) < tol) break;
+        t[j * ss + j - 1] = t[(j - 1) * ss + j];
     }
-  if( rval )
-    {
-      lis_free(t);
-      lis_free(tq);
-      lis_free(tr);
-      lis_precon_destroy(precon);
-      lis_solver_destroy(solver);
-      LIS_DEBUG_FUNC_OUT;
-      return LIS_SUCCESS;
-    }
-      
-  if( output ) 
-    {
-      lis_printf(comm,"computing refined eigenpairs using inner eigensolver:\n\n");      
+
+    /* compute eigenvalues of a symmetric tridiagonal matrix
+       T(j) = ST'(j)S^* */
+    time0 = lis_wtime();
+    lis_array_qr(ss, t, tq, tr, &qriter, &qrerr);
+    time = lis_wtime() - time0;
+
+    for(i = 0; i < ss; i++) {
+        esolver->evalue[i] = t[i * ss + i];
     }
 
-  err = lis_esolver_create(&esolver2);
-  if(err) goto callback_failure;
-  esolver2->options[LIS_EOPTIONS_ESOLVER] = nigesolver;
-  esolver2->options[LIS_EOPTIONS_SUBSPACE] = 1;
-  esolver2->options[LIS_EOPTIONS_MAXITER] = emaxiter;
-  esolver2->options[LIS_EOPTIONS_OUTPUT] = esolver->options[LIS_EOPTIONS_OUTPUT];
-  esolver2->params[LIS_EPARAMS_RESID - LIS_EOPTIONS_LEN] = tol; 
-
-  /* compute refined eigenpairs */
-  for (i=0;i<ss;i++)
-    {
-      err = lis_vector_duplicate(A, &esolver->evector[i]);
-      if(err) { lis_esolver_destroy(esolver2); goto callback_failure; }
-      esolver2->ishift = esolver->evalue[i];
-      err = lis_gesolve(A, B, esolver->evector[i], &evalue, esolver2);
-      if(!err && lis_callback_scope_status()) err=lis_callback_scope_status();
-      if(!err && esolver2->retcode!=LIS_SUCCESS &&
-         esolver2->retcode!=LIS_MAXITER && esolver2->retcode!=LIS_BREAKDOWN)
-          err=esolver2->retcode;
-      if(err) { lis_esolver_destroy(esolver2); goto callback_failure; }
-      lis_esolver_work_destroy(esolver2); 
-      esolver->evalue[i] = evalue;
-      esolver->iter[i] = esolver2->iter[0];      
-      esolver->resid[i] = esolver2->resid[0];
-
-      if (i==0) 
-	{
-	  evalue0 = esolver->evalue[0];
-	  iter0 = esolver2->iter[0];
-	  resid0 = esolver2->resid[0];
-	  if( output & LIS_EPRINT_MEM ) 
-	    {
-	      for (ic=0;ic<iter0+1;ic++)
-		{
-		  esolver->rhistory[ic] = esolver2->rhistory[ic]; 
-		}
-	    }
-	  esolver->time = esolver2->time;	  
-	  esolver->ptime += esolver2->ptime;
-	  esolver->itime += esolver2->itime;
-	  esolver->p_c_time += esolver2->p_c_time;
-	  esolver->p_i_time += esolver2->p_i_time;
-	}
-
-      if (output) 
-	{
-	  lis_printf(comm,"Generalized Lanczos: mode number          = %D\n", i);
+    if(output) {
+        lis_printf(comm, "size of subspace      : %D\n\n", ss);
+        lis_printf(comm, "Ritz values :\n\n");
+        for(i = 0; i < ss; i++) {
+            lis_printf(comm, "Generalized Lanczos: mode number          = %D\n", i);
 #ifdef _COMPLEX
-	  lis_printf(comm,"Generalized Lanczos: eigenvalue           = (%e, %e)\n", (double)creal(esolver->evalue[i]), (double)cimag(esolver->evalue[i]));
-#else	  
-	  lis_printf(comm,"Generalized Lanczos: eigenvalue           = %e\n", (double)esolver->evalue[i]);
+            lis_printf(comm, "Generalized Lanczos: Ritz value           = (%e, %e)\n", (double)creal(esolver->evalue[i]), (double)cimag(esolver->evalue[i]));
+#else
+            lis_printf(comm, "Generalized Lanczos: Ritz value           = %e\n", (double)esolver->evalue[i]);
 #endif
-	  lis_printf(comm,"Generalized Lanczos: elapsed time         = %e sec.\n", esolver2->time);	  	  
-	  lis_printf(comm,"Generalized Lanczos: number of iterations = %D\n",esolver2->iter[0]);
-	  lis_printf(comm,"Generalized Lanczos: relative residual    = %e\n\n",(double)esolver2->resid[0]);
-	}
+        }
+        lis_printf(comm, "Lanczos: elapsed time         = %e sec.\n\n", time);
     }
-  esolver->evalue[0] = evalue0; 
-  esolver->iter[0] = iter0;
-  esolver->resid[0] = resid0;
+    if(rval) {
+        lis_free(t);
+        lis_free(tq);
+        lis_free(tr);
+        lis_precon_destroy(precon);
+        lis_solver_destroy(solver);
+        LIS_DEBUG_FUNC_OUT;
+        return LIS_SUCCESS;
+    }
 
-  lis_vector_copy(esolver->evector[0], esolver->x);
+    if(output) {
+        lis_printf(comm, "computing refined eigenpairs using inner eigensolver:\n\n");
+    }
 
-  lis_esolver_destroy(esolver2); 
+    err = lis_esolver_create(&esolver2);
+    if(err) goto callback_failure;
+    esolver2->options[LIS_EOPTIONS_ESOLVER] = nigesolver;
+    esolver2->options[LIS_EOPTIONS_SUBSPACE] = 1;
+    esolver2->options[LIS_EOPTIONS_MAXITER] = emaxiter;
+    esolver2->options[LIS_EOPTIONS_OUTPUT] = esolver->options[LIS_EOPTIONS_OUTPUT];
+    esolver2->params[LIS_EPARAMS_RESID - LIS_EOPTIONS_LEN] = tol;
 
-  lis_free(t); 
-  lis_free(tq);
-  lis_free(tr);
-  
-  lis_precon_destroy(precon);
-  lis_solver_destroy(solver);
+    /* compute refined eigenpairs */
+    for(i = 0; i < ss; i++) {
+        err = lis_vector_duplicate(A, &esolver->evector[i]);
+        if(err) {
+            lis_esolver_destroy(esolver2);
+            goto callback_failure;
+        }
+        esolver2->ishift = esolver->evalue[i];
+        err = lis_gesolve(A, B, esolver->evector[i], &evalue, esolver2);
+        if(!err && lis_callback_scope_status()) err = lis_callback_scope_status();
+        if(!err && esolver2->retcode != LIS_SUCCESS &&
+           esolver2->retcode != LIS_MAXITER && esolver2->retcode != LIS_BREAKDOWN)
+            err = esolver2->retcode;
+        if(err) {
+            lis_esolver_destroy(esolver2);
+            goto callback_failure;
+        }
+        lis_esolver_work_destroy(esolver2);
+        esolver->evalue[i] = evalue;
+        esolver->iter[i] = esolver2->iter[0];
+        esolver->resid[i] = esolver2->resid[0];
 
-  LIS_DEBUG_FUNC_OUT;
-  return LIS_SUCCESS;
+        if(i == 0) {
+            evalue0 = esolver->evalue[0];
+            iter0 = esolver2->iter[0];
+            resid0 = esolver2->resid[0];
+            if(output & LIS_EPRINT_MEM) {
+                for(ic = 0; ic < iter0 + 1; ic++) {
+                    esolver->rhistory[ic] = esolver2->rhistory[ic];
+                }
+            }
+            esolver->time = esolver2->time;
+            esolver->ptime += esolver2->ptime;
+            esolver->itime += esolver2->itime;
+            esolver->p_c_time += esolver2->p_c_time;
+            esolver->p_i_time += esolver2->p_i_time;
+        }
+
+        if(output) {
+            lis_printf(comm, "Generalized Lanczos: mode number          = %D\n", i);
+#ifdef _COMPLEX
+            lis_printf(comm, "Generalized Lanczos: eigenvalue           = (%e, %e)\n", (double)creal(esolver->evalue[i]), (double)cimag(esolver->evalue[i]));
+#else
+            lis_printf(comm, "Generalized Lanczos: eigenvalue           = %e\n", (double)esolver->evalue[i]);
+#endif
+            lis_printf(comm, "Generalized Lanczos: elapsed time         = %e sec.\n", esolver2->time);
+            lis_printf(comm, "Generalized Lanczos: number of iterations = %D\n", esolver2->iter[0]);
+            lis_printf(comm, "Generalized Lanczos: relative residual    = %e\n\n", (double)esolver2->resid[0]);
+        }
+    }
+    esolver->evalue[0] = evalue0;
+    esolver->iter[0] = iter0;
+    esolver->resid[0] = resid0;
+
+    lis_vector_copy(esolver->evector[0], esolver->x);
+
+    lis_esolver_destroy(esolver2);
+
+    lis_free(t);
+    lis_free(tq);
+    lis_free(tr);
+
+    lis_precon_destroy(precon);
+    lis_solver_destroy(solver);
+
+    LIS_DEBUG_FUNC_OUT;
+    return LIS_SUCCESS;
 callback_failure:
-  esolver->retcode = err;
-  esolver->iter[0] = 0;
-  esolver->resid[0] = NAN;
-  esolver->evalue[0] = (LIS_SCALAR)NAN;
-  if(precon) lis_precon_destroy(precon);
-  if(solver) lis_solver_destroy(solver);
-  if(t) lis_free(t);
-  if(tq) lis_free(tq);
-  if(tr) lis_free(tr);
-  LIS_DEBUG_FUNC_OUT;
-  return err;
+    esolver->retcode = err;
+    esolver->iter[0] = 0;
+    esolver->resid[0] = NAN;
+    esolver->evalue[0] = (LIS_SCALAR)NAN;
+    if(precon) lis_precon_destroy(precon);
+    if(solver) lis_solver_destroy(solver);
+    if(t) lis_free(t);
+    if(tq) lis_free(tq);
+    if(tr) lis_free(tr);
+    LIS_DEBUG_FUNC_OUT;
+    return err;
 }
-
-
-

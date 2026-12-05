@@ -16,11 +16,10 @@
 LIS_INT
 lis_solver_get_nullspace_dim(
     LIS_SOLVER solver,
-    LIS_INT *nvec)
-{
-    if(solver==NULL || nvec==NULL)
-    {
-        LIS_SETERR(LIS_ERR_ILL_ARG,"invalid nullspace dimension query\n");
+    LIS_INT* nvec
+) {
+    if(solver == NULL || nvec == NULL) {
+        LIS_SETERR(LIS_ERR_ILL_ARG, "invalid nullspace dimension query\n");
         return LIS_ERR_ILL_ARG;
     }
 
@@ -34,16 +33,15 @@ LIS_INT
 lis_solver_copy_nullspace_vector(
     LIS_SOLVER solver,
     LIS_INT index,
-    LIS_VECTOR vector)
-{
-    if(solver==NULL || vector==NULL ||
-       index<0 || index>=solver->nullspace_dim ||
-       solver->nullspace==NULL ||
-       solver->nullspace[index]==NULL)
-    {
-        LIS_SETERR(LIS_ERR_ILL_ARG,"invalid nullspace vector query\n");
+    LIS_VECTOR vector
+) {
+    if(solver == NULL || vector == NULL ||
+       index < 0 || index >= solver->nullspace_dim ||
+       solver->nullspace == NULL ||
+       solver->nullspace[index] == NULL) {
+        LIS_SETERR(LIS_ERR_ILL_ARG, "invalid nullspace vector query\n");
         return LIS_ERR_ILL_ARG;
     }
 
-    return lis_vector_copy(solver->nullspace[index],vector);
+    return lis_vector_copy(solver->nullspace[index], vector);
 }

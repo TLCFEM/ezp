@@ -12,19 +12,18 @@ extern "C" {
 #endif
 
 /* Bind accepted near-null directions to the solver. */
-#define LIS_NULLSPACE_CANDIDATE_BIND_NEAR          0x01
+#define LIS_NULLSPACE_CANDIDATE_BIND_NEAR 0x01
 /*
  * Also test right-exact directions against A^H and bind those that are
  * exact on the left. This flag does not accept a separate left-candidate
  * set; it only derives a left basis from the same candidates supplied for
  * right-side classification.
  */
-#define LIS_NULLSPACE_CANDIDATE_BIND_LEFT          0x02
+#define LIS_NULLSPACE_CANDIDATE_BIND_LEFT 0x02
 /* Include exact directions in the near-nullspace basis as well. */
 #define LIS_NULLSPACE_CANDIDATE_NEAR_INCLUDE_EXACT 0x04
 
-typedef struct LIS_NULLSPACE_CANDIDATE_DIAGNOSTICS_STRUCT
-{
+typedef struct LIS_NULLSPACE_CANDIDATE_DIAGNOSTICS_STRUCT {
     LIS_INT input_count;
     LIS_INT independent_count;
     LIS_INT exact_count;
@@ -34,16 +33,13 @@ typedef struct LIS_NULLSPACE_CANDIDATE_DIAGNOSTICS_STRUCT
     LIS_REAL operator_scale;
     LIS_REAL max_exact_defect;
     LIS_REAL max_near_defect;
-}
-LIS_NULLSPACE_CANDIDATE_DIAGNOSTICS;
+} LIS_NULLSPACE_CANDIDATE_DIAGNOSTICS;
 
-typedef struct LIS_COMPONENT_NULLSPACE_DIAGNOSTICS_STRUCT
-{
+typedef struct LIS_COMPONENT_NULLSPACE_DIAGNOSTICS_STRUCT {
     LIS_INT component_count;
     LIS_INT localized_candidate_count;
     LIS_NULLSPACE_CANDIDATE_DIAGNOSTICS classifier;
-}
-LIS_COMPONENT_NULLSPACE_DIAGNOSTICS;
+} LIS_COMPONENT_NULLSPACE_DIAGNOSTICS;
 
 /*
  * Classify application-provided candidate vectors into exact and near
@@ -78,7 +74,8 @@ LIS_INT lis_solver_classify_nullspace_candidates(
     LIS_REAL exact_tolerance,
     LIS_REAL near_tolerance,
     LIS_INT flags,
-    LIS_NULLSPACE_CANDIDATE_DIAGNOSTICS *diagnostics);
+    LIS_NULLSPACE_CANDIDATE_DIAGNOSTICS* diagnostics
+);
 
 /*
  * Split global candidates over weakly connected matrix components and pass
@@ -100,14 +97,14 @@ LIS_INT lis_solver_classify_component_nullspace_candidates(
     LIS_REAL exact_tolerance,
     LIS_REAL near_tolerance,
     LIS_INT flags,
-    LIS_COMPONENT_NULLSPACE_DIAGNOSTICS *diagnostics);
+    LIS_COMPONENT_NULLSPACE_DIAGNOSTICS* diagnostics
+);
 
 /* Generic interpolation-mode preparation, independent of A*q defects. */
 /* Version 1 is the stable prefix for sized diagnostics. */
 #define LIS_AMG_BASIS_DIAGNOSTICS_VERSION 1u
-typedef struct LIS_AMG_BASIS_DIAGNOSTICS_STRUCT
-{
-    uint32_t struct_size,version;
+typedef struct LIS_AMG_BASIS_DIAGNOSTICS_STRUCT {
+    uint32_t struct_size, version;
     LIS_INT input_count;
     LIS_INT group_count;
     LIS_INT accepted_count;
@@ -115,7 +112,7 @@ typedef struct LIS_AMG_BASIS_DIAGNOSTICS_STRUCT
     LIS_INT dependent_count;
 } LIS_AMG_BASIS_DIAGNOSTICS;
 #define LIS_AMG_BASIS_DIAGNOSTICS_V1_SIZE \
-    (offsetof(LIS_AMG_BASIS_DIAGNOSTICS,dependent_count)+sizeof(LIS_INT))
+    (offsetof(LIS_AMG_BASIS_DIAGNOSTICS, dependent_count) + sizeof(LIS_INT))
 
 /* Normalize and remove dependent candidates by two-pass modified
  * Gram-Schmidt. Groups are processed in first-occurrence order; rank is
@@ -130,25 +127,25 @@ typedef struct LIS_AMG_BASIS_DIAGNOSTICS_STRUCT
  * published on success or this all-rejected result, otherwise unchanged.
  * Retire caller-owned preconditioners before calling. */
 LIS_INT lis_solver_prepare_amg_coarse_basis(
-    LIS_MATRIX A,LIS_SOLVER solver,LIS_INT nvec,LIS_VECTOR candidates[],
-    const LIS_INT groups[],LIS_REAL relative_tolerance,
-    LIS_AMG_BASIS_DIAGNOSTICS *diagnostics);
+    LIS_MATRIX A, LIS_SOLVER solver, LIS_INT nvec, LIS_VECTOR candidates[], const LIS_INT groups[], LIS_REAL relative_tolerance, LIS_AMG_BASIS_DIAGNOSTICS* diagnostics
+);
 /* Size-aware form: v1 minimum, copy only available bytes. NULL is allowed. */
 LIS_INT lis_solver_prepare_amg_coarse_basis_ex(
-    LIS_MATRIX A,LIS_SOLVER solver,LIS_INT nvec,LIS_VECTOR candidates[],
-    const LIS_INT groups[],LIS_REAL relative_tolerance,
-    LIS_AMG_BASIS_DIAGNOSTICS *diagnostics,size_t diagnostics_size);
+    LIS_MATRIX A, LIS_SOLVER solver, LIS_INT nvec, LIS_VECTOR candidates[], const LIS_INT groups[], LIS_REAL relative_tolerance, LIS_AMG_BASIS_DIAGNOSTICS* diagnostics, size_t diagnostics_size
+);
 
 /* Return the dimension of the exact right-nullspace currently bound. */
 LIS_INT lis_solver_get_nullspace_dim(
     LIS_SOLVER solver,
-    LIS_INT *nvec);
+    LIS_INT* nvec
+);
 
 /* Copy one exact right-nullspace vector into an application vector. */
 LIS_INT lis_solver_copy_nullspace_vector(
     LIS_SOLVER solver,
     LIS_INT index,
-    LIS_VECTOR vector);
+    LIS_VECTOR vector
+);
 
 #ifdef __cplusplus
 }

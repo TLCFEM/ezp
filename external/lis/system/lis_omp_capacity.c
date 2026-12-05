@@ -19,11 +19,10 @@
 #define __FUNC__ "lis_omp_get_thread_capacity"
 LIS_INT
 lis_omp_get_thread_capacity(
-    LIS_INT *capacity)
-{
-    if(capacity==NULL)
-    {
-        LIS_SETERR(LIS_ERR_ILL_ARG,"thread-capacity output is NULL\n");
+    LIS_INT* capacity
+) {
+    if(capacity == NULL) {
+        LIS_SETERR(LIS_ERR_ILL_ARG, "thread-capacity output is NULL\n");
         return LIS_ERR_ILL_ARG;
     }
 
@@ -42,27 +41,24 @@ lis_omp_get_thread_capacity(
 #define __FUNC__ "lis_omp_ensure_thread_capacity"
 LIS_INT
 lis_omp_ensure_thread_capacity(
-    LIS_INT num_threads)
-{
+    LIS_INT num_threads
+) {
 #ifdef _OPENMP
     LIS_INT err;
 #endif
 
-    if(num_threads<1)
-    {
-        LIS_SETERR(LIS_ERR_ILL_ARG,"OpenMP thread count must be positive\n");
+    if(num_threads < 1) {
+        LIS_SETERR(LIS_ERR_ILL_ARG, "OpenMP thread count must be positive\n");
         return LIS_ERR_ILL_ARG;
     }
 
 #ifndef _OPENMP
-    if(num_threads==1) return LIS_SUCCESS;
-    LIS_SETERR(LIS_ERR_NOT_IMPLEMENTED,"OpenMP support is not enabled\n");
+    if(num_threads == 1) return LIS_SUCCESS;
+    LIS_SETERR(LIS_ERR_NOT_IMPLEMENTED, "OpenMP support is not enabled\n");
     return LIS_ERR_NOT_IMPLEMENTED;
 #else
-    if(omp_in_parallel())
-    {
-        LIS_SETERR(LIS_ERR_ILL_ARG,
-            "OpenMP scratch capacity cannot be resized inside a parallel region\n");
+    if(omp_in_parallel()) {
+        LIS_SETERR(LIS_ERR_ILL_ARG, "OpenMP scratch capacity cannot be resized inside a parallel region\n");
         return LIS_ERR_ILL_ARG;
     }
 
@@ -77,38 +73,29 @@ lis_omp_ensure_thread_capacity(
      */
 #pragma omp critical(lis_omp_capacity_resize)
     {
-        if(num_threads>lis_omp_thread_capacity)
-        {
-            LIS_SCALAR *tmp;
+        if(num_threads > lis_omp_thread_capacity) {
+            LIS_SCALAR* tmp;
             size_t count;
             size_t bytes;
 
-            if(lis_vec_tmp==NULL)
-            {
-                LIS_SETERR(LIS_ERR_ILL_ARG,
-                    "LIS must be initialized before growing OpenMP scratch capacity\n");
+            if(lis_vec_tmp == NULL) {
+                LIS_SETERR(LIS_ERR_ILL_ARG, "LIS must be initialized before growing OpenMP scratch capacity\n");
                 err = LIS_ERR_ILL_ARG;
             }
-            else if((size_t)num_threads >
-                    ((size_t)-1)/(LIS_VEC_TMP_PADD*sizeof(LIS_SCALAR)))
-            {
-                LIS_SETERR(LIS_ERR_OUT_OF_MEMORY,
-                    "OpenMP scratch capacity size overflow\n");
+            else if((size_t)num_threads > ((size_t)-1) / (LIS_VEC_TMP_PADD * sizeof(LIS_SCALAR))) {
+                LIS_SETERR(LIS_ERR_OUT_OF_MEMORY, "OpenMP scratch capacity size overflow\n");
                 err = LIS_ERR_OUT_OF_MEMORY;
             }
-            else
-            {
-                count = (size_t)num_threads*(size_t)LIS_VEC_TMP_PADD;
-                bytes = count*sizeof(LIS_SCALAR);
+            else {
+                count = (size_t)num_threads * (size_t)LIS_VEC_TMP_PADD;
+                bytes = count * sizeof(LIS_SCALAR);
 
-                tmp = (LIS_SCALAR *)lis_realloc(lis_vec_tmp,bytes);
-                if(tmp==NULL)
-                {
+                tmp = (LIS_SCALAR*)lis_realloc(lis_vec_tmp, bytes);
+                if(tmp == NULL) {
                     LIS_SETERR_MEM(bytes);
                     err = LIS_ERR_OUT_OF_MEMORY;
                 }
-                else
-                {
+                else {
                     lis_vec_tmp = tmp;
                     lis_omp_thread_capacity = num_threads;
                 }
@@ -125,18 +112,17 @@ lis_omp_ensure_thread_capacity(
 LIS_INT
 lis_solver_set_num_threads_elastic(
     LIS_SOLVER solver,
-    LIS_INT num_threads)
-{
+    LIS_INT num_threads
+) {
     LIS_INT err;
 
-    if(solver==NULL)
-    {
-        LIS_SETERR(LIS_ERR_ILL_ARG,"solver is NULL\n");
+    if(solver == NULL) {
+        LIS_SETERR(LIS_ERR_ILL_ARG, "solver is NULL\n");
         return LIS_ERR_ILL_ARG;
     }
 
     err = lis_omp_ensure_thread_capacity(num_threads);
     if(err) return err;
 
-    return lis_solver_set_num_threads(solver,num_threads);
+    return lis_solver_set_num_threads(solver, num_threads);
 }

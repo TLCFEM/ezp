@@ -19,45 +19,42 @@
 #include "lislib.h"
 #include "lis_nullspace_candidates.h"
 
-
 static LIS_INT
 lis_solver_candidate_vector_compatible(
     LIS_MATRIX A,
-    LIS_VECTOR v)
-{
-    if(A==NULL || v==NULL)
+    LIS_VECTOR v
+) {
+    if(A == NULL || v == NULL)
         return LIS_FALSE;
 
-    if(v->label!=LIS_LABEL_VECTOR)
+    if(v->label != LIS_LABEL_VECTOR)
         return LIS_FALSE;
 
-    if(v->gn!=A->gn ||
-       v->n!=A->n ||
-       v->np!=A->np ||
-       v->pad!=A->pad ||
-       v->origin!=A->origin ||
-       v->my_rank!=A->my_rank ||
-       v->nprocs!=A->nprocs ||
-       v->is!=A->is ||
-       v->ie!=A->ie)
+    if(v->gn != A->gn ||
+       v->n != A->n ||
+       v->np != A->np ||
+       v->pad != A->pad ||
+       v->origin != A->origin ||
+       v->my_rank != A->my_rank ||
+       v->nprocs != A->nprocs ||
+       v->is != A->is ||
+       v->ie != A->ie)
         return LIS_FALSE;
 
     return LIS_TRUE;
 }
 
-
 static void
 lis_solver_candidate_destroy_array(
-    LIS_VECTOR *vectors,
-    LIS_INT count)
-{
+    LIS_VECTOR* vectors,
+    LIS_INT count
+) {
     LIS_INT i;
 
-    if(vectors==NULL)
+    if(vectors == NULL)
         return;
 
-    for(i=0;i<count;i++)
-    {
+    for(i = 0; i < count; i++) {
         if(vectors[i])
             lis_vector_destroy(vectors[i]);
     }
@@ -65,29 +62,27 @@ lis_solver_candidate_destroy_array(
     lis_free(vectors);
 }
 
-
 static LIS_INT
 lis_solver_candidate_append_copy(
     LIS_MATRIX A,
     LIS_VECTOR source,
-    LIS_VECTOR *vectors,
-    LIS_INT *count)
-{
+    LIS_VECTOR* vectors,
+    LIS_INT* count
+) {
     LIS_VECTOR v;
     LIS_INT err;
 
-    if(A==NULL || source==NULL || vectors==NULL || count==NULL)
+    if(A == NULL || source == NULL || vectors == NULL || count == NULL)
         return LIS_ERR_ILL_ARG;
 
     v = NULL;
 
-    err = lis_vector_duplicate(A,&v);
+    err = lis_vector_duplicate(A, &v);
     if(err)
         return err;
 
-    err = lis_vector_copy(source,v);
-    if(err)
-    {
+    err = lis_vector_copy(source, v);
+    if(err) {
         lis_vector_destroy(v);
         return err;
     }
@@ -98,49 +93,44 @@ lis_solver_candidate_append_copy(
     return LIS_SUCCESS;
 }
 
-
 static LIS_INT
 lis_solver_candidate_orthogonalize(
     LIS_VECTOR vector,
     LIS_VECTOR basis[],
     LIS_INT rank,
-    LIS_REAL *norm0,
-    LIS_REAL *norm)
-{
-    LIS_INT i,pass,err;
+    LIS_REAL* norm0,
+    LIS_REAL* norm
+) {
+    LIS_INT i, pass, err;
     LIS_SCALAR alpha;
 
-    err = lis_vector_nrm2(vector,norm0);
+    err = lis_vector_nrm2(vector, norm0);
     if(err)
         return err;
 
-    if(!isfinite((double)(*norm0)) || *norm0<=0.0)
-    {
+    if(!isfinite((double)(*norm0)) || *norm0 <= 0.0) {
         *norm = 0.0;
         return LIS_SUCCESS;
     }
 
-    for(pass=0;pass<2;pass++)
-    {
-        for(i=0;i<rank;i++)
-        {
-            err = lis_vector_dot(basis[i],vector,&alpha);
+    for(pass = 0; pass < 2; pass++) {
+        for(i = 0; i < rank; i++) {
+            err = lis_vector_dot(basis[i], vector, &alpha);
             if(err)
                 return err;
 
-            err = lis_vector_axpy(-alpha,basis[i],vector);
+            err = lis_vector_axpy(-alpha, basis[i], vector);
             if(err)
                 return err;
         }
     }
 
-    err = lis_vector_nrm2(vector,norm);
+    err = lis_vector_nrm2(vector, norm);
     if(err)
         return err;
 
     return LIS_SUCCESS;
 }
-
 
 #undef __FUNC__
 #define __FUNC__ "lis_solver_candidate_jacobi_pair"
@@ -152,25 +142,25 @@ lis_solver_candidate_jacobi_pair(
     LIS_VECTOR right_image,
     LIS_VECTOR tmp_basis,
     LIS_VECTOR tmp_image,
-    LIS_INT *changed)
-{
-    LIS_REAL alpha,beta,gabs,threshold;
-    LIS_REAL zeta,t,c,s;
-    LIS_SCALAR gamma,phase;
+    LIS_INT* changed
+) {
+    LIS_REAL alpha, beta, gabs, threshold;
+    LIS_REAL zeta, t, c, s;
+    LIS_SCALAR gamma, phase;
     LIS_INT err;
 
-    err = lis_vector_nrm2(left_image,&alpha);
+    err = lis_vector_nrm2(left_image, &alpha);
     if(err)
         return err;
 
-    err = lis_vector_nrm2(right_image,&beta);
+    err = lis_vector_nrm2(right_image, &beta);
     if(err)
         return err;
 
     alpha *= alpha;
     beta *= beta;
 
-    err = lis_vector_dot(left_image,right_image,&gamma);
+    err = lis_vector_dot(left_image, right_image, &gamma);
     if(err)
         return err;
 
@@ -178,23 +168,22 @@ lis_solver_candidate_jacobi_pair(
 
     if(!isfinite((double)alpha) ||
        !isfinite((double)beta) ||
-       !isfinite((double)gabs))
-    {
+       !isfinite((double)gabs)) {
         LIS_SETERR(
             LIS_BREAKDOWN,
-            "nullspace candidate Jacobi state became non-finite\n");
+            "nullspace candidate Jacobi state became non-finite\n"
+        );
         return LIS_BREAKDOWN;
     }
 
-    if(alpha<=DBL_MIN || beta<=DBL_MIN || gabs<=DBL_MIN)
+    if(alpha <= DBL_MIN || beta <= DBL_MIN || gabs <= DBL_MIN)
         return LIS_SUCCESS;
 
     threshold =
-        (LIS_REAL)DBL_EPSILON
-        *
-        sqrt(alpha*beta);
+        (LIS_REAL)DBL_EPSILON *
+        sqrt(alpha * beta);
 
-    if(gabs<=threshold)
+    if(gabs <= threshold)
         return LIS_SUCCESS;
 
     /*
@@ -202,70 +191,67 @@ lis_solver_candidate_jacobi_pair(
      * becomes real and nonnegative.  The following Jacobi rotation is
      * then the same stable real two-column update used by one-sided SVD.
      */
-    phase = conj(gamma)/(LIS_SCALAR)gabs;
+    phase = conj(gamma) / (LIS_SCALAR)gabs;
 
-    err = lis_vector_scale(phase,right_basis);
+    err = lis_vector_scale(phase, right_basis);
     if(err)
         return err;
 
-    err = lis_vector_scale(phase,right_image);
+    err = lis_vector_scale(phase, right_image);
     if(err)
         return err;
 
     zeta =
-        (beta-alpha)
-        /
-        ((LIS_REAL)2.0*gabs);
+        (beta - alpha) /
+        ((LIS_REAL)2.0 * gabs);
 
     t =
-        copysign((LIS_REAL)1.0,zeta)
-        /
-        (fabs(zeta)+hypot((LIS_REAL)1.0,zeta));
+        copysign((LIS_REAL)1.0, zeta) /
+        (fabs(zeta) + hypot((LIS_REAL)1.0, zeta));
 
     c =
-        (LIS_REAL)1.0
-        /
-        sqrt((LIS_REAL)1.0+t*t);
+        (LIS_REAL)1.0 /
+        sqrt((LIS_REAL)1.0 + t * t);
 
-    s = c*t;
+    s = c * t;
 
-    err = lis_vector_copy(left_basis,tmp_basis);
+    err = lis_vector_copy(left_basis, tmp_basis);
     if(err)
         return err;
 
-    err = lis_vector_copy(left_image,tmp_image);
+    err = lis_vector_copy(left_image, tmp_image);
     if(err)
         return err;
 
-    err = lis_vector_scale((LIS_SCALAR)c,left_basis);
+    err = lis_vector_scale((LIS_SCALAR)c, left_basis);
     if(err)
         return err;
 
-    err = lis_vector_axpy((LIS_SCALAR)(-s),right_basis,left_basis);
+    err = lis_vector_axpy((LIS_SCALAR)(-s), right_basis, left_basis);
     if(err)
         return err;
 
-    err = lis_vector_scale((LIS_SCALAR)c,right_basis);
+    err = lis_vector_scale((LIS_SCALAR)c, right_basis);
     if(err)
         return err;
 
-    err = lis_vector_axpy((LIS_SCALAR)s,tmp_basis,right_basis);
+    err = lis_vector_axpy((LIS_SCALAR)s, tmp_basis, right_basis);
     if(err)
         return err;
 
-    err = lis_vector_scale((LIS_SCALAR)c,left_image);
+    err = lis_vector_scale((LIS_SCALAR)c, left_image);
     if(err)
         return err;
 
-    err = lis_vector_axpy((LIS_SCALAR)(-s),right_image,left_image);
+    err = lis_vector_axpy((LIS_SCALAR)(-s), right_image, left_image);
     if(err)
         return err;
 
-    err = lis_vector_scale((LIS_SCALAR)c,right_image);
+    err = lis_vector_scale((LIS_SCALAR)c, right_image);
     if(err)
         return err;
 
-    err = lis_vector_axpy((LIS_SCALAR)s,tmp_image,right_image);
+    err = lis_vector_axpy((LIS_SCALAR)s, tmp_image, right_image);
     if(err)
         return err;
 
@@ -274,29 +260,26 @@ lis_solver_candidate_jacobi_pair(
     return LIS_SUCCESS;
 }
 
-
 static LIS_INT
 lis_solver_candidate_group_seen(
     const LIS_INT groups[],
-    LIS_INT index)
-{
+    LIS_INT index
+) {
     LIS_INT i;
     LIS_INT group;
 
-    if(groups==NULL)
-        return index>0 ? LIS_TRUE : LIS_FALSE;
+    if(groups == NULL)
+        return index > 0 ? LIS_TRUE : LIS_FALSE;
 
     group = groups[index];
 
-    for(i=0;i<index;i++)
-    {
-        if(groups[i]==group)
+    for(i = 0; i < index; i++) {
+        if(groups[i] == group)
             return LIS_TRUE;
     }
 
     return LIS_FALSE;
 }
-
 
 #undef __FUNC__
 #define __FUNC__ "lis_solver_classify_nullspace_candidates"
@@ -311,16 +294,16 @@ lis_solver_classify_nullspace_candidates(
     LIS_REAL exact_tolerance,
     LIS_REAL near_tolerance,
     LIS_INT flags,
-    LIS_NULLSPACE_CANDIDATE_DIAGNOSTICS *diagnostics)
-{
+    LIS_NULLSPACE_CANDIDATE_DIAGNOSTICS* diagnostics
+) {
     const LIS_REAL dependence_tol = (LIS_REAL)1.0e-12;
     const LIS_INT max_sweeps = 64;
 
-    LIS_VECTOR *basis = NULL;
-    LIS_VECTOR *image = NULL;
-    LIS_VECTOR *exact = NULL;
-    LIS_VECTOR *near = NULL;
-    LIS_VECTOR *left = NULL;
+    LIS_VECTOR* basis = NULL;
+    LIS_VECTOR* image = NULL;
+    LIS_VECTOR* exact = NULL;
+    LIS_VECTOR* near = NULL;
+    LIS_VECTOR* left = NULL;
     LIS_VECTOR tmp_basis = NULL;
     LIS_VECTOR tmp_image = NULL;
     LIS_VECTOR left_image = NULL;
@@ -329,24 +312,22 @@ lis_solver_classify_nullspace_candidates(
     LIS_INT near_count = 0;
     LIS_INT left_count = 0;
     LIS_INT independent_count = 0;
-    LIS_INT i,j,k,rank,sweep,changed,err;
+    LIS_INT i, j, k, rank, sweep, changed, err;
     LIS_INT group;
 
-    LIS_REAL norm0,norm,defect;
+    LIS_REAL norm0, norm, defect;
     LIS_REAL max_exact_defect = 0.0;
     LIS_REAL max_near_defect = 0.0;
 
     if(diagnostics)
-        memset(diagnostics,0,sizeof(*diagnostics));
+        memset(diagnostics, 0, sizeof(*diagnostics));
 
-    if(A==NULL || solver==NULL || nvec<0)
-    {
-        LIS_SETERR(LIS_ERR_ILL_ARG,"invalid nullspace candidate arguments\n");
+    if(A == NULL || solver == NULL || nvec < 0) {
+        LIS_SETERR(LIS_ERR_ILL_ARG, "invalid nullspace candidate arguments\n");
         return LIS_ERR_ILL_ARG;
     }
 
-    if(nvec==0)
-    {
+    if(nvec == 0) {
         err = lis_solver_clear_nullspace(solver);
         if(err)
             return err;
@@ -362,111 +343,111 @@ lis_solver_classify_nullspace_candidates(
         return LIS_SUCCESS;
     }
 
-    if(candidates==NULL ||
+    if(candidates == NULL ||
        !isfinite((double)operator_scale) ||
-       operator_scale<=0.0 ||
+       operator_scale <= 0.0 ||
        !isfinite((double)exact_tolerance) ||
-       exact_tolerance<0.0 ||
+       exact_tolerance < 0.0 ||
        !isfinite((double)near_tolerance) ||
-       near_tolerance<exact_tolerance)
-    {
-        LIS_SETERR(LIS_ERR_ILL_ARG,"invalid nullspace candidate configuration\n");
+       near_tolerance < exact_tolerance) {
+        LIS_SETERR(LIS_ERR_ILL_ARG, "invalid nullspace candidate configuration\n");
         return LIS_ERR_ILL_ARG;
     }
 
-    for(i=0;i<nvec;i++)
-    {
-        if(!lis_solver_candidate_vector_compatible(A,candidates[i]))
-        {
-            LIS_SETERR(LIS_ERR_ILL_ARG,"nullspace candidate layout is incompatible with matrix\n");
+    for(i = 0; i < nvec; i++) {
+        if(!lis_solver_candidate_vector_compatible(A, candidates[i])) {
+            LIS_SETERR(LIS_ERR_ILL_ARG, "nullspace candidate layout is incompatible with matrix\n");
             return LIS_ERR_ILL_ARG;
         }
     }
 
-    if((uintmax_t)nvec>SIZE_MAX/sizeof(LIS_VECTOR))
+    if((uintmax_t)nvec > SIZE_MAX / sizeof(LIS_VECTOR))
         return LIS_OUT_OF_MEMORY;
 
-    basis = (LIS_VECTOR *)lis_malloc(
-        (size_t)nvec*sizeof(LIS_VECTOR),
-        "lis_solver_classify_nullspace_candidates::basis");
-    if(basis) memset(basis,0,(size_t)nvec*sizeof(LIS_VECTOR));
-    image = (LIS_VECTOR *)lis_malloc(
-        nvec*sizeof(LIS_VECTOR),
-        "lis_solver_classify_nullspace_candidates::image");
-    if(image) memset(image,0,(size_t)nvec*sizeof(LIS_VECTOR));
-    exact = (LIS_VECTOR *)lis_malloc(
-        nvec*sizeof(LIS_VECTOR),
-        "lis_solver_classify_nullspace_candidates::exact");
-    if(exact) memset(exact,0,(size_t)nvec*sizeof(LIS_VECTOR));
-    near = (LIS_VECTOR *)lis_malloc(
-        nvec*sizeof(LIS_VECTOR),
-        "lis_solver_classify_nullspace_candidates::near");
-    if(near) memset(near,0,(size_t)nvec*sizeof(LIS_VECTOR));
-    left = (LIS_VECTOR *)lis_malloc(
-        nvec*sizeof(LIS_VECTOR),
-        "lis_solver_classify_nullspace_candidates::left");
-    if(left) memset(left,0,(size_t)nvec*sizeof(LIS_VECTOR));
+    basis = (LIS_VECTOR*)lis_malloc(
+        (size_t)nvec * sizeof(LIS_VECTOR),
+        "lis_solver_classify_nullspace_candidates::basis"
+    );
+    if(basis) memset(basis, 0, (size_t)nvec * sizeof(LIS_VECTOR));
+    image = (LIS_VECTOR*)lis_malloc(
+        nvec * sizeof(LIS_VECTOR),
+        "lis_solver_classify_nullspace_candidates::image"
+    );
+    if(image) memset(image, 0, (size_t)nvec * sizeof(LIS_VECTOR));
+    exact = (LIS_VECTOR*)lis_malloc(
+        nvec * sizeof(LIS_VECTOR),
+        "lis_solver_classify_nullspace_candidates::exact"
+    );
+    if(exact) memset(exact, 0, (size_t)nvec * sizeof(LIS_VECTOR));
+    near = (LIS_VECTOR*)lis_malloc(
+        nvec * sizeof(LIS_VECTOR),
+        "lis_solver_classify_nullspace_candidates::near"
+    );
+    if(near) memset(near, 0, (size_t)nvec * sizeof(LIS_VECTOR));
+    left = (LIS_VECTOR*)lis_malloc(
+        nvec * sizeof(LIS_VECTOR),
+        "lis_solver_classify_nullspace_candidates::left"
+    );
+    if(left) memset(left, 0, (size_t)nvec * sizeof(LIS_VECTOR));
 
-    if(basis==NULL || image==NULL || exact==NULL || near==NULL || left==NULL)
-    {
+    if(basis == NULL || image == NULL || exact == NULL || near == NULL || left == NULL) {
         err = LIS_OUT_OF_MEMORY;
         goto cleanup;
     }
 
-    err = lis_vector_duplicate(A,&tmp_basis);
+    err = lis_vector_duplicate(A, &tmp_basis);
     if(err)
         goto cleanup;
 
-    err = lis_vector_duplicate(A,&tmp_image);
+    err = lis_vector_duplicate(A, &tmp_image);
     if(err)
         goto cleanup;
 
-    for(i=0;i<nvec;i++)
-    {
-        if(lis_solver_candidate_group_seen(groups,i))
+    for(i = 0; i < nvec; i++) {
+        if(lis_solver_candidate_group_seen(groups, i))
             continue;
 
         group = groups ? groups[i] : 0;
         rank = 0;
 
-        for(j=0;j<nvec;j++)
-        {
-            if(groups && groups[j]!=group)
+        for(j = 0; j < nvec; j++) {
+            if(groups && groups[j] != group)
                 continue;
 
-            if(!groups && i!=0)
+            if(!groups && i != 0)
                 continue;
 
-            err = lis_vector_duplicate(A,&basis[rank]);
+            err = lis_vector_duplicate(A, &basis[rank]);
             if(err)
                 goto cleanup;
 
-            err = lis_vector_copy(candidates[j],basis[rank]);
+            err = lis_vector_copy(candidates[j], basis[rank]);
             if(err)
                 goto cleanup;
 
             err = lis_solver_candidate_orthogonalize(
-                basis[rank],basis,rank,&norm0,&norm);
+                basis[rank], basis, rank, &norm0, &norm
+            );
             if(err)
                 goto cleanup;
 
             if(!isfinite((double)norm0) ||
-               norm0<=0.0 ||
+               norm0 <= 0.0 ||
                !isfinite((double)norm) ||
-               norm<=dependence_tol*norm0)
-            {
+               norm <= dependence_tol * norm0) {
                 lis_vector_destroy(basis[rank]);
                 basis[rank] = NULL;
                 continue;
             }
 
             err = lis_vector_scale(
-                (LIS_SCALAR)((LIS_REAL)1.0/norm),
-                basis[rank]);
+                (LIS_SCALAR)((LIS_REAL)1.0 / norm),
+                basis[rank]
+            );
             if(err)
                 goto cleanup;
 
-            err = lis_vector_duplicate(A,&image[rank]);
+            err = lis_vector_duplicate(A, &image[rank]);
             if(err)
                 goto cleanup;
 
@@ -475,33 +456,31 @@ lis_solver_classify_nullspace_candidates(
 
         independent_count += rank;
 
-        if(rank<=0)
+        if(rank <= 0)
             continue;
 
-        err = lis_matvec_block(A,rank,basis,image);
+        err = lis_matvec_block(A, rank, basis, image);
         if(err)
             goto cleanup;
 
-        for(j=0;j<rank;j++)
-        {
+        for(j = 0; j < rank; j++) {
             err = lis_vector_scale(
-                (LIS_SCALAR)((LIS_REAL)1.0/operator_scale),
-                image[j]);
+                (LIS_SCALAR)((LIS_REAL)1.0 / operator_scale),
+                image[j]
+            );
             if(err)
                 goto cleanup;
         }
 
-        for(sweep=0;sweep<max_sweeps;sweep++)
-        {
+        for(sweep = 0; sweep < max_sweeps; sweep++) {
             changed = LIS_FALSE;
 
-            for(j=0;j<rank;j++)
-            {
-                for(k=j+1;k<rank;k++)
-                {
+            for(j = 0; j < rank; j++) {
+                for(k = j + 1; k < rank; k++) {
                     err = lis_solver_candidate_jacobi_pair(
-                        basis[j],basis[k],image[j],image[k],
-                        tmp_basis,tmp_image,&changed);
+                        basis[j], basis[k], image[j], image[k],
+                        tmp_basis, tmp_image, &changed
+                    );
                     if(err)
                         goto cleanup;
                 }
@@ -511,59 +490,54 @@ lis_solver_classify_nullspace_candidates(
                 break;
         }
 
-        for(j=0;j<rank;j++)
-        {
+        for(j = 0; j < rank; j++) {
             LIS_INT is_exact;
 
-            err = lis_vector_nrm2(image[j],&defect);
+            err = lis_vector_nrm2(image[j], &defect);
             if(err)
                 goto cleanup;
 
-            if(!isfinite((double)defect))
-            {
+            if(!isfinite((double)defect)) {
                 err = LIS_BREAKDOWN;
-                LIS_SETERR(LIS_BREAKDOWN,"nullspace candidate defect is non-finite\n");
+                LIS_SETERR(LIS_BREAKDOWN, "nullspace candidate defect is non-finite\n");
                 goto cleanup;
             }
 
-            is_exact = defect<=exact_tolerance;
+            is_exact = defect <= exact_tolerance;
 
-            if(is_exact)
-            {
+            if(is_exact) {
                 err = lis_solver_candidate_append_copy(
-                    A,basis[j],exact,&exact_count);
+                    A, basis[j], exact, &exact_count
+                );
                 if(err)
                     goto cleanup;
 
-                if(defect>max_exact_defect)
+                if(defect > max_exact_defect)
                     max_exact_defect = defect;
             }
 
             if((flags & LIS_NULLSPACE_CANDIDATE_BIND_NEAR) &&
-               defect<=near_tolerance &&
-               (is_exact==LIS_FALSE ||
-                (flags & LIS_NULLSPACE_CANDIDATE_NEAR_INCLUDE_EXACT)))
-            {
+               defect <= near_tolerance &&
+               (is_exact == LIS_FALSE ||
+                (flags & LIS_NULLSPACE_CANDIDATE_NEAR_INCLUDE_EXACT))) {
                 err = lis_solver_candidate_append_copy(
-                    A,basis[j],near,&near_count);
+                    A, basis[j], near, &near_count
+                );
                 if(err)
                     goto cleanup;
 
-                if(defect>max_near_defect)
+                if(defect > max_near_defect)
                     max_near_defect = defect;
             }
         }
 
-        for(j=0;j<rank;j++)
-        {
-            if(basis[j])
-            {
+        for(j = 0; j < rank; j++) {
+            if(basis[j]) {
                 lis_vector_destroy(basis[j]);
                 basis[j] = NULL;
             }
 
-            if(image[j])
-            {
+            if(image[j]) {
                 lis_vector_destroy(image[j]);
                 image[j] = NULL;
             }
@@ -578,74 +552,67 @@ lis_solver_classify_nullspace_candidates(
      * basis. Applications with distinct physical left candidates can call
      * this routine separately for the adjoint-side candidate set.
      */
-    if((flags & LIS_NULLSPACE_CANDIDATE_BIND_LEFT) && exact_count>0)
-    {
-        err = lis_vector_duplicate(A,&left_image);
+    if((flags & LIS_NULLSPACE_CANDIDATE_BIND_LEFT) && exact_count > 0) {
+        err = lis_vector_duplicate(A, &left_image);
         if(err)
             goto cleanup;
 
-        for(i=0;i<exact_count;i++)
-        {
-            err = lis_matvech(A,exact[i],left_image);
+        for(i = 0; i < exact_count; i++) {
+            err = lis_matvech(A, exact[i], left_image);
             if(err)
                 goto cleanup;
 
-            err = lis_vector_nrm2(left_image,&defect);
+            err = lis_vector_nrm2(left_image, &defect);
             if(err)
                 goto cleanup;
 
             defect /= operator_scale;
 
-            if(isfinite((double)defect) && defect<=exact_tolerance)
-            {
+            if(isfinite((double)defect) && defect <= exact_tolerance) {
                 err = lis_solver_candidate_append_copy(
-                    A,exact[i],left,&left_count);
+                    A, exact[i], left, &left_count
+                );
                 if(err)
                     goto cleanup;
             }
         }
     }
 
-    if(exact_count>0)
-        err = lis_solver_set_nullspace(solver,exact_count,exact);
+    if(exact_count > 0)
+        err = lis_solver_set_nullspace(solver, exact_count, exact);
     else
         err = lis_solver_clear_nullspace(solver);
 
     if(err)
         goto cleanup;
 
-    if(flags & LIS_NULLSPACE_CANDIDATE_BIND_NEAR)
-    {
-        if(near_count>0)
-            err = lis_solver_set_near_nullspace(solver,near_count,near);
+    if(flags & LIS_NULLSPACE_CANDIDATE_BIND_NEAR) {
+        if(near_count > 0)
+            err = lis_solver_set_near_nullspace(solver, near_count, near);
         else
             err = lis_solver_clear_near_nullspace(solver);
     }
-    else
-    {
+    else {
         err = lis_solver_clear_near_nullspace(solver);
     }
 
     if(err)
         goto cleanup;
 
-    if(flags & LIS_NULLSPACE_CANDIDATE_BIND_LEFT)
-    {
-        if(left_count>0)
-            err = lis_solver_set_left_nullspace(solver,left_count,left);
+    if(flags & LIS_NULLSPACE_CANDIDATE_BIND_LEFT) {
+        if(left_count > 0)
+            err = lis_solver_set_left_nullspace(solver, left_count, left);
         else
             err = lis_solver_clear_left_nullspace(solver);
     }
-    else
-    {
+    else {
         err = lis_solver_clear_left_nullspace(solver);
     }
 
     if(err)
         goto cleanup;
 
-    if(diagnostics)
-    {
+    if(diagnostics) {
         diagnostics->input_count = nvec;
         diagnostics->independent_count = independent_count;
         diagnostics->exact_count = exact_count;
@@ -667,137 +634,120 @@ cleanup:
     if(left_image)
         lis_vector_destroy(left_image);
 
-    if(basis)
-    {
-        for(i=0;i<nvec;i++)
-        {
+    if(basis) {
+        for(i = 0; i < nvec; i++) {
             if(basis[i])
                 lis_vector_destroy(basis[i]);
         }
         lis_free(basis);
     }
 
-    if(image)
-    {
-        for(i=0;i<nvec;i++)
-        {
+    if(image) {
+        for(i = 0; i < nvec; i++) {
             if(image[i])
                 lis_vector_destroy(image[i]);
         }
         lis_free(image);
     }
 
-    lis_solver_candidate_destroy_array(exact,nvec);
-    lis_solver_candidate_destroy_array(near,nvec);
-    lis_solver_candidate_destroy_array(left,nvec);
+    lis_solver_candidate_destroy_array(exact, nvec);
+    lis_solver_candidate_destroy_array(near, nvec);
+    lis_solver_candidate_destroy_array(left, nvec);
 
     return err;
 }
-
 
 #undef __FUNC__
 #define __FUNC__ "lis_solver_prepare_amg_coarse_basis"
 LIS_INT lis_solver_prepare_amg_coarse_basis_ex(
-    LIS_MATRIX A,LIS_SOLVER solver,LIS_INT nvec,LIS_VECTOR candidates[],
-    const LIS_INT groups[],LIS_REAL relative_tolerance,
-    LIS_AMG_BASIS_DIAGNOSTICS *diagnostics,size_t diagnostics_size)
-{
+    LIS_MATRIX A, LIS_SOLVER solver, LIS_INT nvec, LIS_VECTOR candidates[], const LIS_INT groups[], LIS_REAL relative_tolerance, LIS_AMG_BASIS_DIAGNOSTICS* diagnostics, size_t diagnostics_size
+) {
     LIS_AMG_BASIS_DIAGNOSTICS d;
-    LIS_VECTOR *basis=NULL,v=NULL;
-    LIS_INT i,j,group,capacity,err=LIS_SUCCESS;
-    LIS_REAL norm0,norm,invnorm;
+    LIS_VECTOR *basis = NULL, v = NULL;
+    LIS_INT i, j, group, capacity, err = LIS_SUCCESS;
+    LIS_REAL norm0, norm, invnorm;
 
-    if(A==NULL || solver==NULL || nvec<=0 || candidates==NULL ||
-       A->gn<=0 || !isfinite((double)relative_tolerance) ||
-       relative_tolerance<=0.0 || relative_tolerance>=1.0)
+    if(A == NULL || solver == NULL || nvec <= 0 || candidates == NULL ||
+       A->gn <= 0 || !isfinite((double)relative_tolerance) ||
+       relative_tolerance <= 0.0 || relative_tolerance >= 1.0)
         return LIS_ERR_ILL_ARG;
-    if(A->nprocs!=1 || A->n!=A->gn)
+    if(A->nprocs != 1 || A->n != A->gn)
         return LIS_ERR_NOT_IMPLEMENTED;
-    for(i=0;i<nvec;i++)
-        if(!lis_solver_candidate_vector_compatible(A,candidates[i]) ||
-           candidates[i]->precision!=LIS_PRECISION_DEFAULT ||
-           candidates[i]->value==NULL)
+    for(i = 0; i < nvec; i++)
+        if(!lis_solver_candidate_vector_compatible(A, candidates[i]) ||
+           candidates[i]->precision != LIS_PRECISION_DEFAULT ||
+           candidates[i]->value == NULL)
             return LIS_ERR_ILL_ARG;
 
-    if(diagnostics && diagnostics_size<LIS_AMG_BASIS_DIAGNOSTICS_V1_SIZE)
+    if(diagnostics && diagnostics_size < LIS_AMG_BASIS_DIAGNOSTICS_V1_SIZE)
         return LIS_ERR_ILL_ARG;
-    memset(&d,0,sizeof(d));
-    d.struct_size=(uint32_t)sizeof(d);
-    d.version=LIS_AMG_BASIS_DIAGNOSTICS_VERSION;
-    d.input_count=nvec;
-    capacity=nvec<A->gn?nvec:A->gn;
-    if((size_t)capacity>((size_t)-1)/sizeof(*basis))
+    memset(&d, 0, sizeof(d));
+    d.struct_size = (uint32_t)sizeof(d);
+    d.version = LIS_AMG_BASIS_DIAGNOSTICS_VERSION;
+    d.input_count = nvec;
+    capacity = nvec < A->gn ? nvec : A->gn;
+    if((size_t)capacity > ((size_t)-1) / sizeof(*basis))
         return LIS_OUT_OF_MEMORY;
-    basis=(LIS_VECTOR *)lis_malloc((size_t)capacity*sizeof(*basis),
-                                   "lis_solver_prepare_amg_coarse_basis::basis");
-    if(basis==NULL) return LIS_OUT_OF_MEMORY;
+    basis = (LIS_VECTOR*)lis_malloc((size_t)capacity * sizeof(*basis), "lis_solver_prepare_amg_coarse_basis::basis");
+    if(basis == NULL) return LIS_OUT_OF_MEMORY;
 
-    for(i=0;i<nvec;i++)
-    {
-        if(lis_solver_candidate_group_seen(groups,i))
+    for(i = 0; i < nvec; i++) {
+        if(lis_solver_candidate_group_seen(groups, i))
             continue;
-        group=groups?groups[i]:0;
+        group = groups ? groups[i] : 0;
         d.group_count++;
-        for(j=0;j<nvec;j++)
-        {
-            if(groups && groups[j]!=group) continue;
-            if(!groups && i!=0) continue;
-            err=lis_vector_duplicate(A,&v);
+        for(j = 0; j < nvec; j++) {
+            if(groups && groups[j] != group) continue;
+            if(!groups && i != 0) continue;
+            err = lis_vector_duplicate(A, &v);
             if(err) goto done;
-            err=lis_vector_copy(candidates[j],v);
+            err = lis_vector_copy(candidates[j], v);
             if(err) goto done;
-            err=lis_solver_candidate_orthogonalize(
-                v,basis,d.accepted_count,&norm0,&norm);
+            err = lis_solver_candidate_orthogonalize(
+                v, basis, d.accepted_count, &norm0, &norm
+            );
             if(err) goto done;
-            if(!isfinite((double)norm0) || !isfinite((double)norm))
-            {
-                err=LIS_ERR_ILL_ARG;
+            if(!isfinite((double)norm0) || !isfinite((double)norm)) {
+                err = LIS_ERR_ILL_ARG;
                 goto done;
             }
-            if(norm0<=0.0)
+            if(norm0 <= 0.0)
                 d.zero_count++;
-            else if(d.accepted_count==capacity || norm/norm0<=relative_tolerance)
+            else if(d.accepted_count == capacity || norm / norm0 <= relative_tolerance)
                 d.dependent_count++;
-            else
-            {
-                invnorm=(LIS_REAL)1.0/norm;
-                if(!isfinite((double)invnorm) || invnorm<=0.0)
-                {
-                    err=LIS_BREAKDOWN;
+            else {
+                invnorm = (LIS_REAL)1.0 / norm;
+                if(!isfinite((double)invnorm) || invnorm <= 0.0) {
+                    err = LIS_BREAKDOWN;
                     goto done;
                 }
-                err=lis_vector_scale((LIS_SCALAR)invnorm,v);
+                err = lis_vector_scale((LIS_SCALAR)invnorm, v);
                 if(err) goto done;
-                basis[d.accepted_count++]=v;
-                v=NULL;
+                basis[d.accepted_count++] = v;
+                v = NULL;
             }
-            if(v)
-            {
+            if(v) {
                 lis_vector_destroy(v);
-                v=NULL;
+                v = NULL;
             }
         }
     }
 
-    if(d.accepted_count==0)
-    {
-        if(diagnostics) memcpy(diagnostics,&d,diagnostics_size<sizeof(d)?diagnostics_size:sizeof(d));
-        err=LIS_BREAKDOWN;
+    if(d.accepted_count == 0) {
+        if(diagnostics) memcpy(diagnostics, &d, diagnostics_size < sizeof(d) ? diagnostics_size : sizeof(d));
+        err = LIS_BREAKDOWN;
         goto done;
     }
-    err=lis_solver_set_amg_coarse_basis(solver,d.accepted_count,basis);
-    if(!err && diagnostics) memcpy(diagnostics,&d,diagnostics_size<sizeof(d)?diagnostics_size:sizeof(d));
+    err = lis_solver_set_amg_coarse_basis(solver, d.accepted_count, basis);
+    if(!err && diagnostics) memcpy(diagnostics, &d, diagnostics_size < sizeof(d) ? diagnostics_size : sizeof(d));
 done:
     if(v) lis_vector_destroy(v);
-    lis_solver_candidate_destroy_array(basis,d.accepted_count);
+    lis_solver_candidate_destroy_array(basis, d.accepted_count);
     return err;
 }
 
 LIS_INT lis_solver_prepare_amg_coarse_basis(
-    LIS_MATRIX A,LIS_SOLVER solver,LIS_INT nvec,LIS_VECTOR candidates[],
-    const LIS_INT groups[],LIS_REAL relative_tolerance,
-    LIS_AMG_BASIS_DIAGNOSTICS *diagnostics)
-{
-    return lis_solver_prepare_amg_coarse_basis_ex(A,solver,nvec,candidates,
-        groups,relative_tolerance,diagnostics,LIS_AMG_BASIS_DIAGNOSTICS_V1_SIZE);
+    LIS_MATRIX A, LIS_SOLVER solver, LIS_INT nvec, LIS_VECTOR candidates[], const LIS_INT groups[], LIS_REAL relative_tolerance, LIS_AMG_BASIS_DIAGNOSTICS* diagnostics
+) {
+    return lis_solver_prepare_amg_coarse_basis_ex(A, solver, nvec, candidates, groups, relative_tolerance, diagnostics, LIS_AMG_BASIS_DIAGNOSTICS_V1_SIZE);
 }

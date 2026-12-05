@@ -15,7 +15,8 @@ extern "C" {
 LIS_INT lis_matrix_operator_set_coefficients(
     LIS_MATRIX C,
     LIS_SCALAR alpha,
-    LIS_SCALAR beta);
+    LIS_SCALAR beta
+);
 
 /*
  * Transactionally replace the operands of an existing linear-combination
@@ -32,7 +33,8 @@ LIS_INT lis_matrix_operator_set_coefficients(
 LIS_INT lis_matrix_operator_rebind(
     LIS_MATRIX C,
     LIS_MATRIX A,
-    LIS_MATRIX B);
+    LIS_MATRIX B
+);
 
 #ifdef __cplusplus
 }

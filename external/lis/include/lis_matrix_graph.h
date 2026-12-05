@@ -6,8 +6,7 @@
 #include "lis.h"
 
 #ifdef __cplusplus
-extern "C"
-{
+extern "C" {
 #endif
 
 /*
@@ -25,8 +24,9 @@ extern "C"
 extern LIS_INT lis_matrix_connected_components(
     LIS_MATRIX A,
     LIS_REAL drop_tolerance,
-    LIS_INT *labels,
-    LIS_INT *component_count);
+    LIS_INT* labels,
+    LIS_INT* component_count
+);
 
 #ifdef __cplusplus
 }

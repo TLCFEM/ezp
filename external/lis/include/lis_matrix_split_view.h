@@ -9,14 +9,11 @@
 extern "C" {
 #endif
 
-typedef struct LIS_MATRIX_SPLIT_TRIANGULAR_VIEW_STRUCT
-    *LIS_MATRIX_SPLIT_TRIANGULAR_VIEW;
+typedef struct LIS_MATRIX_SPLIT_TRIANGULAR_VIEW_STRUCT* LIS_MATRIX_SPLIT_TRIANGULAR_VIEW;
 
-typedef struct LIS_MATRIX_SPLIT_TRIANGULAR_TOPOLOGY_STRUCT
-    *LIS_MATRIX_SPLIT_TRIANGULAR_TOPOLOGY;
+typedef struct LIS_MATRIX_SPLIT_TRIANGULAR_TOPOLOGY_STRUCT* LIS_MATRIX_SPLIT_TRIANGULAR_TOPOLOGY;
 
-typedef struct LIS_MATRIX_SPLIT_TRIANGULAR_SHARED_VIEW_STRUCT
-    *LIS_MATRIX_SPLIT_TRIANGULAR_SHARED_VIEW;
+typedef struct LIS_MATRIX_SPLIT_TRIANGULAR_SHARED_VIEW_STRUCT* LIS_MATRIX_SPLIT_TRIANGULAR_SHARED_VIEW;
 
 /*
  * Create a serial LIS_MATRIX_USER view over split triangular storage.
@@ -49,8 +46,9 @@ LIS_INT lis_matrix_create_split_triangular_view(
     const LIS_SCALAR lower_values[],
     const LIS_SCALAR upper_values[],
     LIS_INT origin,
-    LIS_MATRIX *A,
-    LIS_MATRIX_SPLIT_TRIANGULAR_VIEW *view);
+    LIS_MATRIX* A,
+    LIS_MATRIX_SPLIT_TRIANGULAR_VIEW* view
+);
 
 /*
  * Fixed-width external-index variant for embedding applications whose sparse
@@ -69,8 +67,9 @@ LIS_INT lis_matrix_create_split_triangular_view_i64(
     const LIS_SCALAR lower_values[],
     const LIS_SCALAR upper_values[],
     int64_t origin,
-    LIS_MATRIX *A,
-    LIS_MATRIX_SPLIT_TRIANGULAR_VIEW *view);
+    LIS_MATRIX* A,
+    LIS_MATRIX_SPLIT_TRIANGULAR_VIEW* view
+);
 
 /*
  * Build immutable expanded-row metadata once and share it between multiple
@@ -88,7 +87,8 @@ LIS_INT lis_matrix_create_split_triangular_topology(
     const LIS_INT ptr[],
     const LIS_INT index[],
     LIS_INT origin,
-    LIS_MATRIX_SPLIT_TRIANGULAR_TOPOLOGY *topology);
+    LIS_MATRIX_SPLIT_TRIANGULAR_TOPOLOGY* topology
+);
 
 LIS_INT lis_matrix_create_split_triangular_topology_i64(
     int64_t n,
@@ -96,7 +96,8 @@ LIS_INT lis_matrix_create_split_triangular_topology_i64(
     const int64_t ptr[],
     const int64_t index[],
     int64_t origin,
-    LIS_MATRIX_SPLIT_TRIANGULAR_TOPOLOGY *topology);
+    LIS_MATRIX_SPLIT_TRIANGULAR_TOPOLOGY* topology
+);
 
 /*
  * Create a serial LIS_MATRIX_USER backed by an existing immutable topology.
@@ -109,18 +110,21 @@ LIS_INT lis_matrix_create_split_triangular_shared_view(
     const LIS_SCALAR diag[],
     const LIS_SCALAR lower_values[],
     const LIS_SCALAR upper_values[],
-    LIS_MATRIX *A,
-    LIS_MATRIX_SPLIT_TRIANGULAR_SHARED_VIEW *view);
+    LIS_MATRIX* A,
+    LIS_MATRIX_SPLIT_TRIANGULAR_SHARED_VIEW* view
+);
 
 /* Replace only the numerical pointers of a shared-topology view. */
 LIS_INT lis_matrix_split_triangular_shared_view_set_values(
     LIS_MATRIX_SPLIT_TRIANGULAR_SHARED_VIEW view,
     const LIS_SCALAR diag[],
     const LIS_SCALAR lower_values[],
-    const LIS_SCALAR upper_values[]);
+    const LIS_SCALAR upper_values[]
+);
 
 void lis_matrix_split_triangular_shared_view_destroy(
-    LIS_MATRIX_SPLIT_TRIANGULAR_SHARED_VIEW view);
+    LIS_MATRIX_SPLIT_TRIANGULAR_SHARED_VIEW view
+);
 
 /*
  * Borrow external real64 numerical storage without allocating a LIS_SCALAR
@@ -146,17 +150,20 @@ LIS_INT lis_matrix_create_split_triangular_shared_view_real64(
     const double diag[],
     const double lower_values[],
     const double upper_values[],
-    LIS_MATRIX *A,
-    LIS_MATRIX_SPLIT_TRIANGULAR_SHARED_VIEW *view);
+    LIS_MATRIX* A,
+    LIS_MATRIX_SPLIT_TRIANGULAR_SHARED_VIEW* view
+);
 
 LIS_INT lis_matrix_split_triangular_shared_view_set_values_real64(
     LIS_MATRIX_SPLIT_TRIANGULAR_SHARED_VIEW view,
     const double diag[],
     const double lower_values[],
-    const double upper_values[]);
+    const double upper_values[]
+);
 
 void lis_matrix_split_triangular_topology_destroy(
-    LIS_MATRIX_SPLIT_TRIANGULAR_TOPOLOGY topology);
+    LIS_MATRIX_SPLIT_TRIANGULAR_TOPOLOGY topology
+);
 
 /* Replace only the non-owning numerical array pointers and publish a value
  * generation change to the associated LIS matrix. Symmetric/nonsymmetric mode
@@ -165,7 +172,8 @@ LIS_INT lis_matrix_split_triangular_view_set_values(
     LIS_MATRIX_SPLIT_TRIANGULAR_VIEW view,
     const LIS_SCALAR diag[],
     const LIS_SCALAR lower_values[],
-    const LIS_SCALAR upper_values[]);
+    const LIS_SCALAR upper_values[]
+);
 
 /*
  * Atomically replace the strictly-lower structure and all external numerical
@@ -183,7 +191,8 @@ LIS_INT lis_matrix_split_triangular_view_rebind(
     const LIS_SCALAR diag[],
     const LIS_SCALAR lower_values[],
     const LIS_SCALAR upper_values[],
-    LIS_INT origin);
+    LIS_INT origin
+);
 
 /* Checked signed-64-bit structure variant of the transactional rebind. */
 LIS_INT lis_matrix_split_triangular_view_rebind_i64(
@@ -194,10 +203,12 @@ LIS_INT lis_matrix_split_triangular_view_rebind_i64(
     const LIS_SCALAR diag[],
     const LIS_SCALAR lower_values[],
     const LIS_SCALAR upper_values[],
-    int64_t origin);
+    int64_t origin
+);
 
 void lis_matrix_split_triangular_view_destroy(
-    LIS_MATRIX_SPLIT_TRIANGULAR_VIEW view);
+    LIS_MATRIX_SPLIT_TRIANGULAR_VIEW view
+);
 
 #ifdef __cplusplus
 }

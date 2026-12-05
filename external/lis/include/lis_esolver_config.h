@@ -22,31 +22,39 @@ extern "C" {
 
 LIS_INT lis_esolver_set_type(
     LIS_ESOLVER esolver,
-    LIS_INT type);
+    LIS_INT type
+);
 LIS_INT lis_esolver_get_type(
     LIS_ESOLVER esolver,
-    LIS_INT *type);
+    LIS_INT* type
+);
 
 LIS_INT lis_esolver_set_tolerance(
     LIS_ESOLVER esolver,
-    LIS_REAL tolerance);
+    LIS_REAL tolerance
+);
 LIS_INT lis_esolver_get_tolerance(
     LIS_ESOLVER esolver,
-    LIS_REAL *tolerance);
+    LIS_REAL* tolerance
+);
 
 LIS_INT lis_esolver_set_maxiter(
     LIS_ESOLVER esolver,
-    LIS_INT maxiter);
+    LIS_INT maxiter
+);
 LIS_INT lis_esolver_get_maxiter(
     LIS_ESOLVER esolver,
-    LIS_INT *maxiter);
+    LIS_INT* maxiter
+);
 
 LIS_INT lis_esolver_set_subspace_size(
     LIS_ESOLVER esolver,
-    LIS_INT subspace_size);
+    LIS_INT subspace_size
+);
 LIS_INT lis_esolver_get_subspace_size(
     LIS_ESOLVER esolver,
-    LIS_INT *subspace_size);
+    LIS_INT* subspace_size
+);
 
 /*
  * Requested eigenpair count (-nev): 0 retains the historical default of
@@ -64,31 +72,39 @@ LIS_INT lis_esolver_get_subspace_size(
  */
 LIS_INT lis_esolver_set_requested_nev(
     LIS_ESOLVER esolver,
-    LIS_INT requested_nev);
+    LIS_INT requested_nev
+);
 LIS_INT lis_esolver_get_requested_nev(
     LIS_ESOLVER esolver,
-    LIS_INT *requested_nev);
+    LIS_INT* requested_nev
+);
 
 LIS_INT lis_esolver_set_mode(
     LIS_ESOLVER esolver,
-    LIS_INT mode);
+    LIS_INT mode
+);
 LIS_INT lis_esolver_get_mode(
     LIS_ESOLVER esolver,
-    LIS_INT *mode);
+    LIS_INT* mode
+);
 
 LIS_INT lis_esolver_set_block_size(
     LIS_ESOLVER esolver,
-    LIS_INT block_size);
+    LIS_INT block_size
+);
 LIS_INT lis_esolver_get_block_size(
     LIS_ESOLVER esolver,
-    LIS_INT *block_size);
+    LIS_INT* block_size
+);
 
 LIS_INT lis_esolver_set_transform(
     LIS_ESOLVER esolver,
-    LIS_INT transform);
+    LIS_INT transform
+);
 LIS_INT lis_esolver_get_transform(
     LIS_ESOLVER esolver,
-    LIS_INT *transform);
+    LIS_INT* transform
+);
 
 /*
  * Configure the real and imaginary parts used by -shift and -shift_im.
@@ -97,11 +113,13 @@ LIS_INT lis_esolver_get_transform(
 LIS_INT lis_esolver_set_shift(
     LIS_ESOLVER esolver,
     LIS_REAL real_shift,
-    LIS_REAL imaginary_shift);
+    LIS_REAL imaginary_shift
+);
 LIS_INT lis_esolver_get_shift(
     LIS_ESOLVER esolver,
-    LIS_REAL *real_shift,
-    LIS_REAL *imaginary_shift);
+    LIS_REAL* real_shift,
+    LIS_REAL* imaginary_shift
+);
 
 #ifdef __cplusplus
 }

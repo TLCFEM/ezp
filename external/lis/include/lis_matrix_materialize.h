@@ -8,15 +8,15 @@
 extern "C" {
 #endif
 
-#define LIS_MATRIX_MATERIALIZE_REUSE   0
-#define LIS_MATRIX_MATERIALIZE_VALUES  1
+#define LIS_MATRIX_MATERIALIZE_REUSE 0
+#define LIS_MATRIX_MATERIALIZE_VALUES 1
 #define LIS_MATRIX_MATERIALIZE_REBUILD 2
 
-#define LIS_MATRIX_POLICY_DIRECT       0
-#define LIS_MATRIX_POLICY_CACHED_CSR   1
+#define LIS_MATRIX_POLICY_DIRECT 0
+#define LIS_MATRIX_POLICY_CACHED_CSR 1
 #define LIS_MATRIX_POLICY_ACTION_DIRECT (-1)
 
-typedef struct LIS_MATRIX_CSR_CACHE_STRUCT *LIS_MATRIX_CSR_CACHE;
+typedef struct LIS_MATRIX_CSR_CACHE_STRUCT* LIS_MATRIX_CSR_CACHE;
 
 /*
  * Return a cache-owned CSR materialization of source.
@@ -47,14 +47,15 @@ typedef struct LIS_MATRIX_CSR_CACHE_STRUCT *LIS_MATRIX_CSR_CACHE;
  */
 LIS_INT lis_matrix_materialize_csr_owned(
     LIS_MATRIX source,
-    LIS_MATRIX *csr);
+    LIS_MATRIX* csr
+);
 
 LIS_INT lis_matrix_materialize_csr_cached(
     LIS_MATRIX source,
-    LIS_MATRIX_CSR_CACHE *cache,
-    LIS_MATRIX *csr,
-    LIS_INT *action);
-
+    LIS_MATRIX_CSR_CACHE* cache,
+    LIS_MATRIX* csr,
+    LIS_INT* action
+);
 
 /*
  * Select the matrix representation for a configured solver.
@@ -87,13 +88,15 @@ LIS_INT lis_matrix_materialize_csr_cached(
 LIS_INT lis_matrix_prepare_solver_matrix(
     LIS_MATRIX source,
     LIS_SOLVER solver,
-    LIS_MATRIX_CSR_CACHE *cache,
-    LIS_MATRIX *selected,
-    LIS_INT *policy,
-    LIS_INT *action);
+    LIS_MATRIX_CSR_CACHE* cache,
+    LIS_MATRIX* selected,
+    LIS_INT* policy,
+    LIS_INT* action
+);
 
 void lis_matrix_csr_cache_destroy(
-    LIS_MATRIX_CSR_CACHE cache);
+    LIS_MATRIX_CSR_CACHE cache
+);
 
 /*
  * Optional, owned AUTO matrix/sequence session.
@@ -133,22 +136,25 @@ void lis_matrix_csr_cache_destroy(
  * cached CSR support or guarantee collective synchronization across ranks.
  * The session does not change lis_solve() or lis_solve_sequence() behavior.
  */
-typedef struct LIS_MATRIX_AUTO_SESSION_STRUCT *LIS_MATRIX_AUTO_SESSION;
+typedef struct LIS_MATRIX_AUTO_SESSION_STRUCT* LIS_MATRIX_AUTO_SESSION;
 
 LIS_INT lis_matrix_auto_session_create(
-    LIS_MATRIX_AUTO_SESSION *session);
+    LIS_MATRIX_AUTO_SESSION* session
+);
 
 LIS_INT lis_matrix_auto_session_get_solver(
     LIS_MATRIX_AUTO_SESSION session,
-    LIS_SOLVER *solver);
+    LIS_SOLVER* solver
+);
 
 LIS_INT lis_matrix_auto_session_solve(
     LIS_MATRIX_AUTO_SESSION session,
     LIS_MATRIX source,
     LIS_VECTOR b,
     LIS_VECTOR x,
-    LIS_INT *policy,
-    LIS_INT *action);
+    LIS_INT* policy,
+    LIS_INT* action
+);
 
 /*
  * Separate physical operator and preconditioning matrix. For distinct
@@ -172,10 +178,15 @@ LIS_INT lis_matrix_auto_session_solve(
  */
 LIS_INT lis_matrix_auto_session_solve_with_precon_matrix(
     LIS_MATRIX_AUTO_SESSION session,
-    LIS_MATRIX source, LIS_MATRIX precon_source,
-    LIS_VECTOR b, LIS_VECTOR x,
-    LIS_INT *policy, LIS_INT *action,
-    LIS_INT *precon_policy, LIS_INT *precon_action);
+    LIS_MATRIX source,
+    LIS_MATRIX precon_source,
+    LIS_VECTOR b,
+    LIS_VECTOR x,
+    LIS_INT* policy,
+    LIS_INT* action,
+    LIS_INT* precon_policy,
+    LIS_INT* precon_action
+);
 
 /* Experimental collective native-CSR A/P path. All MPI_COMM_WORLD ranks
  * must call in the same order, with assembled matrices and identical
@@ -191,14 +202,16 @@ LIS_INT lis_matrix_auto_session_solve_with_precon_matrix(
  * Non-MPI builds return LIS_ERR_NOT_IMPLEMENTED.
  */
 LIS_INT lis_matrix_auto_session_solve_distributed_csr(
-    LIS_MATRIX_AUTO_SESSION session,LIS_MATRIX source,LIS_MATRIX precon_source,
-    LIS_VECTOR b,LIS_VECTOR x);
+    LIS_MATRIX_AUTO_SESSION session, LIS_MATRIX source, LIS_MATRIX precon_source, LIS_VECTOR b, LIS_VECTOR x
+);
 
 LIS_INT lis_matrix_auto_session_reset(
-    LIS_MATRIX_AUTO_SESSION session);
+    LIS_MATRIX_AUTO_SESSION session
+);
 
 void lis_matrix_auto_session_destroy(
-    LIS_MATRIX_AUTO_SESSION session);
+    LIS_MATRIX_AUTO_SESSION session
+);
 
 #ifdef __cplusplus
 }

@@ -6,8 +6,7 @@
 #include "lis.h"
 
 #ifdef __cplusplus
-extern "C"
-{
+extern "C" {
 #endif
 
 /*
@@ -26,7 +25,7 @@ extern "C"
 extern LIS_INT lis_omp_ensure_thread_capacity(LIS_INT num_threads);
 
 /* Return the currently allocated OpenMP scratch capacity. */
-extern LIS_INT lis_omp_get_thread_capacity(LIS_INT *capacity);
+extern LIS_INT lis_omp_get_thread_capacity(LIS_INT* capacity);
 
 /*
  * Convenience wrapper for embedded applications: grow global LIS scratch when
@@ -35,7 +34,8 @@ extern LIS_INT lis_omp_get_thread_capacity(LIS_INT *capacity);
  */
 extern LIS_INT lis_solver_set_num_threads_elastic(
     LIS_SOLVER solver,
-    LIS_INT num_threads);
+    LIS_INT num_threads
+);
 
 #ifdef __cplusplus
 }
