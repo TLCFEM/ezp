@@ -112,8 +112,7 @@
  * @{
  */
 
-#ifndef MUMPS_PARSER_HPP
-#define MUMPS_PARSER_HPP
+#pragma once
 
 #include "mumps.hpp"
 #include "parser.hpp"
@@ -162,7 +161,5 @@ namespace ezp {
         }
     }
 } // namespace ezp
-
-#endif
 
 //! @}

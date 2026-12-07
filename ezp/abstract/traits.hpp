@@ -15,8 +15,7 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  ******************************************************************************/
 
-#ifndef TRAITS_HPP
-#define TRAITS_HPP
+#pragma once
 
 #include "ezp.h"
 
@@ -557,5 +556,3 @@ namespace ezp {
         }
     };
 } // namespace ezp
-
-#endif // TRAITS_HPP

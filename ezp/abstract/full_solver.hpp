@@ -15,8 +15,7 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  ******************************************************************************/
 
-#ifndef FULL_SOLVER_HPP
-#define FULL_SOLVER_HPP
+#pragma once
 
 #include "abstract_solver.hpp"
 
@@ -98,5 +97,3 @@ namespace ezp::detail {
         template<full_container_t BT> IT solve(full_mat<DT, IT>&& A, BT&& B) { return solve(std::move(A), to_full(std::forward<BT>(B))); }
     };
 } // namespace ezp::detail
-
-#endif // FULL_SOLVER_HPP

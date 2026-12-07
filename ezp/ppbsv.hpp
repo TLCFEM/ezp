@@ -81,8 +81,7 @@
  * @{
  */
 
-#ifndef PPBSV_HPP
-#define PPBSV_HPP
+#pragma once
 
 #include "abstract/band_solver.hpp"
 
@@ -297,7 +296,5 @@ namespace ezp {
     template<index_t IT> using par_zpbsv_u = ppbsv<complex16, IT, 'U'>;
     template<index_t IT> using par_cpbsv_u = ppbsv<complex8, IT, 'U'>;
 } // namespace ezp
-
-#endif // PPBSV_HPP
 
 //! @}

@@ -15,8 +15,7 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  ******************************************************************************/
 
-#ifndef BAND_SOLVER_HPP
-#define BAND_SOLVER_HPP
+#pragma once
 
 #include "abstract_solver.hpp"
 
@@ -48,5 +47,3 @@ namespace ezp::detail {
             , trans_ctx(1, rows, 'R') {}
     };
 } // namespace ezp::detail
-
-#endif // BAND_SOLVER_HPP

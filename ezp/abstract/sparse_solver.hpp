@@ -15,8 +15,7 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  ******************************************************************************/
 
-#ifndef SPARSE_SOLVER_HPP
-#define SPARSE_SOLVER_HPP
+#pragma once
 
 #include "traits.hpp"
 
@@ -268,5 +267,3 @@ namespace ezp {
         auto is_valid() { return row_ptr && col_idx && data; }
     };
 } // namespace ezp
-
-#endif // SPARSE_SOLVER_HPP

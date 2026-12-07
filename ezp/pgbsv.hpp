@@ -61,8 +61,7 @@
  * @{
  */
 
-#ifndef PGBSV_HPP
-#define PGBSV_HPP
+#pragma once
 
 #include "abstract/band_solver.hpp"
 
@@ -376,7 +375,5 @@ namespace ezp {
     template<index_t IT> using par_zgbsv = pgbsv<complex16, IT>;
     template<index_t IT> using par_cgbsv = pgbsv<complex8, IT>;
 } // namespace ezp
-
-#endif // PGBSV_HPP
 
 //! @}

@@ -15,8 +15,7 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  ******************************************************************************/
 
-#ifndef SOLVER_FULL_HPP
-#define SOLVER_FULL_HPP
+#pragma once
 
 #include <ezp/ezp.dense>
 #include <mpl/mpl.hpp>
@@ -48,5 +47,3 @@ template<ezp::data_t DT, ezp::index_t IT, typename solver_t> int run(const int N
 
     return 0;
 }
-
-#endif // SOLVER_FULL_HPP

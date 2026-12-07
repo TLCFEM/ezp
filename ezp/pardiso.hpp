@@ -38,8 +38,7 @@
  * @{
  */
 
-#ifndef PARDISO_HPP
-#define PARDISO_HPP
+#pragma once
 
 #ifdef EZP_MKL
 
@@ -417,8 +416,6 @@ namespace ezp {
         }
     };
 } // namespace ezp
-
-#endif
 
 #endif
 

@@ -27,8 +27,7 @@
  * the root process).
  */
 
-#ifndef EZP_TEST_CHECK_HPP
-#define EZP_TEST_CHECK_HPP
+#pragma once
 
 #include <ezp/abstract/traits.hpp>
 
@@ -174,5 +173,3 @@ namespace ezp::test {
         return a_full;
     }
 } // namespace ezp::test
-
-#endif // EZP_TEST_CHECK_HPP
