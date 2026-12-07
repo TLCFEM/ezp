@@ -48,8 +48,7 @@
  * @{
  */
 
-#ifndef MUMPS_HPP
-#define MUMPS_HPP
+#pragma once
 
 #include "../external/mumps/cmumps_c.h"
 #include "../external/mumps/dmumps_c.h"
@@ -400,7 +399,5 @@ namespace ezp {
         { return id.rinfog[11] > work_t<DT>{0} ? 1 : -1; }
     };
 } // namespace ezp
-
-#endif
 
 //! @}

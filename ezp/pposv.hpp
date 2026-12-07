@@ -34,8 +34,7 @@
  * @{
  */
 
-#ifndef PPOSV_HPP
-#define PPOSV_HPP
+#pragma once
 
 #include "abstract/full_solver.hpp"
 
@@ -175,7 +174,5 @@ namespace ezp {
     template<index_t IT> using par_zposv_uc = pposv<complex16, IT, 'U', 'C'>;
     template<index_t IT> using par_cposv_uc = pposv<complex8, IT, 'U', 'C'>;
 } // namespace ezp
-
-#endif // PPOSV_HPP
 
 //! @}

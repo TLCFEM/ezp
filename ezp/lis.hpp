@@ -32,8 +32,7 @@
  * @{
  */
 
-#ifndef LIS_HPP
-#define LIS_HPP
+#pragma once
 
 #include "abstract/sparse_solver.hpp"
 #include <mpl/mpl.hpp>
@@ -592,7 +591,5 @@ namespace ezp {
         }
     };
 } // namespace ezp
-
-#endif
 
 //! @}

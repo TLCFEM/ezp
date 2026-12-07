@@ -15,8 +15,7 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  ******************************************************************************/
 
-#ifndef EZP_H
-#define EZP_H
+#pragma once
 
 #include <complex>
 #include <cstdint>
@@ -214,5 +213,3 @@ void cluster_sparse_solver_64(void*, const std::int64_t*, const std::int64_t*, c
 #ifdef __cplusplus
 }
 #endif
-
-#endif // EZP_H

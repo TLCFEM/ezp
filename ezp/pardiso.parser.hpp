@@ -66,8 +66,7 @@
  * @{
  */
 
-#ifndef PARDISO_PARSER_HPP
-#define PARDISO_PARSER_HPP
+#pragma once
 
 #ifdef EZP_MKL
 
@@ -95,8 +94,6 @@ namespace ezp {
         }
     }
 } // namespace ezp
-
-#endif
 
 #endif
 

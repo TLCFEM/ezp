@@ -15,8 +15,7 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  ******************************************************************************/
 
-#ifndef ABSTRACT_SOLVER_HPP
-#define ABSTRACT_SOLVER_HPP
+#pragma once
 
 #include "traits.hpp"
 
@@ -47,5 +46,3 @@ namespace ezp::detail {
         virtual IT solve(full_mat<DT, IT>&&) = 0;
     };
 } // namespace ezp::detail
-
-#endif // ABSTRACT_SOLVER_HPP

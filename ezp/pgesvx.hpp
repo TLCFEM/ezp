@@ -38,8 +38,7 @@
  * @{
  */
 
-#ifndef PGESVX_HPP
-#define PGESVX_HPP
+#pragma once
 
 #include "abstract/full_solver.hpp"
 
@@ -219,7 +218,5 @@ namespace ezp {
     template<index_t IT, char FCT = 'E', char ODER = 'R'> using par_zgesvx = pgesvx<complex16, IT, FCT, ODER>;
     template<index_t IT, char FCT = 'E', char ODER = 'R'> using par_cgesvx = pgesvx<complex8, IT, FCT, ODER>;
 } // namespace ezp
-
-#endif // PGESVX_HPP
 
 //! @}

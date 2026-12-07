@@ -33,8 +33,7 @@
  * @{
  */
 
-#ifndef PGESV_HPP
-#define PGESV_HPP
+#pragma once
 
 #include "abstract/full_solver.hpp"
 
@@ -214,7 +213,5 @@ namespace ezp {
     template<index_t IT> using par_zgesv_c = pgesv<complex16, IT, 'C'>;
     template<index_t IT> using par_cgesv_c = pgesv<complex8, IT, 'C'>;
 } // namespace ezp
-
-#endif // PGESV_HPP
 
 //! @}

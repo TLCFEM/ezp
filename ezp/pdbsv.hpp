@@ -58,8 +58,7 @@
  * @{
  */
 
-#ifndef PDBSV_HPP
-#define PDBSV_HPP
+#pragma once
 
 #include "abstract/band_solver.hpp"
 
@@ -284,7 +283,5 @@ namespace ezp {
     template<index_t IT> using par_zdbsv = pdbsv<complex16, IT>;
     template<index_t IT> using par_cdbsv = pdbsv<complex8, IT>;
 } // namespace ezp
-
-#endif // PDBSV_HPP
 
 //! @}

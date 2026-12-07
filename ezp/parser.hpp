@@ -15,8 +15,7 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  ******************************************************************************/
 
-#ifndef PARSER_HPP
-#define PARSER_HPP
+#pragma once
 
 #include <iterator>
 #include <sstream>
@@ -51,7 +50,5 @@ namespace ezp::detail {
         return args;
     }
 } // namespace ezp::detail
-
-#endif
 
 //! @}
