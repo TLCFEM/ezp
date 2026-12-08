@@ -49,6 +49,7 @@ You may be interested if you...
 | ✅ | **Validated with randomly generated inputs** — an extensive test suite backs every solver                       |
 
 The library implements all precisions with both 32-bit and 64-bit integer indexing, and supports both row- and column-major process grids.
+A 64-bit build requires an ILP64 `BLAS`/`LAPACK`/`ScaLAPACK` (automatic with Intel® oneMKL) and disables the 32-bit `MUMPS` backend; `PARDISO` and `Lis` remain available.
 
 ## Supported Solvers
 

@@ -67,7 +67,24 @@ Switching among implementations of the underlying libraries is not recommended, 
 ### 64-bit Integer
 
 Use `-DEZP_USE_64BIT_INT=ON` in CMake, or define the macro `EZP_INT64`.
-This switches the `MKL_INTERFACE` from `lp64` to `ilp64`.
+This selects the ILP64 `MKL_INTERFACE` and requires the entire `BLAS`/`LAPACK`/`ScaLAPACK` stack to use 64-bit integers.
+The bundled `libs/libscalapack-*.a` and the usual system `scalapack` packages are LP64.
+They are rejected instead of linked, because a mismatch still compiles but corrupts `BLACS` state at runtime.
+
+With Intel® oneMKL, the ILP64 interface is selected automatically.
+Without MKL, pass an ILP64 stack explicitly:
+
+```bash
+cmake -DEZP_USE_64BIT_INT=ON \
+      -DEZP_SCALAPACK_LIBRARY=/path/to/libscalapack-ilp64.so \
+      -DEZP_LAPACK_LIBRARY=/path/to/liblapack-ilp64.so \
+      -DEZP_BLAS_LIBRARY=/path/to/libblas-ilp64.so ..
+```
+
+`MUMPS` is a 32-bit library: its indices and its MPI buffers use the default integer width.
+It therefore calls `BLAS`/`LAPACK` with the LP64 ABI, which cannot coexist in one executable with an ILP64 `ScaLAPACK`.
+A 64-bit build disables `MUMPS` automatically; an explicit `EZP_ENABLE_MUMPS=ON` is overridden.
+`Lis` remains available, and so does `PARDISO` whenever MKL is present.
 
 ### Name Mangling
 
@@ -78,7 +95,7 @@ It is enabled by default.
 ### Sparse Solvers
 
 `EZP_ENABLE_MUMPS` and `EZP_ENABLE_LIS` control whether the corresponding sparse solvers are built.
-Both are enabled by default.
+Both are enabled by default, but a 64-bit build disables `MUMPS` (see below).
 `pardiso` is available whenever the `EZP_MKL` macro is defined, which happens automatically when MKL is found.
 
 ### OpenMP
@@ -111,6 +128,7 @@ The `EZP_MKL` macro is defined when MKL is found.
 
 `MUMPS` is built from the bundled source in `external/mumps`.
 It is controlled by `EZP_ENABLE_MUMPS` and defaults to on.
+It is disabled when `EZP_USE_64BIT_INT` is on, because the bundled backend is 32-bit and requires an LP64 `BLAS`/`LAPACK`.
 
 ### Lis
 
