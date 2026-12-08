@@ -46,6 +46,7 @@ int main() {
 ## Available Solvers
 
 `ezp` implements dense and sparse solvers in all four `DSZC` precisions, with both 32-bit and 64-bit indexing.
+A 64-bit build disables the 32-bit `MUMPS` backend.
 
 ### Dense Matrix
 

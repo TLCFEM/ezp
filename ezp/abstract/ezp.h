@@ -31,6 +31,15 @@ namespace ezp {
     using complex16 = std::complex<double>;
 } // namespace ezp
 
+#if defined(EZP_MKL)
+#if defined(EZP_INT64) && !defined(MKL_ILP64)
+#error "EZP_INT64 requires the ILP64 MKL interface (MKL_ILP64)."
+#endif
+#if !defined(EZP_INT64) && defined(MKL_ILP64)
+#error "MKL_ILP64 is defined but EZP_INT64 is not; the MKL and ezp integer widths must match."
+#endif
+#endif
+
 namespace ezp::detail::abi {
 #ifdef EZP_UNDERSCORE
 #define EZP_APPEND_UNDERSCORE(name) name##_

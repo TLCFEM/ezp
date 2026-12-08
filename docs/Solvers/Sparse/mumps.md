@@ -13,8 +13,13 @@ There are, however, some caveats.
 2. Even without 64-bit integer enabled, `MUMPS` uses a 64-bit integer for `nnz`.
    As long as the matrix size does not exceed two billion, the 32-bit integer version is sufficient.
 
-`MUMPS_INTSIZE64` is **not** enabled, even when `EZP_USE_64BIT_INT` is switched on, to maximise compatibility.
-The underlying `mumps` library therefore links against 32-bit `ScaLAPACK` and `MPI`.
+`MUMPS_INTSIZE64` is **not** enabled.
+Its Fortran integers are also the buffers handed to MPI, so a 64-bit MUMPS would require a 64-bit MPI build.
+Since MUMPS calls `BLAS`/`LAPACK` with 32-bit integers while a 64-bit `ezp` build requires an ILP64 `ScaLAPACK`, the two cannot share an executable.
+`EZP_USE_64BIT_INT=ON` therefore disables MUMPS entirely.
+
+The index type must be `std::int32_t`.
+Using `ezp::int_t` in a 64-bit build is rejected at compile time.
 
 ## Constructor
 
