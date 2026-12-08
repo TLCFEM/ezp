@@ -44,7 +44,7 @@ jobs:
       - name: Update
         run: |
           sudo apt-get update && sudo apt-get install lcov
-      - if: matrix.mpi == 'impi'
+      - if: matrix.mpi == 'impi' || matrix.index == 'ON'
         name: MKL
         run: |
           wget -O- https://apt.repos.intel.com/intel-gpg-keys/GPG-PUB-KEY-INTEL-SW-PRODUCTS.PUB | gpg --dearmor | sudo tee /usr/share/keyrings/oneapi-archive-keyring.gpg > /dev/null
@@ -67,9 +67,9 @@ jobs:
             export MPI_HOME=/OpenMPI
           fi
           echo "MPI_HOME=$MPI_HOME" >> "$GITHUB_ENV" && echo $MPI_HOME
-          cmake -S . -B build -DCMAKE_BUILD_TYPE=${{ matrix.build }} -DEZP_TEST=ON -DEZP_STANDALONE=ON -DMPI_HOME=${{ env.MPI_HOME }} -DEZP_USE_64BIT_INT=${{ matrix.index }}
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=${{ matrix.build }} -DEZP_TEST=ON -DEZP_STANDALONE=ON -DMPI_HOME=${{ env.MPI_HOME }} -DEZP_USE_64BIT_INT=${{ matrix.index }} -DEZP_ENABLE_MUMPS=${{ matrix.index == 'ON' && 'OFF' || 'ON' }}
           cmake --build build --target all
-      - if: matrix.build == 'Debug' && matrix.index == 'OFF'
+      - if: matrix.build == 'Debug'
         name: Test
         run: |
           if [ "${{ matrix.mpi }}" == "impi" ]; then
