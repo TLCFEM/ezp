@@ -34,7 +34,9 @@ jobs:
           run-clang-tidy -p build -j "$(nproc)" -header-filter="^$GITHUB_WORKSPACE/ezp/.*" -warnings-as-errors='*'
     timeout-minutes: 30
   linux-dev:
-    needs: [clang-format, clang-tidy]
+    needs:
+      - clang-format
+      - clang-tidy
     runs-on: ${{ matrix.os }}
     steps:
       - name: Clone
