@@ -9,7 +9,6 @@ target_include_directories(lis PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 # consumers that include lis.h.  The remaining switches only affect the
 # implementation.  This build is real-valued, hence no USE_COMPLEX/_COMPLEX.
 target_compile_definitions(lis PUBLIC USE_MPI)
-
 if (EZP_USE_64BIT_INT)
     target_compile_definitions(lis PUBLIC _LONG__LONG)
 endif ()
@@ -28,10 +27,10 @@ if (HAVE_QUADMATH_H)
     target_compile_definitions(lis PRIVATE HAVE_QUADMATH_H)
 endif ()
 
-# The vendored LIS sources are not warning-clean.
+# the vendored LIS sources are not warning-clean
 target_compile_options(lis PRIVATE -w)
 
-target_link_libraries(lis PUBLIC MPI::MPI_C)
+target_link_libraries(lis PRIVATE MPI::MPI_C)
 
 if (EZP_ENABLE_OPENMP_LIS)
     find_package(OpenMP REQUIRED COMPONENTS C)

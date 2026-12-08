@@ -182,10 +182,9 @@ foreach (mod_src ${mumps_mod})
     endforeach ()
 endforeach ()
 
-set_source_files_properties(dmumps_c.c PROPERTIES COMPILE_DEFINITIONS "MUMPS_ARITH=MUMPS_ARITH_d")
-set_source_files_properties(smumps_c.c PROPERTIES COMPILE_DEFINITIONS "MUMPS_ARITH=MUMPS_ARITH_s")
-set_source_files_properties(zmumps_c.c PROPERTIES COMPILE_DEFINITIONS "MUMPS_ARITH=MUMPS_ARITH_z")
-set_source_files_properties(cmumps_c.c PROPERTIES COMPILE_DEFINITIONS "MUMPS_ARITH=MUMPS_ARITH_c")
+foreach (arith IN ITEMS d s z c)
+    set_source_files_properties("${arith}mumps_c.c" PROPERTIES COMPILE_DEFINITIONS "MUMPS_ARITH=MUMPS_ARITH_${arith}")
+endforeach ()
 
 add_library(mumps STATIC ${mumps_c} ${mumps_f} ${mumps_mod})
 
@@ -193,7 +192,7 @@ target_include_directories(mumps PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../gk/inclu
 
 target_compile_definitions(mumps PRIVATE Add_ pord metis parmetis)
 
-# The vendored MUMPS sources are not warning-clean.
+# the vendored MUMPS sources are not warning-clean
 target_compile_options(mumps PRIVATE -w)
 
 if (CMAKE_Fortran_COMPILER_ID MATCHES "GNU")
