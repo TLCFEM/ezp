@@ -113,31 +113,34 @@ namespace ezp {
     template<index_t IT> using desc = std::array<IT, 9>;
 
     class blacs_base {
-#ifdef EZP_RELEASE_ONCE
     protected:
-        static std::atomic_bool RELEASED;
-#endif
+        /**
+         * @brief Shared state controlling the teardown of BLACS.
+         *
+         * `RELEASED` is shared by every `blacs_env<IT>` instantiation, so
+         * `blacs_exit` runs exactly once per process regardless of how many
+         * index types are instantiated. `FINALIZE` is shared for the same
+         * reason: `do_not_manage_mpi()` must affect all instantiations.
+         *
+         * Both members are `inline static`, so this header-only library
+         * defines them exactly once and no out-of-line definition (or helper
+         * macro) is required from the user.
+         */
+        inline static std::atomic_bool RELEASED{false};
+        inline static std::atomic_bool FINALIZE{true};
     };
 
-#ifdef EZP_RELEASE_ONCE
-#define EZP_ENSURE_SAFE_EXIT std::atomic_bool ezp::blacs_base::RELEASED = false;
-#endif
-
     template<index_t IT = int_t> class blacs_env final : blacs_base {
-        static constexpr IT ZERO{0}, ONE{1};
-
-        static std::atomic_bool FINALIZE;
-
         IT _rank{-1}, _size{-1};
 
     public:
         blacs_env() { detail::blacs_pinfo(&_rank, &_size); }
 
         ~blacs_env() {
-#ifdef EZP_RELEASE_ONCE
-            if(RELEASED.exchange(true)) return;
-#endif
-            detail::blacs_exit(FINALIZE ? &ZERO : &ONE);
+            // BLACS can only be exited once per process; later destructors are no-ops.
+            if(RELEASED.exchange(true, std::memory_order_acq_rel)) return;
+            const int_t not_done = FINALIZE.load(std::memory_order_relaxed) ? 0 : 1;
+            detail::blacs_exit(&not_done);
         }
 
         /**
@@ -147,13 +150,11 @@ namespace ezp {
          * MPI environment should not be finalized by `blacs`. This can be useful
          * in scenarios where MPI is managed externally or by another component.
          */
-        static void do_not_manage_mpi() { FINALIZE = false; }
+        static void do_not_manage_mpi() { FINALIZE.store(false, std::memory_order_relaxed); }
 
         [[nodiscard]] auto rank() const { return _rank; }
         [[nodiscard]] auto size() const { return _size; }
     };
-
-    template<index_t IT> std::atomic_bool blacs_env<IT>::FINALIZE{true};
 
     /**
      * @brief Retrieves a constant reference to a static instance of blacs_env.
