@@ -107,7 +107,7 @@ template<bool one_based> auto prepare(const std::string_view file_name) {
 #ifdef EZP_MKL
 auto benchmark_pardiso(const int n, const int nnz, std::vector<int>& row, std::vector<int>& col, std::vector<flt_t>& val) {
     std::vector b(n, flt_t{1});
-    auto solver = ezp::pardiso<flt_t, int_t>(ezp::real_and_nonsymmetric, ezp::no_output);
+    auto solver = ezp::pardiso<flt_t, ezp::int_t>(ezp::real_and_nonsymmetric, ezp::no_output);
 
     solver.iparm_default_value(1);
     solver.iparm_reducing_ordering(3);
@@ -118,9 +118,9 @@ auto benchmark_pardiso(const int n, const int nnz, std::vector<int>& row, std::v
 
     const ezp::sparse_coo_mat coo_mat{n, nnz, row.data(), col.data(), val.data()};
 
-    int_t info;
+    ezp::int_t info;
     BENCHMARK("PARDISO Full Solve") {
-        info = solver.solve(ezp::sparse_csr_mat<flt_t, int_t>{coo_mat, true, false}, {n, 1, b.data()});
+        info = solver.solve(ezp::sparse_csr_mat<flt_t, ezp::int_t>{coo_mat, true, false}, {n, 1, b.data()});
         REQUIRE(0 == info);
     };
     BENCHMARK("PARDISO Factored Solve") {
@@ -128,7 +128,7 @@ auto benchmark_pardiso(const int n, const int nnz, std::vector<int>& row, std::v
         REQUIRE(0 == info);
     };
     // BENCHMARK("PARDISO Full Solve Repeat") {
-    //     info = solver.solve(ezp::sparse_csr_mat<flt_t, int_t>{coo_mat, true, false}, {n, 1, b.data()});
+    //     info = solver.solve(ezp::sparse_csr_mat<flt_t, ezp::int_t>{coo_mat, true, false}, {n, 1, b.data()});
     //     REQUIRE(0 == info);
     // };
     // BENCHMARK("PARDISO Factored Solve Repeat") {

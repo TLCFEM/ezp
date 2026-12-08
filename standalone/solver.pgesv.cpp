@@ -29,10 +29,10 @@
  * - a buffer containing the right-hand side `B`, size `N x NRHS`.
  *
  * The data type has the following meaning:
- * - 2-digit positive: complex16,
+ * - 2-digit positive: ezp::complex16,
  * - 1-digit positive: double,
  * - 1-digit negative: float,
- * - 2-digit negative: complex8.
+ * - 2-digit negative: ezp::complex8.
  *
  * The error code (0 for success) will be sent back to the root process of the caller.
  * If error code is 0, the solution will be sent back as well.
@@ -68,11 +68,11 @@ int main(int, char**) {
     const auto NRHS = config[1];
     const auto FLOAT = config[2];
 
-    if(FLOAT >= 10) return run<complex16, int_t, ezp::pgesv<complex16, int_t>>(N, NRHS);
-    if(FLOAT >= 0) return run<double, int_t, ezp::pgesv<double, int_t>>(N, NRHS);
-    if(FLOAT > -10) return run<float, int_t, ezp::pgesv<float, int_t>>(N, NRHS);
+    if(FLOAT >= 10) return run<ezp::complex16, ezp::int_t, ezp::pgesv<ezp::complex16, ezp::int_t>>(N, NRHS);
+    if(FLOAT >= 0) return run<double, ezp::int_t, ezp::pgesv<double, ezp::int_t>>(N, NRHS);
+    if(FLOAT > -10) return run<float, ezp::int_t, ezp::pgesv<float, ezp::int_t>>(N, NRHS);
 
-    return run<complex8, int_t, ezp::pgesv<complex8, int_t>>(N, NRHS);
+    return run<ezp::complex8, ezp::int_t, ezp::pgesv<ezp::complex8, ezp::int_t>>(N, NRHS);
 }
 
 //! @}

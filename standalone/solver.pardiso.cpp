@@ -106,8 +106,8 @@ template<typename IT> auto prepare(const std::string_view command) {
         return run<float>(config, iparm, command);
     }
 
-    if(0 == iparm[27]) return run<complex16>(config, iparm, command);
-    return run<complex8>(config, iparm, command);
+    if(0 == iparm[27]) return run<ezp::complex16>(config, iparm, command);
+    return run<ezp::complex8>(config, iparm, command);
 }
 
 int main(int argc, char** argv) {

@@ -36,10 +36,10 @@
  * - a buffer containing the right-hand side `B`, size `N x NRHS`.
  *
  * The data type has the following meaning:
- * - 2-digit positive: complex16,
+ * - 2-digit positive: ezp::complex16,
  * - 1-digit positive: double,
  * - 1-digit negative: float,
- * - 2-digit negative: complex8.
+ * - 2-digit negative: ezp::complex8.
  *
  * The error code (0 for success) will be sent back to the root process of the caller.
  * If error code is 0, the solution will be sent back as well.
@@ -114,11 +114,11 @@ template<typename IT> auto prepare(const std::string_view command) {
 
     const auto FLOAT = config[config_size - 1];
 
-    if(FLOAT >= 10) return run<complex16>(config, command);
+    if(FLOAT >= 10) return run<ezp::complex16>(config, command);
     if(FLOAT >= 0) return run<double>(config, command);
     if(FLOAT > -10) return run<float>(config, command);
 
-    return run<complex8>(config, command);
+    return run<ezp::complex8>(config, command);
 }
 
 int main(const int argc, char** argv) {

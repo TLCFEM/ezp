@@ -35,11 +35,11 @@ int main() {
 #ifdef EZP_MKL
     const auto& comm_world{mpl::environment::comm_world()};
 
-    auto solver = ezp::pardiso<double, int_t>(ezp::matrix_type::real_and_nonsymmetric, ezp::message_level::no_output);
+    auto solver = ezp::pardiso<double, ezp::int_t>(ezp::matrix_type::real_and_nonsymmetric, ezp::message_level::no_output);
 
-    int_t N = 10, NRHS = 1;
+    ezp::int_t N = 10, NRHS = 1;
 
-    std::vector<int_t> ia, ja;
+    std::vector<ezp::int_t> ia, ja;
     std::vector<double> a, b;
 
     const auto populate = [&] {
@@ -51,7 +51,7 @@ int main() {
         a.resize(N);
         b.resize(N * NRHS);
 
-        for(auto i = 0; i < N; i++) ia[i] = ja[i] = static_cast<int_t>(a[i] = i + 1);
+        for(auto i = 0; i < N; i++) ia[i] = ja[i] = static_cast<ezp::int_t>(a[i] = i + 1);
 
         std::ranges::fill(b, 1.);
     };
@@ -61,7 +61,7 @@ int main() {
     const ezp::sparse_coo_mat coo_system{N, N, ia.data(), ja.data(), a.data()};
 
     // need to wrap the data in sparse_csr_mat objects
-    auto info = solver.solve(ezp::sparse_csr_mat<double, int_t>{coo_system, true}, {N, NRHS, b.data()});
+    auto info = solver.solve(ezp::sparse_csr_mat<double, ezp::int_t>{coo_system, true}, {N, NRHS, b.data()});
 
     const auto print = [&] {
         if(0 != comm_world.rank()) return;
@@ -76,7 +76,7 @@ int main() {
     N = 20;
 
     populate();
-    info = solver.solve(ezp::sparse_csr_mat<double, int_t>{ezp::sparse_coo_mat{N, N, ia.data(), ja.data(), a.data()}, true}, {N, NRHS, b.data()});
+    info = solver.solve(ezp::sparse_csr_mat<double, ezp::int_t>{ezp::sparse_coo_mat{N, N, ia.data(), ja.data(), a.data()}, true}, {N, NRHS, b.data()});
     print();
 
     return info;

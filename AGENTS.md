@@ -62,9 +62,9 @@ mpirun -n 2 ./build/test.pgesv 10
 
 ## Conventions and gotchas
 
-- `int_t`, `complex8`, and `complex16` are global aliases from `ezp/abstract/ezp.h`, not members of `ezp`; `EZP_INT64` / `-DEZP_USE_64BIT_INT=ON` makes `int_t` 64-bit, so never assume 32-bit.
+- `ezp::int_t`, `ezp::complex8`, and `ezp::complex16` are aliases defined in `ezp/abstract/ezp.h`; `EZP_INT64` / `-DEZP_USE_64BIT_INT=ON` makes `ezp::int_t` 64-bit, so never assume 32-bit.
 - `EZP_UNDERSCORE` is ON by default. When adding a BLACS/ScaLAPACK routine, declare it in `ezp/abstract/ezp.h` and add its `#define name EZP(name)` macro.
-- Dense solver templates take `data_type, index_type` first; where present, `grid_order` (`'R'` default, `'C'` column-major grids) follows any `UL`/`FCT` parameter. `par_dgesv`, `par_zgesv`, etc. are convenience aliases and still require the index type (e.g. `par_dgesv<int_t>`).
+- Dense solver templates take `data_type, index_type` first; where present, `grid_order` (`'R'` default, `'C'` column-major grids) follows any `UL`/`FCT` parameter. `par_dgesv`, `par_zgesv`, etc. are convenience aliases and still require the index type (e.g. `par_dgesv<ezp::int_t>`).
 - Sparse input formats differ: MUMPS takes 1-based COO (`solve()` takes `sparse_coo_mat`, despite the class comment saying CSR), Lis takes 0-based CSR, and PARDISO takes CSR that is 1-based unless `iparm_zero_based_indexing(true)` is set.
 - Only the root process needs matrix/RHS storage; non-root ranks pass empty/null data and the solver scatters/gathers internally.
 - MPI/BLACS initialization is automatic via RAII (`get_env<IT>()`). Call `blacs_env<>::do_not_manage_mpi()` when another component owns `MPI_Finalize`.

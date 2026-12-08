@@ -32,11 +32,11 @@ int main() {
 #ifdef EZP_MKL
     const auto& comm_world{mpl::environment::comm_world()};
 
-    auto solver = ezp::pardiso<double, int_t>(ezp::matrix_type::real_and_nonsymmetric, ezp::message_level::no_output);
+    auto solver = ezp::pardiso<double, ezp::int_t>(ezp::matrix_type::real_and_nonsymmetric, ezp::message_level::no_output);
 
-    int_t N = 10, NRHS = 1;
+    ezp::int_t N = 10, NRHS = 1;
 
-    std::vector<int_t> ia, ja;
+    std::vector<ezp::int_t> ia, ja;
     std::vector<double> a, b;
 
     const auto populate = [&] {
@@ -48,7 +48,7 @@ int main() {
         a.resize(N);
         b.resize(N * NRHS);
 
-        for(auto i = 0; i < N; i++) ia[i] = ja[i] = static_cast<int_t>(a[i] = i + 1);
+        for(auto i = 0; i < N; i++) ia[i] = ja[i] = static_cast<ezp::int_t>(a[i] = i + 1);
         ia[N] = N + 1;
 
         std::ranges::fill(b, 1.);

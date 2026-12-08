@@ -44,10 +44,10 @@ int main() {
 #ifdef EZP_MKL
     const auto& comm_world{mpl::environment::comm_world()};
 
-    constexpr int_t N = 12, NRHS = 2;
+    constexpr ezp::int_t N = 12, NRHS = 2;
 
-    const auto rank = static_cast<int_t>(comm_world.rank());
-    const auto size = static_cast<int_t>(comm_world.size());
+    const auto rank = static_cast<ezp::int_t>(comm_world.rank());
+    const auto size = static_cast<ezp::int_t>(comm_world.size());
 
     if(size > N) {
         if(0 == rank) std::cout << "Use at most " << N << " processes for this example.\n";
@@ -62,17 +62,17 @@ int main() {
 
     // Each process owns the rows [begin, begin + local_n) of the global matrix.
     // The global matrix is tridiagonal: -1 on the off-diagonals and 4 on the diagonal.
-    std::vector<int_t> ia(local_n + 1);
-    std::vector<int_t> ja;
+    std::vector<ezp::int_t> ia(local_n + 1);
+    std::vector<ezp::int_t> ja;
     std::vector<double> a;
 
     ja.reserve(3 * local_n);
     a.reserve(3 * local_n);
 
-    for(int_t i = 0; i < local_n; ++i) {
+    for(ezp::int_t i = 0; i < local_n; ++i) {
         const auto row = begin + i;
 
-        ia[i] = static_cast<int_t>(ja.size()) + 1;
+        ia[i] = static_cast<ezp::int_t>(ja.size()) + 1;
 
         if(row > 0) {
             ja.push_back(row); // one-based column index of row - 1
@@ -87,10 +87,10 @@ int main() {
             a.push_back(-1.);
         }
     }
-    ia[local_n] = static_cast<int_t>(ja.size()) + 1;
+    ia[local_n] = static_cast<ezp::int_t>(ja.size()) + 1;
 
     // The exact solution is a vector of ones.
-    const auto rhs = [](const int_t row) {
+    const auto rhs = [](const ezp::int_t row) {
         auto value = 4.;
         if(row > 0) value -= 1.;
         if(row + 1 < N) value -= 1.;
@@ -101,15 +101,15 @@ int main() {
     std::vector<double> b;
     if(0 == rank) {
         b.resize(N * NRHS);
-        for(int_t K = 0; K < NRHS; ++K)
-            for(int_t I = 0; I < N; ++I) b[I + K * N] = rhs(I);
+        for(ezp::int_t K = 0; K < NRHS; ++K)
+            for(ezp::int_t I = 0; I < N; ++I) b[I + K * N] = rhs(I);
     }
 
-    auto solver = ezp::pardiso<double, int_t, ezp::distribution_category::distributed_matrix>(ezp::matrix_type::real_and_nonsymmetric, ezp::message_level::no_output);
+    auto solver = ezp::pardiso<double, ezp::int_t, ezp::distribution_category::distributed_matrix>(ezp::matrix_type::real_and_nonsymmetric, ezp::message_level::no_output);
 
     // The local blocks are supplied in rank order.
     // Alternatively, call solver.iparm_input_domain(begin + 1, begin + local_n) to set the bounds explicitly.
-    const auto info = solver.solve({N, local_n, static_cast<int_t>(ja.size()), ia.data(), ja.data(), a.data()}, {N, NRHS, b.data()});
+    const auto info = solver.solve({N, local_n, static_cast<ezp::int_t>(ja.size()), ia.data(), ja.data(), a.data()}, {N, NRHS, b.data()});
 
     if(0 == rank) {
         auto error = 0.;

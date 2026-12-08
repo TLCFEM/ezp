@@ -60,7 +60,7 @@ The right-hand side may still be supplied only on the root process.
 using namespace ezp;
 
 int N = 10, NRHS = 1;
-std::vector<int_t> ia, ja;
+std::vector<ezp::int_t> ia, ja;
 std::vector<double> a, b;
 
 // populate zero-based CSR diagonal matrix on root process

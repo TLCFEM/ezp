@@ -20,14 +20,16 @@
 #include <complex>
 #include <cstdint>
 
+namespace ezp {
 #ifdef EZP_INT64
-using int_t = std::int64_t;
+    using int_t = std::int64_t;
 #else
-using int_t = std::int32_t;
+    using int_t = std::int32_t;
 #endif
 
-using complex8 = std::complex<float>;
-using complex16 = std::complex<double>;
+    using complex8 = std::complex<float>;
+    using complex16 = std::complex<double>;
+} // namespace ezp
 
 namespace ezp::detail::abi {
 #ifdef EZP_UNDERSCORE

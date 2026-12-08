@@ -30,10 +30,10 @@
  * - a buffer containing the right-hand side `B`, size `N x NRHS`.
  *
  * The data type has the following meaning:
- * - 2-digit positive: complex16,
+ * - 2-digit positive: ezp::complex16,
  * - 1-digit positive: double,
  * - 1-digit negative: float,
- * - 2-digit negative: complex8.
+ * - 2-digit negative: ezp::complex8.
  *
  * @note The `pgbsv` solver requires the lead dimension of `A` to be `2 * (KL + KU) + 1`.
  * The top `KL + KU` rows do not contain any data. The bottom `KL + KU + 1` rows contain
@@ -112,11 +112,11 @@ int main(int, char**) {
     const auto NRHS = config[3];
     const auto FLOAT = config[4];
 
-    if(FLOAT >= 10) return run<complex16, int_t>(N, KL, KU, NRHS);
-    if(FLOAT >= 0) return run<double, int_t>(N, KL, KU, NRHS);
-    if(FLOAT > -10) return run<float, int_t>(N, KL, KU, NRHS);
+    if(FLOAT >= 10) return run<ezp::complex16, ezp::int_t>(N, KL, KU, NRHS);
+    if(FLOAT >= 0) return run<double, ezp::int_t>(N, KL, KU, NRHS);
+    if(FLOAT > -10) return run<float, ezp::int_t>(N, KL, KU, NRHS);
 
-    return run<complex8, int_t>(N, KL, KU, NRHS);
+    return run<ezp::complex8, ezp::int_t>(N, KL, KU, NRHS);
 }
 
 //! @}

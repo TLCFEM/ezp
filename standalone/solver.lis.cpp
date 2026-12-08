@@ -64,7 +64,7 @@ int main(int, char**) {
 
     const auto all = mpl::communicator(parent, mpl::communicator::order_high);
 
-    int_t config[4]{};
+    ezp::int_t config[4]{};
     all.bcast(0, config);
 
     std::string opt(static_cast<std::size_t>(config[0]), 'x');
@@ -76,7 +76,7 @@ int main(int, char**) {
 
     auto solver = ezp::lis(opt);
 
-    std::vector<int_t> ia, ja;
+    std::vector<ezp::int_t> ia, ja;
     std::vector<LIS_SCALAR> a, b;
 
     if(0 == comm_world.rank()) {

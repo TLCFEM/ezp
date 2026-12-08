@@ -12,7 +12,7 @@ The macro is set automatically when MKL is detected at configuration time.
 ## Constructor
 
 ```cpp
-auto solver = ezp::pardiso<double, int_t>(
+auto solver = ezp::pardiso<double, ezp::int_t>(
     ezp::matrix_type::real_and_nonsymmetric,
     ezp::message_level::no_output
 );
@@ -22,7 +22,7 @@ The third template argument selects the matrix distribution and defaults to `ezp
 Use `ezp::distribution_category::distributed_matrix` to store the matrix row-wise across MPI processes.
 
 ```cpp
-auto solver = ezp::pardiso<double, int_t, ezp::distribution_category::distributed_matrix>(
+auto solver = ezp::pardiso<double, ezp::int_t, ezp::distribution_category::distributed_matrix>(
     ezp::matrix_type::real_and_nonsymmetric,
     ezp::message_level::no_output
 );
@@ -66,13 +66,13 @@ Set the third template argument to `distribution_category::distributed_matrix` t
 Each process provides its local row block:
 
 ```cpp
-using solver_t = ezp::pardiso<double, int_t, ezp::distribution_category::distributed_matrix>;
+using solver_t = ezp::pardiso<double, ezp::int_t, ezp::distribution_category::distributed_matrix>;
 
 solver_t solver(ezp::matrix_type::real_and_nonsymmetric);
 
 // n is the global size, local_n is the number of rows owned by this process.
 solver.solve(
-    ezp::sparse_csr_mat<double, int_t>{N, local_n, local_n_nnz, row_ptr, col_idx, data},
+    ezp::sparse_csr_mat<double, ezp::int_t>{N, local_n, local_n_nnz, row_ptr, col_idx, data},
     {N, NRHS, b.data()}
 );
 ```
@@ -105,7 +105,7 @@ Pass `true` for one-based indexing.
 
 ```cpp
 const ezp::sparse_coo_mat coo{N, N, ia.data(), ja.data(), a.data()};
-solver.solve(ezp::sparse_csr_mat<double, int_t>{coo, true}, {N, NRHS, b.data()});
+solver.solve(ezp::sparse_csr_mat<double, ezp::int_t>{coo, true}, {N, NRHS, b.data()});
 ```
 
 ## Usage Example
@@ -113,19 +113,19 @@ solver.solve(ezp::sparse_csr_mat<double, int_t>{coo, true}, {N, NRHS, b.data()})
 ```cpp
 #include <ezp/pardiso.hpp>
 
-auto solver = ezp::pardiso<double, int_t>(
+auto solver = ezp::pardiso<double, ezp::int_t>(
     ezp::matrix_type::real_and_nonsymmetric,
     ezp::message_level::no_output
 );
 
-int_t N = 10, NRHS = 1;
-std::vector<int_t> ia, ja;
+ezp::int_t N = 10, NRHS = 1;
+std::vector<ezp::int_t> ia, ja;
 std::vector<double> a, b;
 
 // populate one-based CSR diagonal matrix on root process
 if(0 == mpl::environment::comm_world().rank()) {
     ia.resize(N + 1);  ja.resize(N);  a.resize(N);  b.resize(N * NRHS);
-    for(auto i = 0; i < N; i++) { ia[i] = ja[i] = static_cast<int_t>(a[i] = i + 1); }
+    for(auto i = 0; i < N; i++) { ia[i] = ja[i] = static_cast<ezp::int_t>(a[i] = i + 1); }
     ia[N] = N + 1;
     std::ranges::fill(b, 1.);
 }

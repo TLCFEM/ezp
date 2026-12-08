@@ -50,7 +50,7 @@
 #include <vector>
 
 static_assert(std::is_same_v<LIS_SCALAR, double>, "the ezp LIS wrapper only supports double precision");
-static_assert(sizeof(LIS_INT) == sizeof(int_t), "LIS and ezp must use the same index width");
+static_assert(sizeof(LIS_INT) == sizeof(ezp::int_t), "LIS and ezp must use the same index width");
 
 namespace ezp {
     namespace detail {

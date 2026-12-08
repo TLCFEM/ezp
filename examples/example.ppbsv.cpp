@@ -33,21 +33,21 @@ const auto& env = ezp::get_env<>();
 
 class general_mat {
 public:
-    int_t n_rows{}, n_cols{};
+    ezp::int_t n_rows{}, n_cols{};
 
 private:
     std::vector<double> storage;
 
 public:
-    auto init(const int_t rows, const int cols) {
+    auto init(const ezp::int_t rows, const int cols) {
         n_rows = rows;
         n_cols = cols;
         storage.resize(rows * cols);
     }
 
-    explicit general_mat(const int_t rows = 0, const int cols = 0) { init(rows, cols); }
+    explicit general_mat(const ezp::int_t rows = 0, const int cols = 0) { init(rows, cols); }
 
-    auto& operator[](const int_t i) { return storage[i]; }
+    auto& operator[](const ezp::int_t i) { return storage[i]; }
 
     auto begin() { return storage.begin(); }
 
@@ -56,15 +56,15 @@ public:
 
 class bandsymm_mat {
 public:
-    int_t n_rows{}, n_cols{}, klu{};
+    ezp::int_t n_rows{}, n_cols{}, klu{};
 
 private:
     std::vector<double> storage;
 
-    ezp::ppbsv<double, int_t>::indexer indexer{0, 0};
+    ezp::ppbsv<double, ezp::int_t>::indexer indexer{0, 0};
 
 public:
-    auto init(const int_t n, const int bandwidth) {
+    auto init(const ezp::int_t n, const int bandwidth) {
         n_rows = n;
         n_cols = n;
         klu = bandwidth;
@@ -72,9 +72,9 @@ public:
         indexer = {n, klu};
     }
 
-    explicit bandsymm_mat(const int_t n = 0, const int bandwidth = 0) { init(n, bandwidth); }
+    explicit bandsymm_mat(const ezp::int_t n = 0, const int bandwidth = 0) { init(n, bandwidth); }
 
-    auto& operator()(const int_t i, const int_t j) { return storage[indexer(i, j)]; }
+    auto& operator()(const ezp::int_t i, const ezp::int_t j) { return storage[indexer(i, j)]; }
 
     auto data() { return storage.data(); }
 };
@@ -101,7 +101,7 @@ int main() {
     // create a parallel solver
     // it uses a one-dimensional process grid
     // it takes the number of processes as arguments
-    auto solver = ezp::par_dpbsv<int_t>(env.size());
+    auto solver = ezp::par_dpbsv<ezp::int_t>(env.size());
 
     // use custom matrix objects
     const auto info = solver.solve(A, B);

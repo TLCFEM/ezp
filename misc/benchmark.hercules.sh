@@ -263,34 +263,34 @@ auto parse_positive(const char* text, const char* name) -> std::size_t {
 int main(int argc, char** argv) {
     try {
         std::size_t n = 100000;
-        int_t nrhs = 4;
-        int_t grid_rows = 0, grid_cols = 0;
+        ezp::int_t nrhs = 4;
+        ezp::int_t grid_rows = 0, grid_cols = 0;
 
         if(argc > 1) n = parse_positive(argv[1], "n");
-        if(argc > 2) nrhs = static_cast<int_t>(parse_positive(argv[2], "nrhs"));
-        if(argc > 3) grid_rows = static_cast<int_t>(parse_positive(argv[3], "grid_rows"));
-        if(argc > 4) grid_cols = static_cast<int_t>(parse_positive(argv[4], "grid_cols"));
+        if(argc > 2) nrhs = static_cast<ezp::int_t>(parse_positive(argv[2], "nrhs"));
+        if(argc > 3) grid_rows = static_cast<ezp::int_t>(parse_positive(argv[3], "grid_rows"));
+        if(argc > 4) grid_cols = static_cast<ezp::int_t>(parse_positive(argv[4], "grid_cols"));
 
         if(n < 2) throw std::invalid_argument("n must be at least 2");
         if(nrhs < 1) throw std::invalid_argument("nrhs must be at least 1");
         if((grid_rows == 0) != (grid_cols == 0)) throw std::invalid_argument("specify both grid dimensions or neither");
-        if(n > static_cast<std::size_t>(std::numeric_limits<int_t>::max())) throw std::overflow_error("n does not fit int_t");
+        if(n > static_cast<std::size_t>(std::numeric_limits<ezp::int_t>::max())) throw std::overflow_error("n does not fit ezp::int_t");
 
         // MPL owns MPI_Init/MPI_Finalize here; BLACS must not finalise MPI again.
         const auto& comm_world = mpl::environment::comm_world();
-        ezp::blacs_env<int_t>::do_not_manage_mpi();
-        const auto& env = ezp::get_env<int_t>();
+        ezp::blacs_env<ezp::int_t>::do_not_manage_mpi();
+        const auto& env = ezp::get_env<ezp::int_t>();
         const auto rank = env.rank();
         const auto size = static_cast<std::size_t>(env.size());
 
         if(grid_rows > 0 && static_cast<std::size_t>(grid_rows) * static_cast<std::size_t>(grid_cols) != size && rank == 0)
             std::cerr << "warning: grid " << grid_rows << 'x' << grid_cols << " does not use all " << size << " ranks\n";
 
-        std::unique_ptr<ezp::par_dgesv<int_t>> solver;
-        if(grid_rows > 0) solver = std::make_unique<ezp::par_dgesv<int_t>>(grid_rows, grid_cols);
-        else solver = std::make_unique<ezp::par_dgesv<int_t>>();
+        std::unique_ptr<ezp::par_dgesv<ezp::int_t>> solver;
+        if(grid_rows > 0) solver = std::make_unique<ezp::par_dgesv<ezp::int_t>>(grid_rows, grid_cols);
+        else solver = std::make_unique<ezp::par_dgesv<ezp::int_t>>();
 
-        const auto n_i = static_cast<int_t>(n);
+        const auto n_i = static_cast<ezp::int_t>(n);
         std::vector<double> a, b, row_sum;
 
         const auto t0 = mpl::environment::wtime();
@@ -324,20 +324,20 @@ int main(int argc, char** argv) {
             }
 
             b.assign(n * nrhs, 0.0);
-            for(int_t j = 0; j < nrhs; ++j)
+            for(ezp::int_t j = 0; j < nrhs; ++j)
                 for(std::size_t i = 0; i < n; ++i) b[i + static_cast<std::size_t>(j) * n] = row_sum[i];
         }
         const auto t1 = mpl::environment::wtime();
 
         const auto info1 = solver->solve(
-            ezp::full_mat<double, int_t>{n_i, n_i, a.data()},
-            ezp::full_mat<double, int_t>{n_i, nrhs, b.data()}
+            ezp::full_mat<double, ezp::int_t>{n_i, n_i, a.data()},
+            ezp::full_mat<double, ezp::int_t>{n_i, nrhs, b.data()}
         );
         const auto t2 = mpl::environment::wtime();
 
         double max_error = 0.0;
         if(rank == 0 && info1 == 0)
-            for(int_t j = 0; j < nrhs; ++j)
+            for(ezp::int_t j = 0; j < nrhs; ++j)
                 for(std::size_t i = 0; i < n; ++i) max_error = std::max(max_error, std::abs(b[i + static_cast<std::size_t>(j) * n] - 1.0));
 
         if(rank == 0)
@@ -353,18 +353,18 @@ int main(int argc, char** argv) {
         double reuse_time = 0.0;
         if(info1 == 0) {
             if(rank == 0)
-                for(int_t j = 0; j < nrhs; ++j)
+                for(ezp::int_t j = 0; j < nrhs; ++j)
                     for(std::size_t i = 0; i < n; ++i) b[i + static_cast<std::size_t>(j) * n] = row_sum[i];
 
             const auto t3 = mpl::environment::wtime();
-            const auto info2 = solver->solve(ezp::full_mat<double, int_t>{n_i, nrhs, b.data()});
+            const auto info2 = solver->solve(ezp::full_mat<double, ezp::int_t>{n_i, nrhs, b.data()});
             const auto t4 = mpl::environment::wtime();
             reuse_time = t4 - t3;
 
             reuse_error = 0.0;
             if(info2 != 0) reuse_error = std::numeric_limits<double>::infinity();
             else if(rank == 0)
-                for(int_t j = 0; j < nrhs; ++j)
+                for(ezp::int_t j = 0; j < nrhs; ++j)
                     for(std::size_t i = 0; i < n; ++i) reuse_error = std::max(reuse_error, std::abs(b[i + static_cast<std::size_t>(j) * n] - 1.0));
 
             if(rank == 0)
