@@ -1,48 +1,41 @@
-cmake_minimum_required(VERSION 3.21)
+file(GLOB_RECURSE SRC_GK *.c)
+list(REMOVE_ITEM SRC_GK check_thread_storage.c)
 
-project(gklib C)
+add_library(gklib ${SRC_GK})
+set_target_properties(gklib PROPERTIES C_STANDARD 99 C_STANDARD_REQUIRED ON)
 
-include_directories(.)
+target_include_directories(gklib PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
 # not interested in any debugging related functions
 # as some checks are very slow
 # too slow even for debugging
-add_compile_definitions(NDEBUG)
-
-if (EZP_ENABLE_OPENMP_GK)
-    add_compile_definitions(__OPENMP__)
-    find_package(OpenMP REQUIRED COMPONENTS C)
-endif ()
+target_compile_definitions(gklib PRIVATE NDEBUG)
 
 include(CheckIncludeFile)
 check_include_file(execinfo.h HAVE_EXECINFO_H)
 if (HAVE_EXECINFO_H)
-    add_compile_definitions(HAVE_EXECINFO_H)
+    target_compile_definitions(gklib PRIVATE HAVE_EXECINFO_H)
 endif ()
 
 include(CheckFunctionExists)
 check_function_exists(getline HAVE_GETLINE)
 if (HAVE_GETLINE)
-    add_compile_definitions(HAVE_GETLINE)
+    target_compile_definitions(gklib PRIVATE HAVE_GETLINE)
 endif ()
 
 if (MSVC)
-    try_compile(HAVE_TLS ${CMAKE_BINARY_DIR} check_thread_storage.c)
+    try_compile(HAVE_TLS ${CMAKE_CURRENT_BINARY_DIR} check_thread_storage.c)
     if (HAVE_TLS)
-        add_compile_definitions("__thread=__declspec(thread)")
+        target_compile_definitions(gklib PRIVATE "__thread=__declspec(thread)")
     else ()
-        add_compile_definitions("__thread=")
+        target_compile_definitions(gklib PRIVATE "__thread=")
     endif ()
 endif ()
 
-add_compile_options(-w)
-
-file(GLOB_RECURSE SRC_GK *.c)
-
-list(REMOVE_ITEM SRC_GK check_thread_storage.c)
-
-add_library(${PROJECT_NAME} ${SRC_GK})
+target_compile_options(gklib PRIVATE -w)
 
 if (EZP_ENABLE_OPENMP_GK)
-    target_link_libraries(${PROJECT_NAME} OpenMP::OpenMP_C)
+    find_package(OpenMP REQUIRED COMPONENTS C)
+    target_compile_definitions(gklib PRIVATE __OPENMP__)
+    target_link_libraries(gklib PRIVATE OpenMP::OpenMP_C)
 endif ()
