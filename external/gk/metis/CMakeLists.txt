@@ -1,15 +1,14 @@
-cmake_minimum_required(VERSION 3.21)
-
-project(metis C)
-
-include_directories(.)
-include_directories(../gklib)
-include_directories(../include)
-
-add_compile_options(-w)
-
 file(GLOB_RECURSE SRC_METIS *.c)
 
-add_library(${PROJECT_NAME} ${SRC_METIS})
+add_library(metis ${SRC_METIS})
+set_target_properties(metis PROPERTIES C_STANDARD 99 C_STANDARD_REQUIRED ON)
 
-target_link_libraries(${PROJECT_NAME} gklib)
+target_include_directories(metis PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}
+        ${CMAKE_CURRENT_SOURCE_DIR}/../gklib
+        ${CMAKE_CURRENT_SOURCE_DIR}/../include
+)
+
+target_compile_options(metis PRIVATE -w)
+
+target_link_libraries(metis PRIVATE gklib)

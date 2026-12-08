@@ -1,30 +1,3 @@
-cmake_minimum_required(VERSION 3.21)
-
-project(mumps C Fortran)
-
-add_compile_options(-w)
-
-add_compile_definitions(Add_)
-add_compile_definitions(pord)
-add_compile_definitions(metis)
-add_compile_definitions(parmetis)
-
-include_directories(../gk/include)
-
-if (MKL_INTERFACE STREQUAL ilp64)
-    set(MKL_INTERFACE lp64)
-endif ()
-find_package(MKL QUIET PATHS "/opt/intel/oneapi/mkl/latest")
-if (MKL_FOUND)
-    add_compile_definitions(GEMMT_AVAILABLE)
-endif ()
-
-if (CMAKE_Fortran_COMPILER_ID MATCHES "GNU")
-    set(CMAKE_Fortran_FLAGS "${CMAKE_Fortran_FLAGS} -cpp -w -fallow-argument-mismatch -fno-strict-aliasing --param=max-vartrack-size=500000000")
-elseif (CMAKE_Fortran_COMPILER_ID MATCHES "Intel")
-    set(CMAKE_Fortran_FLAGS "${CMAKE_Fortran_FLAGS} -fpp -diag-disable=10440")
-endif ()
-
 file(GLOB mumps_f "*.F")
 file(GLOB mumps_c "*.c")
 
@@ -209,38 +182,50 @@ foreach (mod_src ${mumps_mod})
     endforeach ()
 endforeach ()
 
-set_source_files_properties(dmumps_c.c PROPERTIES COMPILE_DEFINITIONS "MUMPS_ARITH=MUMPS_ARITH_d")
-set_source_files_properties(smumps_c.c PROPERTIES COMPILE_DEFINITIONS "MUMPS_ARITH=MUMPS_ARITH_s")
-set_source_files_properties(zmumps_c.c PROPERTIES COMPILE_DEFINITIONS "MUMPS_ARITH=MUMPS_ARITH_z")
-set_source_files_properties(cmumps_c.c PROPERTIES COMPILE_DEFINITIONS "MUMPS_ARITH=MUMPS_ARITH_c")
+foreach (arith IN ITEMS d s z c)
+    set_source_files_properties("${arith}mumps_c.c" PROPERTIES COMPILE_DEFINITIONS "MUMPS_ARITH=MUMPS_ARITH_${arith}")
+endforeach ()
 
-add_library(${PROJECT_NAME} STATIC ${mumps_c} ${mumps_f} ${mumps_mod})
-if (MKL_FOUND)
-    target_link_libraries(${PROJECT_NAME} PRIVATE MKL::MKL_SCALAPACK)
+add_library(mumps STATIC ${mumps_c} ${mumps_f} ${mumps_mod})
+
+target_include_directories(mumps PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../gk/include)
+
+target_compile_definitions(mumps PRIVATE Add_ pord metis parmetis)
+
+# the vendored MUMPS sources are not warning-clean
+target_compile_options(mumps PRIVATE -w)
+
+if (CMAKE_Fortran_COMPILER_ID MATCHES "GNU")
+    target_compile_options(mumps PRIVATE $<$<COMPILE_LANGUAGE:Fortran>:-cpp -fallow-argument-mismatch -fno-strict-aliasing --param=max-vartrack-size=500000000>)
+elseif (CMAKE_Fortran_COMPILER_ID MATCHES "Intel")
+    target_compile_options(mumps PRIVATE $<$<COMPILE_LANGUAGE:Fortran>:-fpp -diag-disable=10440>)
+endif ()
+
+if (TARGET MKL::MKL_SCALAPACK)
+    target_compile_definitions(mumps PRIVATE GEMMT_AVAILABLE)
+endif ()
+
+if (TARGET MKL::MKL_SCALAPACK)
+    target_link_libraries(mumps PRIVATE MKL::MKL_SCALAPACK)
 elseif (EZP_USE_SYSTEM_LIBS)
-    set(EXT_LIBS scalapack flexiblas openblas)
-    foreach (EXT_LIB ${EXT_LIBS})
+    foreach (EXT_LIB scalapack flexiblas openblas)
         find_library(${EXT_LIB}_LIB ${EXT_LIB})
         if (${EXT_LIB}_LIB)
-            target_link_libraries(${PROJECT_NAME} PRIVATE ${${EXT_LIB}_LIB})
+            target_link_libraries(mumps PRIVATE ${${EXT_LIB}_LIB})
         endif ()
     endforeach ()
 else ()
-    link_directories(${PROJECT_SOURCE_DIR}/../libs)
+    target_link_directories(mumps PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../../libs)
     if (MPI_VERSION_FILE MATCHES "mpichversion")
-        target_link_libraries(${PROJECT_NAME} PRIVATE scalapack-mpich)
+        target_link_libraries(mumps PRIVATE scalapack-mpich)
     elseif (MPI_VERSION_FILE MATCHES "ompi_info")
-        target_link_libraries(${PROJECT_NAME} PRIVATE scalapack-openmpi)
+        target_link_libraries(mumps PRIVATE scalapack-openmpi)
     endif ()
-    target_link_libraries(${PROJECT_NAME} PRIVATE lapack blas)
+    target_link_libraries(mumps PRIVATE lapack blas)
 endif ()
-target_link_libraries(${PROJECT_NAME} PRIVATE parmetis MPI::MPI_Fortran)
-
-if (CMAKE_CXX_COMPILER_ID MATCHES "GNU")
-    target_compile_options(${PROJECT_NAME} PRIVATE $<$<COMPILE_LANGUAGE:C>:-Wno-unused-function>)
-endif ()
+target_link_libraries(mumps PRIVATE parmetis MPI::MPI_Fortran)
 
 if (EZP_ENABLE_OPENMP_MUMPS)
     find_package(OpenMP REQUIRED COMPONENTS C Fortran)
-    target_link_libraries(${PROJECT_NAME} PRIVATE OpenMP::OpenMP_C OpenMP::OpenMP_Fortran)
+    target_link_libraries(mumps PRIVATE OpenMP::OpenMP_C OpenMP::OpenMP_Fortran)
 endif ()
