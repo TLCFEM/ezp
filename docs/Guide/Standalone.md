@@ -24,9 +24,9 @@ The `pgesv` solver is used below to illustrate the critical steps of implementin
 `ezp` does not use the raw `MPI` functions directly; instead, the `mpl` library is used.
 It is necessary to obtain the default communicator and the parent inter-communicator.
 
-```cpp title="solver.full.hpp:24:25"
+```cpp title="solver.full.hpp:23:24"
 --8<--
-./standalone/solver.full.hpp:24:25
+./standalone/solver.full.hpp:23:24
 --8<--
 ```
 
@@ -49,18 +49,18 @@ The parameters of the linear system are broadcast from the main application firs
 
 Knowing the problem sizes `N` and `NRHS`, the root process initialises the containers and receives the contents of the two matrices.
 
-```cpp title="solver.full.hpp:28:40" hl_lines="3-5 9 10"
+```cpp title="solver.full.hpp:27:39" hl_lines="3-5 9 10"
 --8<--
-./standalone/solver.full.hpp:28:40
+./standalone/solver.full.hpp:27:39
 --8<--
 ```
 
 Solving the system follows the conventional approach: create a solver object, wrap the data, and call `solve`.
 The solution is then sent back to the caller.
 
-```cpp title="solver.full.hpp:42:47" hl_lines="1 5"
+```cpp title="solver.full.hpp:41:46" hl_lines="1 5"
 --8<--
-./standalone/solver.full.hpp:42:47
+./standalone/solver.full.hpp:41:46
 --8<--
 ```
 

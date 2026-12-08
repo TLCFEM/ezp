@@ -48,8 +48,9 @@ You may be interested if you...
 | 🧠 | **Build once, solve many** — factorization is retained and reused across right-hand sides                       |
 | ✅ | **Validated with randomly generated inputs** — an extensive test suite backs every solver                       |
 
-The library implements all precisions with both 32-bit and 64-bit integer indexing, and supports both row- and column-major process grids.
-A 64-bit build requires an ILP64 `BLAS`/`LAPACK`/`ScaLAPACK` (automatic with Intel® oneMKL) and disables the 32-bit `MUMPS` backend; `PARDISO` and `Lis` remain available.
+The library implements all four precisions and supports both row- and column-major process grids.
+Dense solvers, `PARDISO`, and `Lis` support both 32-bit and 64-bit integer indexing; `MUMPS` always uses 32-bit indices.
+A 64-bit build requires an ILP64 `BLAS`/`LAPACK`/`ScaLAPACK` (automatic with Intel® oneMKL) and requires the 32-bit `MUMPS` backend to be disabled with `-DEZP_ENABLE_MUMPS=OFF`; `PARDISO` and `Lis` remain available.
 
 ## Supported Solvers
 
@@ -70,10 +71,12 @@ A 64-bit build requires an ILP64 `BLAS`/`LAPACK`/`ScaLAPACK` (automatic with Int
 | availability | type of matrix                            | operation | solver  | package |
 |:------------:|-------------------------------------------|-----------|---------|---------|
 |      ✅      | sparse (one- or zero-indexing CSR format, centralized or row-distributed) | direct    | PARDISO | MKL     |
-|      ✅      | sparse (one-indexing COO format)          | direct    | MUMPS   | MUMPS   |
+|      ✅      | sparse (one-indexing COO format, centralized or distributed) | direct    | MUMPS   | MUMPS   |
 |      ✅      | sparse (zero-indexing CSR format, centralized or row-distributed) | iterative | Lis     | Lis     |
 
-Expert drivers additionally provide equilibration, iterative refinement, condition estimation and determinant computation where applicable.
+All dense solvers provide determinant computation.
+Expert drivers additionally provide equilibration, iterative refinement and condition estimation where applicable.
+`MUMPS` can also compute the determinant when enabled.
 
 ## Quick Start
 

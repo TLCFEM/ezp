@@ -62,3 +62,14 @@ This is a costly solver.
 If `pposv` suffices, use `pposvx` only in advanced cases.
 On return, `B` is replaced by the solution.
 In the example above, `std::vector<double> B` then contains the solution.
+
+## Determinant
+
+`pposvx` also provides a `det()` method that computes the determinant from the stored expert factorization.
+If equilibration was applied, the determinant is corrected by the row and column scaling factors.
+The factorization must be performed before `det()` is called, and the result is returned on every process.
+
+```cpp
+const auto info = solver.solve({N, N, A.data()}, {N, NRHS, B.data()});
+const auto determinant = solver.det();
+```

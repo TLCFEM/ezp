@@ -6,7 +6,7 @@ The `pgbsv` solver supports the following input types.
 - index type: `std::int32_t`, `std::int64_t`
 
 `pgbsv` solves a square banded system `A * X = B` with bandwidth $KL$, $KU$ using LU decomposition with partial pivoting.
-The matrix `A` of size $N$ is stored in a memory block of size $N \times (2 \times KL + KU + 1)$.
+The matrix `A` of size $N$ is stored in a memory block of size $N \times (2 \times (KL + KU) + 1)$.
 The extra rows provide workspace for pivoting, as required by the `ScaLAPACK` band solver.
 
 !!! note
@@ -48,4 +48,15 @@ std::vector<double> A, B;
 // ... storage is populated by some utility on the root process
 // ...
 const auto info = solver.solve({N, N, KL, KU, A.data()}, {N, NRHS, B.data()});
+```
+
+## Determinant
+
+`pgbsv` provides a `det()` method that computes the determinant from the factorization with partial pivoting.
+Because the distributed `ScaLAPACK` band factorization does not expose its pivots, the determinant is accumulated during `solve`.
+The factorization must have been computed by a successful `solve` call, and the determinant is returned on every process.
+
+```cpp
+const auto info = solver.solve({N, N, KL, KU, A.data()}, {N, NRHS, B.data()});
+const auto determinant = solver.det();
 ```

@@ -51,3 +51,14 @@ std::vector<double> A, B;
 // ...
 const auto info = solver.solve({N, N, KL, KU, A.data()}, {N, NRHS, B.data()});
 ```
+
+## Determinant
+
+`pdbsv` provides a `det()` method that computes the determinant from the stored LU factorization without pivoting.
+The factorization must have been computed by a successful `solve` call.
+The determinant is returned on every process.
+
+```cpp
+const auto info = solver.solve({N, N, KL, KU, A.data()}, {N, NRHS, B.data()});
+const auto determinant = solver.det();
+```

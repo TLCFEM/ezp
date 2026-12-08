@@ -51,3 +51,14 @@ std::vector<double> A, B;
 // ...
 const auto info = solver.solve({N, N, KLU, A.data()}, {N, NRHS, B.data()});
 ```
+
+## Determinant
+
+`ppbsv` provides a `det()` method that computes the determinant from the stored Cholesky factorization.
+The determinant is the square of the product of the diagonal entries of the triangular factor.
+The factorization must have been computed by a successful `solve` call, and the determinant is returned on every process.
+
+```cpp
+const auto info = solver.solve({N, N, KLU, A.data()}, {N, NRHS, B.data()});
+const auto determinant = solver.det();
+```

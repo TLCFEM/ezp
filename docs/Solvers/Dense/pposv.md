@@ -65,3 +65,14 @@ const auto info = solver.solve({N, NRHS, B.data()});
 Calling `solve(full_mat<DT, IT>&& A, full_mat<DT, IT>&& B)` again clears the previous factorization automatically.
 On return, `B` is replaced by the solution.
 In the example above, `std::vector<double> B` then contains the solution.
+
+## Determinant
+
+`pposv` also provides a `det()` method that computes the determinant from the stored Cholesky factorization.
+The determinant is the square of the product of the diagonal entries of the triangular factor.
+The factorization must be performed before `det()` is called, and the result is returned on every process.
+
+```cpp
+const auto info = solver.solve({N, N, A.data()}, {N, NRHS, B.data()});
+const auto determinant = solver.det();
+```

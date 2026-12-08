@@ -76,6 +76,7 @@ Without MKL, pass an ILP64 stack explicitly:
 
 ```bash
 cmake -DEZP_USE_64BIT_INT=ON \
+      -DEZP_ENABLE_MUMPS=OFF \
       -DEZP_SCALAPACK_LIBRARY=/path/to/libscalapack-ilp64.so \
       -DEZP_LAPACK_LIBRARY=/path/to/liblapack-ilp64.so \
       -DEZP_BLAS_LIBRARY=/path/to/libblas-ilp64.so ..
@@ -83,7 +84,7 @@ cmake -DEZP_USE_64BIT_INT=ON \
 
 `MUMPS` is a 32-bit library: its indices and its MPI buffers use the default integer width.
 It therefore calls `BLAS`/`LAPACK` with the LP64 ABI, which cannot coexist in one executable with an ILP64 `ScaLAPACK`.
-A 64-bit build disables `MUMPS` automatically; an explicit `EZP_ENABLE_MUMPS=ON` is overridden.
+A 64-bit build therefore requires `-DEZP_ENABLE_MUMPS=OFF`; configuration stops with an error if `MUMPS` remains enabled.
 `Lis` remains available, and so does `PARDISO` whenever MKL is present.
 
 ### Name Mangling
@@ -95,7 +96,8 @@ It is enabled by default.
 ### Sparse Solvers
 
 `EZP_ENABLE_MUMPS` and `EZP_ENABLE_LIS` control whether the corresponding sparse solvers are built.
-Both are enabled by default, but a 64-bit build disables `MUMPS` (see below).
+Both are enabled by default.
+With `-DEZP_USE_64BIT_INT=ON`, pass `-DEZP_ENABLE_MUMPS=OFF` (see below).
 `pardiso` is available whenever the `EZP_MKL` macro is defined, which happens automatically when MKL is found.
 
 ### OpenMP
@@ -128,7 +130,8 @@ The `EZP_MKL` macro is defined when MKL is found.
 
 `MUMPS` is built from the bundled source in `external/mumps`.
 It is controlled by `EZP_ENABLE_MUMPS` and defaults to on.
-It is disabled when `EZP_USE_64BIT_INT` is on, because the bundled backend is 32-bit and requires an LP64 `BLAS`/`LAPACK`.
+It must be disabled with `-DEZP_ENABLE_MUMPS=OFF` when `EZP_USE_64BIT_INT` is on, because the bundled backend is 32-bit and requires an LP64 `BLAS`/`LAPACK`.
+Configuration stops with an error if both options are enabled at the same time.
 
 ### Lis
 

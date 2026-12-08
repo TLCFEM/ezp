@@ -16,7 +16,7 @@ There are, however, some caveats.
 `MUMPS_INTSIZE64` is **not** enabled.
 Its Fortran integers are also the buffers handed to MPI, so a 64-bit MUMPS would require a 64-bit MPI build.
 Since MUMPS calls `BLAS`/`LAPACK` with 32-bit integers while a 64-bit `ezp` build requires an ILP64 `ScaLAPACK`, the two cannot share an executable.
-`EZP_USE_64BIT_INT=ON` therefore disables MUMPS entirely.
+`EZP_USE_64BIT_INT=ON` therefore requires `-DEZP_ENABLE_MUMPS=OFF`; enabling both stops the configuration with an error.
 
 The index type must be `std::int32_t`.
 Using `ezp::int_t` in a 64-bit build is rejected at compile time.

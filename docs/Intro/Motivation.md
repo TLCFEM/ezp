@@ -45,8 +45,9 @@ int main() {
 
 ## Available Solvers
 
-`ezp` implements dense and sparse solvers in all four `DSZC` precisions, with both 32-bit and 64-bit indexing.
-A 64-bit build disables the 32-bit `MUMPS` backend.
+`ezp` implements dense and sparse solvers in all four `DSZC` precisions.
+Dense solvers, `PARDISO`, and `Lis` support both 32-bit and 64-bit indexing; `MUMPS` always uses 32-bit indices.
+A 64-bit build requires the 32-bit `MUMPS` backend to be disabled with `-DEZP_ENABLE_MUMPS=OFF`.
 
 ### Dense Matrix
 
@@ -68,9 +69,9 @@ Tridiagonal matrices are not implemented separately, because they can be stored 
 
 Sparse solvers cover both direct and iterative methods.
 
-- `pardiso` wraps the Intel MKL Cluster Sparse Solver and accepts CSR input in one- or zero-based indexing.
-- `mumps` wraps the `MUMPS` direct solver and accepts COO input in one-based indexing.
-- `lis` wraps the `Lis` iterative solver and accepts CSR input in zero-based indexing.
+- `pardiso` wraps the Intel MKL Cluster Sparse Solver and accepts centralized or row-distributed CSR input in one- or zero-based indexing.
+- `mumps` wraps the `MUMPS` direct solver and accepts centralized or distributed COO input in one-based indexing.
+- `lis` wraps the `Lis` iterative solver and accepts centralized or row-distributed CSR input in zero-based indexing.
 
 ### Why not SuperLU?
 
