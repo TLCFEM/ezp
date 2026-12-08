@@ -19,18 +19,23 @@
 ```bash
 # oneAPI is the simplest way to provide MPI + LAPACK/BLAS + ScaLAPACK
 . /opt/intel/oneapi/setvars.sh
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DEZP_TEST=ON -DEZP_STANDALONE=ON
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DEZP_TEST=ON -DEZP_BUILD_STANDALONE=ON
 cmake --build build -j"$(nproc)"
 ```
 
+The CMake build is target-based. Public headers and ABI macros live on
+`ezp::ezp` and its component targets (`ezp::dense`, `ezp::sparse`, `ezp::mumps`,
+`ezp::lis`, `ezp::pardiso`, `ezp::common`); project-only warning, sanitizer,
+and coverage flags must stay private to ezp-owned executables.
+
 - Clone/build with submodules present: `git submodule update --init --recursive` (only `mpl/` is a submodule; the `external/` trees are vendored).
-- Requires MPI (`C` **and** `Fortran` components), LAPACK/BLAS, and ScaLAPACK; Linux only.
-- MKL is detected automatically and defines `EZP_MKL`. Otherwise CMake links the prebuilt `libs/libscalapack-{mpich,openmpi}.a`, choosing by inspecting the MPI installation — it must match your MPI. Use `-DEZP_USE_SYSTEM_LIBS=ON` for system libraries.
+- Requires MPI (`C` and `CXX`; `Fortran` additionally when MUMPS or the bundled linear algebra provider is used), LAPACK/BLAS, and ScaLAPACK; Linux only.
+- MKL is detected automatically and defines `EZP_MKL`. Otherwise CMake links the prebuilt `libs/libscalapack-{mpich,openmpi}.a` through imported targets, choosing by inspecting the MPI installation — it must match your MPI. Use `-DEZP_USE_SYSTEM_LIBS=ON` (or `-DEZP_LINALG_PROVIDER=SYSTEM`) for system libraries. The provider is selected once and shared by all solvers, including MUMPS.
 - All project executables land directly in `build/` (`example.pgesv`, `test.pgesv`, `catch2`, `solver.pgesv`); there are no per-directory output folders.
 - With `EZP_TEST=ON`, `cmake --build build --target catch2 -j"$(nproc)"` builds the aggregate suite without the example/standalone executables.
-- `EZP_STANDALONE=ON` builds the `solver.*` executables (with an install rule to `bin/`); it is independent of `EZP_TEST`.
-- CMake uses `file(GLOB ...)`: rerun the configure step after adding/removing an example, test, or standalone solver.
-- Examples and tests are built whenever the project is top-level, even without `EZP_TEST`; `EZP_TEST=ON` additionally builds the aggregate `catch2` binary.
+- `EZP_BUILD_STANDALONE=ON` builds the `solver.*` executables (with an install rule to `${CMAKE_INSTALL_BINDIR}`); `EZP_STANDALONE` is a compatibility alias. It is independent of `EZP_TEST`.
+- Example, test, and standalone source lists are explicit. Vendor CMake files still use `file(GLOB ...)`, so rerun the configure step after adding/removing vendored sources.
+- Examples are built by default when the project is top-level (`EZP_BUILD_EXAMPLES`); `EZP_TEST=ON` builds the test executables and the aggregate `catch2` binary.
 - GCC builds use `-Wall -Wextra -pedantic -Werror`; warnings must be fixed.
 
 ## Tests
@@ -39,7 +44,8 @@ There is no CTest integration — `ctest` will not find these tests.
 
 ```bash
 # Full assertion-based suite (configure with -DEZP_TEST=ON; this is the real test run)
-mpirun -n 2 ./build/catch2
+# Keep OpenMP oversubscription in check when running many MPI ranks locally.
+OMP_NUM_THREADS=1 mpirun -n 2 ./build/catch2
 
 # Focused runs using Catch2 test names/tags
 mpirun -n 2 ./build/catch2 "Random PDGESV"

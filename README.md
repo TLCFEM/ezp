@@ -92,6 +92,35 @@ mkdir ezp/build && cd ezp/build
 
 Using system libraries is also possible — see the [compilation guide](https://tlcfem.github.io/ezp/Intro/Compilation/) for `openSUSE`, `Fedora` and other distros.
 
+## CMake Integration
+
+`ezp` exports target-based CMake packages. In a source checkout:
+
+```cmake
+add_subdirectory(path/to/ezp)
+target_link_libraries(my_target PRIVATE ezp::ezp)
+```
+
+No extra configuration is needed; the target resolves MPI, `mpl`, the linear
+algebra provider, and the enabled sparse solvers automatically. Or install it
+and use `find_package`:
+
+```bash
+cmake -S . -B build -DEZP_INSTALL=ON
+cmake --build build
+cmake --install build --prefix /opt/ezp
+```
+
+```cmake
+find_package(ezp CONFIG REQUIRED)
+target_link_libraries(my_target PRIVATE ezp::ezp)
+```
+
+Component targets (`ezp::dense`, `ezp::sparse`, `ezp::mumps`, `ezp::lis`,
+`ezp::pardiso`, `ezp::common`) are available when only part of the library is
+needed. Public ABI and feature macros are inherited from these targets; warning,
+sanitizer, and coverage flags are not.
+
 ## Minimal Example
 
 It is assumed that the root node (rank 0) prepares the left-hand side $A$ and right-hand side $B$.
@@ -163,7 +192,7 @@ More runnable examples live in [`examples/`](examples/), covering every solver a
 This is particularly handy when the main application runs a different parallelism model, has latency constraints, or simply wants a clear boundary around the solver.
 Because the boundary is a plain `MPI` interface, callers can be written in any `MPI`-compatible language — the bundled [`runner.py`](standalone/runner.py) demonstrates doing it from Python with [`mpi4py`](https://github.com/mpi4py/mpi4py).
 
-Enable them at configure time with `-DEZP_STANDALONE=ON`; see the [standalone guide](https://tlcfem.github.io/ezp/Guide/Standalone/).
+Enable them at configure time with `-DEZP_BUILD_STANDALONE=ON` (`-DEZP_STANDALONE=ON` is accepted as a compatibility alias); see the [standalone guide](https://tlcfem.github.io/ezp/Guide/Standalone/).
 
 ## Documentation
 

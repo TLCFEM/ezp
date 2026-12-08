@@ -67,7 +67,7 @@ jobs:
             export MPI_HOME=/OpenMPI
           fi
           echo "MPI_HOME=$MPI_HOME" >> "$GITHUB_ENV" && echo $MPI_HOME
-          cmake -S . -B build -DCMAKE_BUILD_TYPE=${{ matrix.build }} -DEZP_TEST=ON -DEZP_STANDALONE=ON -DMPI_HOME=${{ env.MPI_HOME }} -DEZP_USE_64BIT_INT=${{ matrix.index }}
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=${{ matrix.build }} -DEZP_TEST=ON -DEZP_BUILD_STANDALONE=ON -DEZP_ENABLE_COVERAGE=${{ matrix.build == 'Debug' && matrix.index == 'OFF' }} -DMPI_HOME=${{ env.MPI_HOME }} -DEZP_USE_64BIT_INT=${{ matrix.index }}
           cmake --build build --target all
       - if: matrix.build == 'Debug' && matrix.index == 'OFF'
         name: Test
@@ -78,6 +78,7 @@ jobs:
             export PATH=${{ env.MPI_HOME }}/bin:$PATH
           fi
           cd build
+          export OMP_NUM_THREADS=1
           for SRC in `find . -type f -executable -iname "*example*"`; do $SRC; done
           for SRC in `find . -type f -executable -iname "*test*"`; do $SRC 10; done
           mpirun -n 2 ./catch2
