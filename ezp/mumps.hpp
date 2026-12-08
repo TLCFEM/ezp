@@ -58,6 +58,13 @@
 
 #include <mpl/mpl.hpp>
 
+#include <type_traits>
+
+// The vendored MUMPS backend is built with MUMPS_INTSIZE32. Its Fortran
+// integers are also the buffers handed to MPI_INTEGER, so a 64-bit MUMPS would
+// require a 64-bit MPI build.
+static_assert(sizeof(MUMPS_INT) == sizeof(std::int32_t), "the MUMPS backend must be built with 32-bit integers (MUMPS_INTSIZE32)");
+
 namespace ezp {
     namespace detail {
         template<typename> struct mumps_struc {};
@@ -95,6 +102,8 @@ namespace ezp {
     };
 
     template<data_t DT, index_t IT, distribution_category DC = distribution_category::centralized> class mumps final {
+        static_assert(std::is_same_v<IT, std::int32_t>, "mumps requires a 32-bit index type because the vendored backend uses MUMPS_INTSIZE32");
+
         using struct_t = detail::mumps_struc<DT>::struct_type;
         using entry_t = detail::mumps_struc<DT>::entry_type;
 
