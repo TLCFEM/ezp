@@ -113,47 +113,28 @@ namespace ezp {
     template<index_t IT> using desc = std::array<IT, 9>;
 
     class blacs_base {
-#ifdef EZP_RELEASE_ONCE
     protected:
-        static std::atomic_bool RELEASED;
-#endif
+        inline static std::atomic_bool RELEASED{false};
+        inline static std::atomic_bool FINALIZE{true};
     };
 
-#ifdef EZP_RELEASE_ONCE
-#define EZP_ENSURE_SAFE_EXIT std::atomic_bool ezp::blacs_base::RELEASED = false;
-#endif
-
     template<index_t IT = int_t> class blacs_env final : blacs_base {
-        static constexpr IT ZERO{0}, ONE{1};
-
-        static std::atomic_bool FINALIZE;
-
         IT _rank{-1}, _size{-1};
 
     public:
-        blacs_env() { blacs_pinfo(&_rank, &_size); }
+        blacs_env() { detail::blacs_pinfo(&_rank, &_size); }
 
         ~blacs_env() {
-#ifdef EZP_RELEASE_ONCE
-            if(RELEASED.exchange(true)) return;
-#endif
-            blacs_exit(FINALIZE ? &ZERO : &ONE);
+            if(RELEASED.exchange(true, std::memory_order_acq_rel)) return;
+            const int_t not_done = FINALIZE.load(std::memory_order_relaxed) ? 0 : 1;
+            detail::blacs_exit(&not_done);
         }
 
-        /**
-         * @brief Disables the management of MPI (Message Passing Interface) finalization.
-         *
-         * This static function sets the FINALIZE flag to false, indicating that the
-         * MPI environment should not be finalized by `blacs`. This can be useful
-         * in scenarios where MPI is managed externally or by another component.
-         */
-        static void do_not_manage_mpi() { FINALIZE = false; }
+        static void do_not_manage_mpi() { FINALIZE.store(false, std::memory_order_relaxed); }
 
         [[nodiscard]] auto rank() const { return _rank; }
         [[nodiscard]] auto size() const { return _size; }
     };
-
-    template<index_t IT> std::atomic_bool blacs_env<IT>::FINALIZE{true};
 
     /**
      * @brief Retrieves a constant reference to a static instance of blacs_env.
@@ -181,14 +162,14 @@ namespace ezp {
         IT info{-1};
 
         auto init() {
-            blacs_get(&NEGONE, &ZERO, &context);
-            blacs_gridinit(&context, &layout, &n_rows, &n_cols);
-            blacs_pinfo(&rank, &size);
-            blacs_gridinfo(&context, &n_rows, &n_cols, &my_row, &my_col);
+            detail::blacs_get(&NEGONE, &ZERO, &context);
+            detail::blacs_gridinit(&context, &layout, &n_rows, &n_cols);
+            detail::blacs_pinfo(&rank, &size);
+            detail::blacs_gridinfo(&context, &n_rows, &n_cols, &my_row, &my_col);
         }
 
         auto release() {
-            if(context >= 0) blacs_gridexit(&context);
+            if(context >= 0) detail::blacs_gridexit(&context);
         }
 
         /**
@@ -211,19 +192,19 @@ namespace ezp {
             // ReSharper disable CppCStyleCast
             if(std::is_same_v<DT, double>) {
                 using E = double;
-                pdgemr2d(desc_a + 2, desc_a + 3, (E*)A, &ONE, &ONE, desc_a, (E*)B, &ONE, &ONE, desc_b, &context);
+                detail::pdgemr2d(desc_a + 2, desc_a + 3, (E*)A, &ONE, &ONE, desc_a, (E*)B, &ONE, &ONE, desc_b, &context);
             }
             else if(std::is_same_v<DT, float>) {
                 using E = float;
-                psgemr2d(desc_a + 2, desc_a + 3, (E*)A, &ONE, &ONE, desc_a, (E*)B, &ONE, &ONE, desc_b, &context);
+                detail::psgemr2d(desc_a + 2, desc_a + 3, (E*)A, &ONE, &ONE, desc_a, (E*)B, &ONE, &ONE, desc_b, &context);
             }
             else if(std::is_same_v<DT, complex16>) {
                 using E = complex16;
-                pzgemr2d(desc_a + 2, desc_a + 3, (E*)A, &ONE, &ONE, desc_a, (E*)B, &ONE, &ONE, desc_b, &context);
+                detail::pzgemr2d(desc_a + 2, desc_a + 3, (E*)A, &ONE, &ONE, desc_a, (E*)B, &ONE, &ONE, desc_b, &context);
             }
             else if(std::is_same_v<DT, complex8>) {
                 using E = complex8;
-                pcgemr2d(desc_a + 2, desc_a + 3, (E*)A, &ONE, &ONE, desc_a, (E*)B, &ONE, &ONE, desc_b, &context);
+                detail::pcgemr2d(desc_a + 2, desc_a + 3, (E*)A, &ONE, &ONE, desc_a, (E*)B, &ONE, &ONE, desc_b, &context);
             }
             // ReSharper restore CppCStyleCast
         }
@@ -233,19 +214,19 @@ namespace ezp {
             // ReSharper disable CppCStyleCast
             if constexpr(std::is_same_v<DT, double>) {
                 using E = double;
-                dgesd2d(&context, &ONE, &ONE, (E*)&buffer, &ONE, &rdest, &cdest);
+                detail::dgesd2d(&context, &ONE, &ONE, (E*)&buffer, &ONE, &rdest, &cdest);
             }
             else if constexpr(std::is_same_v<DT, float>) {
                 using E = float;
-                sgesd2d(&context, &ONE, &ONE, (E*)&buffer, &ONE, &rdest, &cdest);
+                detail::sgesd2d(&context, &ONE, &ONE, (E*)&buffer, &ONE, &rdest, &cdest);
             }
             else if constexpr(std::is_same_v<DT, complex16>) {
                 using E = complex16;
-                zgesd2d(&context, &ONE, &ONE, (E*)&buffer, &ONE, &rdest, &cdest);
+                detail::zgesd2d(&context, &ONE, &ONE, (E*)&buffer, &ONE, &rdest, &cdest);
             }
             else if constexpr(std::is_same_v<DT, complex8>) {
                 using E = complex8;
-                cgesd2d(&context, &ONE, &ONE, (E*)&buffer, &ONE, &rdest, &cdest);
+                detail::cgesd2d(&context, &ONE, &ONE, (E*)&buffer, &ONE, &rdest, &cdest);
             }
             // ReSharper restore CppCStyleCast
         }
@@ -254,19 +235,19 @@ namespace ezp {
             // ReSharper disable CppCStyleCast
             if constexpr(std::is_same_v<DT, double>) {
                 using E = double;
-                dgerv2d(&context, &ONE, &ONE, (E*)&value, &ONE, &rsrc, &csrc);
+                detail::dgerv2d(&context, &ONE, &ONE, (E*)&value, &ONE, &rsrc, &csrc);
             }
             else if constexpr(std::is_same_v<DT, float>) {
                 using E = float;
-                sgerv2d(&context, &ONE, &ONE, (E*)&value, &ONE, &rsrc, &csrc);
+                detail::sgerv2d(&context, &ONE, &ONE, (E*)&value, &ONE, &rsrc, &csrc);
             }
             else if constexpr(std::is_same_v<DT, complex16>) {
                 using E = complex16;
-                zgerv2d(&context, &ONE, &ONE, (E*)&value, &ONE, &rsrc, &csrc);
+                detail::zgerv2d(&context, &ONE, &ONE, (E*)&value, &ONE, &rsrc, &csrc);
             }
             else if constexpr(std::is_same_v<DT, complex8>) {
                 using E = complex8;
-                cgerv2d(&context, &ONE, &ONE, (E*)&value, &ONE, &rsrc, &csrc);
+                detail::cgerv2d(&context, &ONE, &ONE, (E*)&value, &ONE, &rsrc, &csrc);
             }
             // ReSharper restore CppCStyleCast
         }
@@ -317,7 +298,7 @@ namespace ezp {
         auto desc_g(const IT num_rows, const IT num_cols) {
             desc<IT> desc_t{};
 
-            descinit(desc_t.data(), &num_rows, &num_cols, &num_rows, &num_cols, &ZERO, &ZERO, &context, &num_rows, &info);
+            detail::descinit(desc_t.data(), &num_rows, &num_cols, &num_rows, &num_cols, &ZERO, &ZERO, &context, &num_rows, &info);
 
             return desc_t;
         }
@@ -340,7 +321,7 @@ namespace ezp {
             desc<IT> desc_t{};
 
             const auto loc_lead = std::max(IT{1}, lead);
-            descinit(desc_t.data(), &num_rows, &num_cols, &row_block, &col_block, &ZERO, &ZERO, &context, &loc_lead, &info);
+            detail::descinit(desc_t.data(), &num_rows, &num_cols, &row_block, &col_block, &ZERO, &ZERO, &context, &loc_lead, &info);
 
             return desc_t;
         }
@@ -359,7 +340,7 @@ namespace ezp {
             for(auto i = 0u; i < A.size(); ++i) B.data[i] = A[i];
         }
 
-        auto copy_to(const IT* A, const IT* desc_a, IT* B, const IT* desc_b) { pigemr2d(desc_a + 2, desc_a + 3, A, &ONE, &ONE, desc_a, B, &ONE, &ONE, desc_b, &context); }
+        auto copy_to(const IT* A, const IT* desc_a, IT* B, const IT* desc_b) { detail::pigemr2d(desc_a + 2, desc_a + 3, A, &ONE, &ONE, desc_a, B, &ONE, &ONE, desc_b, &context); }
 
         [[nodiscard]] bool is_valid() const { return my_row >= 0 && my_col >= 0; }
 
@@ -383,7 +364,7 @@ namespace ezp {
          * @param nb The block size used for the distribution.
          * @return The number of local rows of the current process.
          */
-        [[nodiscard]] auto rows(const IT n, const IT nb) const { return numroc(&n, &nb, &my_row, &ZERO, &n_rows); }
+        [[nodiscard]] auto rows(const IT n, const IT nb) const { return detail::numroc(&n, &nb, &my_row, &ZERO, &n_rows); }
 
         /**
          * @brief Computes the number of local columns of the current process.
@@ -395,7 +376,7 @@ namespace ezp {
          * @param nb The block size used for the distribution.
          * @return The number of local columns of the calling process.
          */
-        [[nodiscard]] auto cols(const IT n, const IT nb) const { return numroc(&n, &nb, &my_col, &ZERO, &n_cols); }
+        [[nodiscard]] auto cols(const IT n, const IT nb) const { return detail::numroc(&n, &nb, &my_col, &ZERO, &n_cols); }
 
         /**
          * @brief Perform the global amx operation.
@@ -411,7 +392,7 @@ namespace ezp {
          * @return The updated integer number.
          */
         [[nodiscard]] IT amx(IT number) const {
-            igamx2d(&context, &SCOPE, &TOP, &ONE, &ONE, &number, &ONE, nullptr, nullptr, &NEGONE, &NEGONE, &NEGONE);
+            detail::igamx2d(&context, &SCOPE, &TOP, &ONE, &ONE, &number, &ONE, nullptr, nullptr, &NEGONE, &NEGONE, &NEGONE);
             return number;
         }
 
@@ -429,7 +410,7 @@ namespace ezp {
          * @return The updated integer number.
          */
         [[nodiscard]] IT amn(IT number) const {
-            igamn2d(&context, &SCOPE, &TOP, &ONE, &ONE, &number, &ONE, nullptr, nullptr, &NEGONE, &NEGONE, &NEGONE);
+            detail::igamn2d(&context, &SCOPE, &TOP, &ONE, &ONE, &number, &ONE, nullptr, nullptr, &NEGONE, &NEGONE, &NEGONE);
             return number;
         }
 

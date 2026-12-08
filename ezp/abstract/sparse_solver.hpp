@@ -22,10 +22,8 @@
 #include <numeric>
 #ifdef EZP_TBB
 #include <tbb/parallel_sort.h>
-#define ezp_sort tbb::parallel_sort
 #else
 #include <algorithm>
-#define ezp_sort std::sort
 #endif
 
 namespace ezp {
@@ -58,6 +56,14 @@ namespace ezp {
     };
 
     namespace detail {
+        template<typename Iterator, typename Comparator> void sort(Iterator first, Iterator last, Comparator comp) {
+#ifdef EZP_TBB
+            tbb::parallel_sort(first, last, comp);
+#else
+            std::sort(first, last, comp);
+#endif
+        }
+
         template<index_t IT> class csr_comparator {
             const IT* const row_idx;
             const IT* const col_idx;
@@ -147,7 +153,7 @@ namespace ezp {
 
             std::vector<IT2> index(nnz);
             std::iota(index.begin(), index.end(), IT2(0));
-            ezp_sort(index.begin(), index.end(), detail::csr_comparator(coo.row, coo.col));
+            detail::sort(index.begin(), index.end(), detail::csr_comparator(coo.row, coo.col));
 
             row_storage.resize(n + 1);
             col_storage.resize(nnz);
