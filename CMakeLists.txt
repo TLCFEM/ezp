@@ -97,14 +97,18 @@ option(EZP_USE_SYSTEM_LIBS "Use system libraries." OFF)
 
 option(EZP_ENABLE_LIS "Use Lis iterative sparse solver." ON)
 option(EZP_ENABLE_MUMPS "Use MUMPS direct sparse solver." ON)
-if (EZP_ENABLE_LIS)
-    add_subdirectory(external/lis)
-endif ()
-if (EZP_ENABLE_MUMPS)
-    add_subdirectory(external/gk)
-    add_subdirectory(external/mumps)
+
+# MUMPS is built with 32-bit integers (its indices and its MPI buffers must have
+# the same width), so it calls BLAS/LAPACK with the LP64 ABI. An ILP64 ScaLAPACK
+# calls the same symbols with the 64-bit ABI. Both cannot coexist in one
+# executable, therefore a 64-bit build disables MUMPS.
+if (EZP_USE_64BIT_INT AND EZP_ENABLE_MUMPS)
+    message(STATUS "EZP_USE_64BIT_INT is ON: MUMPS is disabled because a 32-bit MUMPS cannot share an ILP64 ScaLAPACK.")
+    set(EZP_ENABLE_MUMPS OFF)
 endif ()
 
+# The MKL interface must be chosen before the first find_package(MKL), because
+# MKLConfig.cmake creates its imported targets only once.
 find_package(MKL QUIET PATHS "/opt/intel/oneapi/mkl/latest")
 if (MKL_FOUND)
     message(STATUS "Using MKL.")
@@ -135,6 +139,14 @@ else ()
         link_libraries(scalapack-openmpi)
     endif ()
     link_libraries(lapack blas gfortran)
+endif ()
+
+if (EZP_ENABLE_LIS)
+    add_subdirectory(external/lis)
+endif ()
+if (EZP_ENABLE_MUMPS)
+    add_subdirectory(external/gk)
+    add_subdirectory(external/mumps)
 endif ()
 
 if (EZP_ENABLE_TBB)
