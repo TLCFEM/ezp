@@ -43,6 +43,12 @@ jobs:
         uses: actions/checkout@v7
         with:
           submodules: recursive
+      - name: ccache
+        uses: hendrikmuhs/ccache-action@v1
+        with:
+          install: binary
+          key: ${{ matrix.mpi }}-${{ matrix.index }}-${{ matrix.build }}
+          max-size: 1G
       - name: Update
         run: |
           sudo apt-get update && sudo apt-get install lcov
@@ -69,7 +75,15 @@ jobs:
             export MPI_HOME=/OpenMPI
           fi
           echo "MPI_HOME=$MPI_HOME" >> "$GITHUB_ENV" && echo $MPI_HOME
-          cmake -S . -B build -DCMAKE_BUILD_TYPE=${{ matrix.build }} -DEZP_TEST=ON -DEZP_STANDALONE=ON -DMPI_HOME=${{ env.MPI_HOME }} -DEZP_USE_64BIT_INT=${{ matrix.index }} -DEZP_ENABLE_MUMPS=${{ matrix.index == 'ON' && 'OFF' || 'ON' }}
+          cmake -S . -B build \
+            -DCMAKE_BUILD_TYPE=${{ matrix.build }} \
+            -DEZP_TEST=ON \
+            -DEZP_STANDALONE=ON \
+            -DMPI_HOME=${{ env.MPI_HOME }} \
+            -DEZP_USE_64BIT_INT=${{ matrix.index }} \
+            -DEZP_ENABLE_MUMPS=${{ matrix.index == 'ON' && 'OFF' || 'ON' }} \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache \
+            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
           cmake --build build --target all
       - if: matrix.build == 'Debug' && matrix.mpi != 'openmpi'
         name: Test
@@ -79,6 +93,7 @@ jobs:
           else
             export PATH=${{ env.MPI_HOME }}/bin:$PATH
           fi
+          export OMP_NUM_THREADS=1
           cd build
           for SRC in `find . -type f -executable -iname "*example*"`; do $SRC; done
           for SRC in `find . -type f -executable -iname "*test*"`; do $SRC 10; done
