@@ -114,18 +114,6 @@ namespace ezp {
 
     class blacs_base {
     protected:
-        /**
-         * @brief Shared state controlling the teardown of BLACS.
-         *
-         * `RELEASED` is shared by every `blacs_env<IT>` instantiation, so
-         * `blacs_exit` runs exactly once per process regardless of how many
-         * index types are instantiated. `FINALIZE` is shared for the same
-         * reason: `do_not_manage_mpi()` must affect all instantiations.
-         *
-         * Both members are `inline static`, so this header-only library
-         * defines them exactly once and no out-of-line definition (or helper
-         * macro) is required from the user.
-         */
         inline static std::atomic_bool RELEASED{false};
         inline static std::atomic_bool FINALIZE{true};
     };
@@ -137,19 +125,11 @@ namespace ezp {
         blacs_env() { detail::blacs_pinfo(&_rank, &_size); }
 
         ~blacs_env() {
-            // BLACS can only be exited once per process; later destructors are no-ops.
             if(RELEASED.exchange(true, std::memory_order_acq_rel)) return;
             const int_t not_done = FINALIZE.load(std::memory_order_relaxed) ? 0 : 1;
             detail::blacs_exit(&not_done);
         }
 
-        /**
-         * @brief Disables the management of MPI (Message Passing Interface) finalization.
-         *
-         * This static function sets the FINALIZE flag to false, indicating that the
-         * MPI environment should not be finalized by `blacs`. This can be useful
-         * in scenarios where MPI is managed externally or by another component.
-         */
         static void do_not_manage_mpi() { FINALIZE.store(false, std::memory_order_relaxed); }
 
         [[nodiscard]] auto rank() const { return _rank; }

@@ -29,8 +29,6 @@ using int_t = std::int32_t;
 using complex8 = std::complex<float>;
 using complex16 = std::complex<double>;
 
-// Raw Fortran/BLACS/ScaLAPACK entry points. The helper macros below are
-// undefined at the end of this header so that they do not leak downstream.
 namespace ezp::detail::abi {
 #ifdef EZP_UNDERSCORE
 #define EZP_APPEND_UNDERSCORE(name) name##_
@@ -120,10 +118,8 @@ namespace ezp::detail::abi {
     EZP_DECL(void, zgerv2d, const int_t* ConTxt, const int_t* m, const int_t* n, complex16* A, const int_t* lda, const int_t* rsrc, const int_t* csrc);
     EZP_DECL(void, zgesd2d, const int_t* ConTxt, const int_t* m, const int_t* n, complex16* A, const int_t* lda, const int_t* rdest, const int_t* cdest);
 
-    extern "C" {
-    void cluster_sparse_solver(void*, const std::int32_t*, const std::int32_t*, const std::int32_t*, const std::int32_t*, const std::int32_t*, const void*, const std::int32_t*, const std::int32_t*, std::int32_t*, const std::int32_t*, std::int32_t*, const std::int32_t*, void*, void*, const std::int32_t*, std::int32_t*);
-    void cluster_sparse_solver_64(void*, const std::int64_t*, const std::int64_t*, const std::int64_t*, const std::int64_t*, const std::int64_t*, const void*, const std::int64_t*, const std::int64_t*, std::int64_t*, const std::int64_t*, std::int64_t*, const std::int64_t*, void*, void*, const std::int32_t*, std::int64_t*);
-    }
+    extern "C" void cluster_sparse_solver(void*, const std::int32_t*, const std::int32_t*, const std::int32_t*, const std::int32_t*, const std::int32_t*, const void*, const std::int32_t*, const std::int32_t*, std::int32_t*, const std::int32_t*, std::int32_t*, const std::int32_t*, void*, void*, const std::int32_t*, std::int32_t*);
+    extern "C" void cluster_sparse_solver_64(void*, const std::int64_t*, const std::int64_t*, const std::int64_t*, const std::int64_t*, const std::int64_t*, const void*, const std::int64_t*, const std::int64_t*, std::int64_t*, const std::int64_t*, std::int64_t*, const std::int64_t*, void*, void*, const std::int32_t*, std::int64_t*);
 } // namespace ezp::detail::abi
 
 namespace ezp::detail {
@@ -208,7 +204,6 @@ namespace ezp::detail {
     EZP_ALIAS(sgesd2d);
     EZP_ALIAS(zgerv2d);
     EZP_ALIAS(zgesd2d);
-    // MKL PARDISO entry points use C linkage and are not Fortran-mangled.
     EZP_ALIAS_RAW(cluster_sparse_solver);
     EZP_ALIAS_RAW(cluster_sparse_solver_64);
 
