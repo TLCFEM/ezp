@@ -15,6 +15,10 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  ******************************************************************************/
 
+#ifdef EZP_HAS_LIS
 #include "lis.hpp"
+#endif
+#ifdef EZP_HAS_MUMPS
 #include "mumps.hpp"
+#endif
 #include "pardiso.hpp"

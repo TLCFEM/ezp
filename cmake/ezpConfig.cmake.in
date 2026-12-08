@@ -1,0 +1,99 @@
+@PACKAGE_INIT@
+
+include(CMakeFindDependencyMacro)
+
+# The exported targets reference MPI C and (for MUMPS) Fortran targets, and
+# the bundled linear algebra archives need the Fortran runtime.  A C++-only
+# consumer must therefore enable those languages before FindMPI runs.
+if(NOT CMAKE_C_COMPILER_LOADED)
+    enable_language(C)
+endif()
+if(@EZP_CONFIG_NEEDS_FORTRAN@ AND NOT CMAKE_Fortran_COMPILER_LOADED)
+    enable_language(Fortran)
+endif()
+
+if(@EZP_CONFIG_NEEDS_FORTRAN@)
+    if(NOT TARGET ezp_fortran_runtime)
+        add_library(ezp_fortran_runtime INTERFACE IMPORTED)
+        set_target_properties(ezp_fortran_runtime PROPERTIES
+            INTERFACE_LINK_DIRECTORIES "${CMAKE_Fortran_IMPLICIT_LINK_DIRECTORIES}"
+            INTERFACE_LINK_LIBRARIES "${CMAKE_Fortran_IMPLICIT_LINK_LIBRARIES}")
+    endif()
+endif()
+
+find_dependency(MPI @EZP_CONFIG_MPI_VERSION@ COMPONENTS @EZP_CONFIG_MPI_COMPONENTS@)
+
+if(@EZP_CONFIG_BUNDLED_MPL@)
+    if(NOT TARGET ezp_mpl)
+        add_library(ezp_mpl INTERFACE IMPORTED)
+        set_target_properties(ezp_mpl PROPERTIES
+            INTERFACE_INCLUDE_DIRECTORIES "${PACKAGE_PREFIX_DIR}/@CMAKE_INSTALL_INCLUDEDIR@"
+            INTERFACE_COMPILE_FEATURES "cxx_std_17"
+            INTERFACE_LINK_LIBRARIES "MPI::MPI_CXX")
+    endif()
+    if(NOT TARGET mpl::mpl)
+        add_library(mpl::mpl ALIAS ezp_mpl)
+    endif()
+else()
+    find_dependency(mpl CONFIG)
+endif()
+
+if(@EZP_CONFIG_HAS_MKL@)
+    # Keep the same oneMKL ABI and threading layer that ezp was built with.
+    if(NOT DEFINED MKL_INTERFACE)
+        set(MKL_INTERFACE "@EZP_CONFIG_MKL_INTERFACE@" CACHE STRING "MKL integer interface." FORCE)
+    endif()
+    if(NOT DEFINED MKL_THREADING)
+        set(MKL_THREADING "@EZP_CONFIG_MKL_THREADING@" CACHE STRING "MKL threading layer." FORCE)
+    endif()
+    if(NOT DEFINED MKL_LINK)
+        set(MKL_LINK "@EZP_CONFIG_MKL_LINK@" CACHE STRING "MKL link mode." FORCE)
+    endif()
+    find_dependency(MKL CONFIG)
+endif()
+
+if(@EZP_CONFIG_HAS_TBB@)
+    find_dependency(TBB CONFIG COMPONENTS tbb)
+endif()
+
+if(@EZP_CONFIG_NEEDS_OPENMP@)
+    find_dependency(OpenMP COMPONENTS @EZP_CONFIG_OPENMP_COMPONENTS@)
+endif()
+
+if(@EZP_CONFIG_PROVIDER_SYSTEM@)
+    find_package(BLAS REQUIRED)
+    find_package(LAPACK REQUIRED)
+    find_library(EZP_SCALAPACK_LIBRARY
+        NAMES scalapack scalapack-openmpi scalapack-mpich)
+    if(NOT EZP_SCALAPACK_LIBRARY)
+        message(FATAL_ERROR "ezp: system ScaLAPACK library was not found.")
+    endif()
+    add_library(ezp_scalapack_system INTERFACE IMPORTED)
+    set_target_properties(ezp_scalapack_system PROPERTIES
+        INTERFACE_LINK_LIBRARIES
+            "${EZP_SCALAPACK_LIBRARY};BLAS::BLAS;LAPACK::LAPACK")
+endif()
+
+if(@EZP_CONFIG_PROVIDER_BUNDLED@)
+    set(_ezp_libdir "${PACKAGE_PREFIX_DIR}/@CMAKE_INSTALL_LIBDIR@/ezp")
+
+    add_library(ezp_bundled_blas STATIC IMPORTED)
+    set_target_properties(ezp_bundled_blas PROPERTIES
+        IMPORTED_LOCATION "${_ezp_libdir}/libblas.a"
+        IMPORTED_LINK_INTERFACE_LANGUAGES "Fortran")
+
+    add_library(ezp_bundled_lapack STATIC IMPORTED)
+    set_target_properties(ezp_bundled_lapack PROPERTIES
+        IMPORTED_LOCATION "${_ezp_libdir}/liblapack.a"
+        IMPORTED_LINK_INTERFACE_LANGUAGES "Fortran"
+        INTERFACE_LINK_LIBRARIES "ezp_bundled_blas")
+
+    add_library(ezp_bundled_scalapack STATIC IMPORTED)
+    set_target_properties(ezp_bundled_scalapack PROPERTIES
+        IMPORTED_LOCATION "${_ezp_libdir}/libscalapack-@EZP_CONFIG_BUNDLED_VENDOR@.a"
+        IMPORTED_LINK_INTERFACE_LANGUAGES "Fortran"
+        INTERFACE_LINK_LIBRARIES "ezp_bundled_lapack")
+endif()
+
+include("${CMAKE_CURRENT_LIST_DIR}/ezpTargets.cmake")
+check_required_components(ezp)
