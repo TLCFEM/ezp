@@ -78,8 +78,12 @@ namespace ezp {
 
         band_system loc;
 
-        DT det_cache{1};
-        bool det_ready{false};
+        mutable DT det_cache{1};
+        mutable bool det_ready{false};
+        // The pre-factorization band storage is gathered during solve, but the O(n^3)
+        // serial determinant is only evaluated when det()/sign_det() is requested.
+        mutable bool det_pending{false};
+        std::vector<DT> det_global;
 
         /**
          * @brief Computes the determinant of a band matrix with partial pivoting.
@@ -151,19 +155,19 @@ namespace ezp {
             return determinant;
         }
 
-        auto compute_det(const IT kl, const IT ku) {
+        auto compute_det() {
             det_ready = false;
+            det_pending = false;
 
-            std::vector<DT> global;
-            if(0 == this->ctx.rank) global.resize(loc.lead * loc.n, DT{0});
+            if(0 == this->ctx.rank) det_global.assign(loc.lead * loc.n, DT{0});
+            else det_global.clear();
 
             const auto desc_l = this->trans_ctx.desc_l(loc.lead, loc.n, loc.lead, loc.block, loc.lead);
-            const full_mat<DT, IT> global_mat(loc.lead, loc.n, global.empty() ? nullptr : global.data());
+            const full_mat<DT, IT> global_mat(loc.lead, loc.n, det_global.empty() ? nullptr : det_global.data());
 
             this->trans_ctx.gather(loc.a, desc_l, global_mat, this->trans_ctx.desc_g(loc.lead, loc.n));
 
-            det_cache = 0 == this->ctx.rank ? serial_det(global.data(), loc.n, kl, ku) : DT{1};
-            det_ready = true;
+            det_pending = true;
         }
 
         auto init_storage(const IT n, const IT kl, const IT ku) {
@@ -230,8 +234,14 @@ namespace ezp {
          *         factorization is available.
          */
         [[nodiscard]] auto det() const {
-            if(!this->ctx.is_valid() || loc.n < 0 || !det_ready) return DT{};
+            if(!this->ctx.is_valid() || loc.n < 0 || (!det_ready && !det_pending)) return DT{};
             if(0 == loc.n) return DT{1};
+
+            if(det_pending) {
+                det_cache = 0 == this->ctx.rank ? serial_det(det_global.data(), loc.n, loc.kl, loc.ku) : DT{1};
+                det_ready = true;
+                det_pending = false;
+            }
 
             return this->ctx.allreduce_product(det_cache);
         }
@@ -289,9 +299,9 @@ namespace ezp {
                 this->trans_ctx.desc_l(loc.lead, loc.n, loc.lead, loc.block, loc.lead)
             );
 
-            // The determinant is accumulated before `p?gbtrf` overwrites the
-            // band storage with its factors.
-            compute_det(loc.kl, loc.ku);
+            // Preserve the pre-factorization band storage; the determinant is only
+            // evaluated if det()/sign_det() is requested.
+            compute_det();
 
             const IT laf = (loc.block + 6 * loc.kl + 13 * loc.ku) * (loc.kl + loc.ku);
             const IT lwork = std::max(B.n_cols * (loc.block + 2 * loc.kl + 4 * loc.ku), IT{1});
