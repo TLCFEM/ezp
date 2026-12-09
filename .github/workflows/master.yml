@@ -38,6 +38,10 @@ jobs:
       - clang-format
       - clang-tidy
     runs-on: ${{ matrix.os }}
+    env:
+      # hash the toolchain content rather than its mtime, so freshly downloaded/reinstalled
+      # compilers and MPI wrappers do not invalidate the whole cache
+      CCACHE_COMPILERCHECK: content
     steps:
       - name: Clone
         uses: actions/checkout@v7
@@ -49,6 +53,18 @@ jobs:
           install: binary
           key: ${{ matrix.mpi }}-${{ matrix.index }}-${{ matrix.build }}
           max-size: 1G
+      - name: Toolchain
+        id: toolchain
+        run: |
+          echo "gcc=$(g++ -dumpfullversion)" >> "$GITHUB_OUTPUT"
+          echo "gfortran=$(gfortran -dumpfullversion)" >> "$GITHUB_OUTPUT"
+      # ccache cannot cache Fortran (MUMPS) or the vendored C backends built by a
+      # separate CMake invocation, so cache their build tree explicitly
+      - name: Backends
+        uses: actions/cache@v4
+        with:
+          path: build/external
+          key: backends-${{ runner.os }}-${{ matrix.mpi }}-${{ matrix.index }}-${{ matrix.build }}-${{ steps.toolchain.outputs.gcc }}-${{ steps.toolchain.outputs.gfortran }}-${{ hashFiles('CMakeLists.txt', 'external/**') }}
       - name: Update
         run: |
           sudo apt-get update && sudo apt-get install lcov
@@ -79,12 +95,18 @@ jobs:
             -DCMAKE_BUILD_TYPE=${{ matrix.build }} \
             -DEZP_TEST=ON \
             -DEZP_STANDALONE=ON \
-            -DMPI_HOME=${{ env.MPI_HOME }} \
+            -DMPI_HOME="$MPI_HOME" \
             -DEZP_USE_64BIT_INT=${{ matrix.index == '64-bit' && 'ON' || 'OFF' }} \
             -DEZP_ENABLE_MUMPS=${{ matrix.index == '64-bit' && 'OFF' || 'ON' }} \
             -DCMAKE_C_COMPILER_LAUNCHER=ccache \
             -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
-          cmake --build build --target all
+          # the backend cache restores objects with old timestamps and coverage counters from
+          # the previous run: refresh the former so make keeps them, drop the latter
+          if [ -d build/external ]; then
+            find build/external -type f -name '*.gcda' -delete
+            find build/external -type f \( -name '*.o' -o -name '*.mod' -o -name '*.a' \) -exec touch -c {} +
+          fi
+          cmake --build build --target all -j"$(nproc)"
       - if: matrix.build == 'Debug' && matrix.mpi != 'openmpi'
         name: Test
         run: |
