@@ -113,7 +113,7 @@ using namespace ezp;
 
 int main() {
     // get the current blacs environment
-    const auto env = get_env<int>();
+    const auto& env = get_env<int_t>();
 
     constexpr auto N = 6, NRHS = 2;
 
@@ -122,7 +122,7 @@ int main() {
 
     // helper functor to convert 2D indices to 1D indices
     // it's likely the matrices are provided by some other subsystem
-    const auto IDX = par_dgesv<int>::indexer{N};
+    const auto IDX = par_dgesv<int_t>::indexer{N};
 
     if(0 == env.rank()) {
         // the matrices are only initialized on the root process
@@ -135,7 +135,7 @@ int main() {
     // create a parallel solver
     // it takes the number of rows and columns of the process grid as arguments,
     // or let the library automatically determine them
-    auto solver = par_dgesv<int>();
+    auto solver = par_dgesv<int_t>();
 
     // wrap the data in full_mat objects:
     // number of rows, number of columns, and a pointer to the data
@@ -174,7 +174,7 @@ Enable them at configure time with `-DEZP_STANDALONE=ON`; see the [standalone gu
 Full guides, per-solver references and the API docs are published at **<https://tlcfem.github.io/ezp/>**:
 
 - [Motivation](https://tlcfem.github.io/ezp/Intro/Motivation/) and [Compilation](https://tlcfem.github.io/ezp/Intro/Compilation/)
-- [Usage](https://tlcfem.github.io/ezp/Guide/Usage/), [Custom matrices](https://tlcfem.github.io/ezp/Guide/Custom/), [MPI management](https://tlcfem.github.io/ezp/Guide/MPI/), [Standalone solvers](https://tlcfem.github.io/ezp/Guide/Standalone/)
+- [Usage](https://tlcfem.github.io/ezp/Guide/Usage/), [Core concepts](https://tlcfem.github.io/ezp/Guide/Concepts/), [Custom matrices](https://tlcfem.github.io/ezp/Guide/Custom/), [MPI management](https://tlcfem.github.io/ezp/Guide/MPI/), [Standalone solvers](https://tlcfem.github.io/ezp/Guide/Standalone/)
 - Per-solver reference for [dense](https://tlcfem.github.io/ezp/Solvers/Dense/pgesv/) and [sparse](https://tlcfem.github.io/ezp/Solvers/Sparse/mumps/) solvers
 
 > [!IMPORTANT]

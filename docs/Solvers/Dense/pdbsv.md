@@ -1,5 +1,8 @@
 # pdbsv
 
+**Header:** [`ezp/pdbsv.hpp`](https://github.com/TLCFEM/ezp/blob/master/ezp/pdbsv.hpp) ·
+**Example:** [`examples/example.pdbsv.cpp`](https://github.com/TLCFEM/ezp/blob/master/examples/example.pdbsv.cpp)
+
 The `pdbsv` solver supports the following input types.
 
 - data type: DSZC
@@ -25,7 +28,7 @@ The solver uses a 1D process grid.
 It takes a single argument representing the number of rows in the grid.
 
 ```cpp
-auto solver = pdbsv<double, int>(np_row);
+auto solver = pdbsv<double, ezp::int_t>(np_row);
 ```
 
 ## Indexer
@@ -35,7 +38,7 @@ See [Fig. 4.9](https://netlib.org/scalapack/slug/node84.html) for the exact stor
 The leading dimension of the stored matrix is `KL + KU + 1`.
 
 ```cpp
-const auto IDX = par_ddbsv<int>::indexer{N, KL, KU};
+const auto IDX = par_ddbsv<ezp::int_t>::indexer{N, KL, KU};
 A.resize(N * (KL + KU + 1), 0.);
 for(auto I = 0; I < N; ++I) A[IDX(I, I)] = I + 1;
 ```

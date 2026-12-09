@@ -1,5 +1,8 @@
 # lis
 
+**Header:** [`ezp/lis.hpp`](https://github.com/TLCFEM/ezp/blob/master/ezp/lis.hpp) ·
+**Example:** [`examples/example.lis.cpp`](https://github.com/TLCFEM/ezp/blob/master/examples/example.lis.cpp)
+
 The `lis` solver supports the following input types.
 
 - data type: D (`double` only)
@@ -59,7 +62,7 @@ The right-hand side may still be supplied only on the root process.
 
 using namespace ezp;
 
-int N = 10, NRHS = 1;
+ezp::int_t N = 10, NRHS = 1;
 std::vector<ezp::int_t> ia, ja;
 std::vector<double> a, b;
 

@@ -1,5 +1,8 @@
 # pposv
 
+**Header:** [`ezp/pposv.hpp`](https://github.com/TLCFEM/ezp/blob/master/ezp/pposv.hpp) ·
+**Example:** [`examples/example.pposv.cpp`](https://github.com/TLCFEM/ezp/blob/master/examples/example.pposv.cpp)
+
 The `pposv` solver supports the following input types.
 
 - data type: DSZC
@@ -25,13 +28,13 @@ If the whole symmetric matrix is populated, either value works.
 With `np_row` and `np_col` denoting the numbers of rows and columns of the process grid, a solver is constructed as follows.
 
 ```cpp
-auto solver = pposv<double, int, 'L', 'R'>(np_row, np_col);
+auto solver = pposv<double, ezp::int_t, 'L', 'R'>(np_row, np_col);
 ```
 
 The library can also determine the grid dimensions automatically.
 
 ```cpp
-auto solver = pposv<double, int, 'L', 'R'>();
+auto solver = pposv<double, ezp::int_t, 'L', 'R'>();
 ```
 
 ## Solving

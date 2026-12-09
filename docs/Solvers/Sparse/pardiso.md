@@ -1,5 +1,10 @@
 # pardiso
 
+**Header:** [`ezp/pardiso.hpp`](https://github.com/TLCFEM/ezp/blob/master/ezp/pardiso.hpp) ·
+**Examples:** [`example.pardiso.cpp`](https://github.com/TLCFEM/ezp/blob/master/examples/example.pardiso.cpp),
+[`example.pardiso.coo.cpp`](https://github.com/TLCFEM/ezp/blob/master/examples/example.pardiso.coo.cpp),
+[`example.pardiso.distributed.cpp`](https://github.com/TLCFEM/ezp/blob/master/examples/example.pardiso.distributed.cpp)
+
 The `pardiso` solver supports the following input types.
 
 - data type: DSZC

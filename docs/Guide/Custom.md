@@ -1,10 +1,16 @@
 # Custom Matrix Class
 
 `ezp` supports customised matrix objects.
-Besides the provided wrappers `full_mat`, `band_mat`, and `band_symm_mat`, one may define or reuse custom matrix classes to call the solvers.
+Besides the provided wrappers `full_mat`, `band_mat`, and `band_symm_mat`, one may define or reuse custom matrix
+classes to call the dense solvers.
 All custom matrix classes must expose public members `.n_rows` and `.n_cols`.
-A band matrix must additionally expose `.kl` and `.ku`, the numbers of sub-diagonals (lower bandwidth) and super-diagonals (upper bandwidth).
+A band matrix must additionally expose `.kl` and `.ku`, the numbers of sub-diagonals (lower bandwidth) and
+super-diagonals (upper bandwidth).
 A band symmetric matrix must expose the additional member `.klu`, the bandwidth.
+
+The sparse solvers are different: their `solve` overloads take the concrete `sparse_csr_mat` or
+`sparse_coo_mat` wrappers, so sparse input cannot be passed through a custom container.
+See [core concepts](Concepts.md#sparse-matrices) for the supported sparse formats.
 
 Every custom class must define at least one of the following public methods, which return a pointer to the first element.
 The memory layout is assumed to be [contiguous](https://en.cppreference.com/w/cpp/named_req/ContiguousContainer).

@@ -10,6 +10,12 @@ Compiling an executable that uses `ezp` therefore requires the following depende
 Ensure these libraries are available before configuring the build.
 [C++20](https://en.cppreference.com/w/cpp/20) or later is required.
 
+The `ezp` headers themselves are not built into a library.
+Applications include the desired headers and link the dependencies directly; the
+[usage guide](../Guide/Usage.md) shows a complete example and a manual compile command.
+The remaining sections describe the optional CMake project, which can build the examples, tests, and standalone
+solvers from this repository.
+
 ## oneAPI
 
 The easiest approach is to use the Intel® oneAPI toolkit.
@@ -139,3 +145,22 @@ Configuration stops with an error if both options are enabled at the same time.
 It is controlled by `EZP_ENABLE_LIS` and defaults to on.
 The bundled build always enables MPI; `EZP_ENABLE_OPENMP_LIS` additionally enables OpenMP.
 When `EZP_USE_64BIT_INT` is on, Lis is compiled with 64-bit integers to match `ezp::int_t`.
+
+## Running the Examples and Tests
+
+With `-DEZP_TEST=ON`, every example and test is built as an executable directly in `build/`.
+They are `MPI` programs and must be started with `mpirun`.
+
+```bash
+mpirun -n 2 ./build/example.pgesv
+mpirun -n 2 ./build/catch2
+```
+
+The aggregate `catch2` executable runs the full assertion-based suite.
+There is no `CTest` integration, so `ctest` does not discover these tests.
+The `test.*` executables are also built standalone; they accept a repeat count as their only argument and sleep
+forever when none is given, which makes them convenient to attach a debugger to.
+
+With `-DEZP_STANDALONE=ON`, the `solver.*` executables are built as well.
+They are intended to be spawned by a host application rather than run directly; see the
+[standalone guide](../Guide/Standalone.md).

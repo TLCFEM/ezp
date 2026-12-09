@@ -27,17 +27,17 @@ int main() {
 
     std::vector<double> A, B;
 
-    if(0 == ezp::get_env<int>().rank()) {
+    if(0 == ezp::get_env<ezp::int_t>().rank()) {
         A.resize(N * N, 0.);
         B.resize(N * NRHS, 1.);
 
-        const auto IDX = ezp::par_dgesv<int>::indexer{N};
+        const auto IDX = ezp::par_dgesv<ezp::int_t>::indexer{N};
         for(auto I = 0; I < N; ++I) A[IDX(I, I)] = I;
     }
 
-    ezp::par_dgesv<int>().solve({N, N, A.data()}, {N, NRHS, B.data()});
+    ezp::par_dgesv<ezp::int_t>().solve({N, N, A.data()}, {N, NRHS, B.data()});
 
-    if(0 == ezp::get_env<int>().rank()) for(const auto i : B) std::cout << i << '\n';
+    if(0 == ezp::get_env<ezp::int_t>().rank()) for(const auto i : B) std::cout << i << '\n';
 
     return 0;
 }

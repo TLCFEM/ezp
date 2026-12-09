@@ -1,5 +1,8 @@
 # ppbsv
 
+**Header:** [`ezp/ppbsv.hpp`](https://github.com/TLCFEM/ezp/blob/master/ezp/ppbsv.hpp) ·
+**Example:** [`examples/example.ppbsv.cpp`](https://github.com/TLCFEM/ezp/blob/master/examples/example.ppbsv.cpp)
+
 The `ppbsv` solver supports the following input types.
 
 - data type: DSZC
@@ -23,7 +26,7 @@ The solver uses a 1D process grid.
 It takes a single argument representing the number of rows in the grid.
 
 ```cpp
-auto solver = ppbsv<double, int, 'U'>(np_row);
+auto solver = ppbsv<double, ezp::int_t, 'U'>(np_row);
 ```
 
 Because the matrix is symmetric, `ScaLAPACK` expects only one half of it.
@@ -35,7 +38,7 @@ The internal storage layout varies with the `UPLO` flag.
 A nested `indexer` converts logical 2D indices $(i, j)$ into the correct 1D offset for the symmetric band storage layout, respecting the `UPLO` flag.
 
 ```cpp
-const auto IDX = par_dpbsv<int>::indexer{N, KLU};
+const auto IDX = par_dpbsv<ezp::int_t>::indexer{N, KLU};
 A.resize(N * (KLU + 1), 0.);
 for(auto I = 0; I < N; ++I) A[IDX(I, I)] = I + 1;
 ```

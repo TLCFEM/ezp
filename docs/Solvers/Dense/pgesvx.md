@@ -1,5 +1,8 @@
 # pgesvx
 
+**Header:** [`ezp/pgesvx.hpp`](https://github.com/TLCFEM/ezp/blob/master/ezp/pgesvx.hpp) ·
+**Example:** [`examples/example.pgesvx.cpp`](https://github.com/TLCFEM/ezp/blob/master/examples/example.pgesvx.cpp)
+
 The `pgesvx` solver supports the following input types.
 
 - data type: DSZC
@@ -29,13 +32,13 @@ The grid order can be either `R`ow major or `C`olumn major.
 With `np_row` and `np_col` denoting the numbers of rows and columns of the process grid, a solver is constructed as follows.
 
 ```cpp
-auto solver = pgesvx<double, int, 'E', 'R'>(np_row, np_col);
+auto solver = pgesvx<double, ezp::int_t, 'E', 'R'>(np_row, np_col);
 ```
 
 The library can also determine the grid dimensions automatically.
 
 ```cpp
-auto solver = pgesvx<double, int, 'E', 'R'>();
+auto solver = pgesvx<double, ezp::int_t, 'E', 'R'>();
 ```
 
 ## Solving

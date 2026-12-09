@@ -1,5 +1,9 @@
 # mumps
 
+**Header:** [`ezp/mumps.hpp`](https://github.com/TLCFEM/ezp/blob/master/ezp/mumps.hpp) ·
+**Examples:** [`example.mumps.cpp`](https://github.com/TLCFEM/ezp/blob/master/examples/example.mumps.cpp),
+[`example.mumps.distributed.cpp`](https://github.com/TLCFEM/ezp/blob/master/examples/example.mumps.distributed.cpp)
+
 The `mumps` solver supports the following input types.
 
 - data type: DSZC
@@ -132,6 +136,7 @@ After the first `solve`, a subsequent call to `solve` with a different right-han
 When `icntl_determinant_computation(1)` is set, the determinant is available after solving.
 `sign_det()` returns the sign of the determinant for real data types.
 `det()` returns the full determinant as a `std::complex` value.
+The underlying control arrays are populated on the host process, so read the determinant there.
 
 ## Solver Options
 

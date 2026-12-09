@@ -1,5 +1,8 @@
 # pgbsv
 
+**Header:** [`ezp/pgbsv.hpp`](https://github.com/TLCFEM/ezp/blob/master/ezp/pgbsv.hpp) ·
+**Example:** [`examples/example.pgbsv.cpp`](https://github.com/TLCFEM/ezp/blob/master/examples/example.pgbsv.cpp)
+
 The `pgbsv` solver supports the following input types.
 
 - data type: DSZC
@@ -23,7 +26,7 @@ The solver uses a 1D process grid.
 It takes a single argument representing the number of rows in the grid.
 
 ```cpp
-auto solver = pgbsv<double, int>(np_row);
+auto solver = pgbsv<double, ezp::int_t>(np_row);
 ```
 
 ## Indexer
@@ -33,7 +36,7 @@ See [Fig. 4.10](https://netlib.org/scalapack/slug/node84.html) for the exact sto
 The leading dimension of the stored matrix is `2 * (KL + KU) + 1`.
 
 ```cpp
-const auto IDX = par_dgbsv<int>::indexer{N, KL, KU};
+const auto IDX = par_dgbsv<ezp::int_t>::indexer{N, KL, KU};
 A.resize(N * (2 * (KL + KU) + 1), 0.);
 for(auto I = 0; I < N; ++I) A[IDX(I, I)] = I + 1;
 ```

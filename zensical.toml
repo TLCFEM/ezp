@@ -20,6 +20,7 @@ nav = [
   ]},
   {"Guide" = [
     "Guide/Usage.md",
+    "Guide/Concepts.md",
     "Guide/Custom.md",
     "Guide/MPI.md",
     "Guide/Standalone.md",
