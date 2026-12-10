@@ -28,7 +28,11 @@ if (HAVE_QUADMATH_H)
 endif ()
 
 # the vendored LIS sources are not warning-clean
-target_compile_options(lis PRIVATE -w)
+if (MSVC)
+    target_compile_options(lis PRIVATE /w)
+else ()
+    target_compile_options(lis PRIVATE -w)
+endif ()
 
 target_link_libraries(lis PRIVATE MPI::MPI_C)
 
