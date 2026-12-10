@@ -9,10 +9,10 @@ jobs:
       - name: Install
         run: |
           curl.exe --fail --retry 3 -L -o intel-mkl.exe https://registrationcenter-download.intel.com/akdlm/IRC_NAS/22e1bcc9-3bba-4d66-8b82-96b963fff5a3/intel-onemkl-2026.2.2.9_offline.exe
-          # curl.exe --fail --retry 3 -L -o intel-fortran.exe https://registrationcenter-download.intel.com/akdlm/IRC_NAS/749d20f8-fa1d-4838-a07f-1375db9ee482/intel-fortran-compiler-2026.2.1.9_offline.exe
+          rem curl.exe --fail --retry 3 -L -o intel-fortran.exe https://registrationcenter-download.intel.com/akdlm/IRC_NAS/749d20f8-fa1d-4838-a07f-1375db9ee482/intel-fortran-compiler-2026.2.1.9_offline.exe
           curl.exe --fail --retry 3 -L -o intel-mpi.exe https://registrationcenter-download.intel.com/akdlm/IRC_NAS/b169c1c3-292f-48f4-ad8b-414663ded6ad/intel-mpi-2021.19.2.18_offline.exe
           intel-mkl.exe -s -a --silent --eula accept
-          # intel-fortran.exe -s -a --silent --eula accept
+          rem intel-fortran.exe -s -a --silent --eula accept
           intel-mpi.exe -s -a --silent --eula accept
         shell: cmd
       - name: Configure
