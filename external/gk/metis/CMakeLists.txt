@@ -9,7 +9,7 @@ target_include_directories(metis PRIVATE
 )
 
 if (MSVC)
-    target_compile_options(metis PRIVATE /w)
+    target_compile_options(metis PRIVATE /W0)
 else ()
     target_compile_options(metis PRIVATE -w)
 endif ()

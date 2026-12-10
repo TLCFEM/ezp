@@ -29,7 +29,7 @@ endif ()
 
 # the vendored LIS sources are not warning-clean
 if (MSVC)
-    target_compile_options(lis PRIVATE /w)
+    target_compile_options(lis PRIVATE /W0)
 else ()
     target_compile_options(lis PRIVATE -w)
 endif ()

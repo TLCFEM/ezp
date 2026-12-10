@@ -67,7 +67,7 @@ template<data_t DT> auto random_pardiso() {
             }
             ia[N] = N + 1;
 
-            std::fill(b.begin(), b.end(), 1.);
+            std::fill(b.begin(), b.end(), DT{1});
         }
 
         int_t mtype;

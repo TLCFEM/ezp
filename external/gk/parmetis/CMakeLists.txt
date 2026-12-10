@@ -9,7 +9,7 @@ target_include_directories(parmetis PRIVATE
 )
 
 if (MSVC)
-    target_compile_options(parmetis PRIVATE /w)
+    target_compile_options(parmetis PRIVATE /W0)
 else ()
     target_compile_options(parmetis PRIVATE -w)
 endif ()

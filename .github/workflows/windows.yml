@@ -25,6 +25,14 @@ jobs:
           call "C:\Program Files (x86)\Intel\oneAPI\setvars.bat" intel64
           cmake --build build --config Release --parallel
         shell: cmd
+      - name: Test
+        run: |
+          call "C:\Program Files (x86)\Intel\oneAPI\setvars.bat" intel64
+          cd build\Release
+          for %%f in (example.*.exe) do %%f || exit /b 1
+          for %%f in (test.*.exe) do %%f 10 || exit /b 1
+          mpiexec -localonly -n 2 catch2.exe
+        shell: cmd
     timeout-minutes: 180
 name: Windows
 'on':

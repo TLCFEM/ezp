@@ -194,7 +194,7 @@ target_compile_definitions(mumps PRIVATE Add_ pord metis parmetis)
 
 # the vendored MUMPS sources are not warning-clean
 if (MSVC)
-    target_compile_options(mumps PRIVATE $<$<COMPILE_LANGUAGE:C>:/w> $<$<COMPILE_LANGUAGE:Fortran>:/w>)
+    target_compile_options(mumps PRIVATE $<$<COMPILE_LANGUAGE:C>:/W0> $<$<COMPILE_LANGUAGE:Fortran>:/w>)
 else ()
     target_compile_options(mumps PRIVATE -w)
 endif ()
