@@ -2,7 +2,6 @@ file(GLOB_RECURSE SRC_GK *.c)
 list(REMOVE_ITEM SRC_GK check_thread_storage.c)
 
 add_library(gklib ${SRC_GK})
-set_target_properties(gklib PROPERTIES C_STANDARD 99 C_STANDARD_REQUIRED ON)
 
 target_include_directories(gklib PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
@@ -24,7 +23,7 @@ if (HAVE_GETLINE)
 endif ()
 
 if (MSVC)
-    try_compile(HAVE_TLS ${CMAKE_CURRENT_BINARY_DIR} check_thread_storage.c)
+    try_compile(HAVE_TLS ${CMAKE_CURRENT_BINARY_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/check_thread_storage.c)
     if (HAVE_TLS)
         target_compile_definitions(gklib PRIVATE "__thread=__declspec(thread)")
     else ()
@@ -32,7 +31,11 @@ if (MSVC)
     endif ()
 endif ()
 
-target_compile_options(gklib PRIVATE -w)
+if (MSVC)
+    target_compile_options(gklib PRIVATE /W0)
+else ()
+    target_compile_options(gklib PRIVATE -w)
+endif ()
 
 if (EZP_ENABLE_OPENMP_GK)
     find_package(OpenMP REQUIRED COMPONENTS C)

@@ -68,7 +68,7 @@ template<data_t DT> auto random_mumps() {
                 a[i] = i + 1;
             }
 
-            std::fill(b.begin(), b.end(), 1.);
+            std::fill(b.begin(), b.end(), DT{1});
         }
 
         [[maybe_unused]] auto info = solver.solve({N, N, ia.data(), ja.data(), a.data()}, {N, NRHS, b.data()});

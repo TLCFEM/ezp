@@ -1,0 +1,47 @@
+jobs:
+  windows:
+    runs-on: windows-2025
+    steps:
+      - name: Clone
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+      - name: Install
+        run: |
+          curl.exe --fail --retry 3 -L -o intel-mkl.exe https://registrationcenter-download.intel.com/akdlm/IRC_NAS/22e1bcc9-3bba-4d66-8b82-96b963fff5a3/intel-onemkl-2026.2.2.9_offline.exe
+          rem curl.exe --fail --retry 3 -L -o intel-fortran.exe https://registrationcenter-download.intel.com/akdlm/IRC_NAS/749d20f8-fa1d-4838-a07f-1375db9ee482/intel-fortran-compiler-2026.2.1.9_offline.exe
+          curl.exe --fail --retry 3 -L -o intel-mpi.exe https://registrationcenter-download.intel.com/akdlm/IRC_NAS/b169c1c3-292f-48f4-ad8b-414663ded6ad/intel-mpi-2021.19.2.18_offline.exe
+          intel-mkl.exe -s -a --silent --eula accept
+          rem intel-fortran.exe -s -a --silent --eula accept
+          intel-mpi.exe -s -a --silent --eula accept
+        shell: cmd
+      - name: Configure
+        run: |
+          call "C:\Program Files (x86)\Intel\oneAPI\setvars.bat" intel64
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DEZP_TEST=ON -DEZP_STANDALONE=ON -DEZP_USE_64BIT_INT=OFF -DEZP_ENABLE_MUMPS=OFF -DEZP_ADD_UNDERSCORE=OFF -DEZP_ENABLE_OPENMP=OFF -DMKL_DIR="%MKLROOT%\lib\cmake\mkl"
+        shell: cmd
+      - name: Build
+        run: |
+          call "C:\Program Files (x86)\Intel\oneAPI\setvars.bat" intel64
+          cmake --build build --config Release --parallel
+        shell: cmd
+      - name: Test
+        run: |
+          call "C:\Program Files (x86)\Intel\oneAPI\setvars.bat" intel64
+          cd build\Release
+          for %%f in (example.*.exe) do %%f || exit /b 1
+          for %%f in (test.*.exe) do %%f 10 || exit /b 1
+          mpiexec -localonly -n 2 catch2.exe
+        shell: cmd
+    timeout-minutes: 180
+name: Windows
+'on':
+  pull_request:
+    branches:
+      - master
+  push:
+    branches:
+      - master
+  workflow_dispatch: null
+permissions:
+  contents: read
