@@ -372,7 +372,7 @@ namespace {
         const auto n = std::max<int_t>(29, 3 * static_cast<int_t>(comm_world.size()));
         constexpr int_t nrhs = 3;
 
-        const auto a = make_tridiagonal(n, 6., -2., -1.);
+        const auto a = make_tridiagonal(n, 6., -1., -1.);
         const auto mat = dense_to_csr(a, n);
 
         std::vector<double> x_true(static_cast<std::size_t>(n) * static_cast<std::size_t>(nrhs));
@@ -628,7 +628,7 @@ namespace {
         constexpr int_t nrhs = 5;
         const auto range = distribute(n, size, rank);
 
-        const auto a = make_tridiagonal(n, 6., -2., -1.);
+        const auto a = make_tridiagonal(n, 6., -1., -1.);
         const auto block = dense_to_csr_block(a, n, range.begin, range.local_n);
 
         std::vector<double> x_true(static_cast<std::size_t>(n) * static_cast<std::size_t>(nrhs));
