@@ -193,12 +193,20 @@ target_include_directories(mumps PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../gk/inclu
 target_compile_definitions(mumps PRIVATE Add_ pord metis parmetis)
 
 # the vendored MUMPS sources are not warning-clean
-target_compile_options(mumps PRIVATE -w)
+if (MSVC)
+    target_compile_options(mumps PRIVATE $<$<COMPILE_LANGUAGE:C>:/W0> $<$<COMPILE_LANGUAGE:Fortran>:/w>)
+else ()
+    target_compile_options(mumps PRIVATE -w)
+endif ()
 
 if (CMAKE_Fortran_COMPILER_ID MATCHES "GNU")
     target_compile_options(mumps PRIVATE $<$<COMPILE_LANGUAGE:Fortran>:-cpp -fallow-argument-mismatch -fno-strict-aliasing --param=max-vartrack-size=500000000>)
 elseif (CMAKE_Fortran_COMPILER_ID MATCHES "Intel")
-    target_compile_options(mumps PRIVATE $<$<COMPILE_LANGUAGE:Fortran>:-fpp -diag-disable=10440>)
+    if (MSVC)
+        target_compile_options(mumps PRIVATE $<$<COMPILE_LANGUAGE:Fortran>:/fpp> $<$<COMPILE_LANGUAGE:Fortran>:/Qdiag-disable:10440>)
+    else ()
+        target_compile_options(mumps PRIVATE $<$<COMPILE_LANGUAGE:Fortran>:-fpp -diag-disable=10440>)
+    endif ()
 endif ()
 
 if (TARGET MKL::MKL_SCALAPACK)

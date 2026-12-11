@@ -40,6 +40,15 @@ namespace ezp {
         distributed_matrix = 1
     };
 
+    /**
+     * @brief Non-owning wrapper for a sparse matrix in COO format.
+     *
+     * The wrapper describes triplets with one-based row and column indices, as
+     * expected by `MUMPS`. The three arrays must have `nnz` entries.
+     *
+     * @tparam DT The scalar type.
+     * @tparam IT The index type.
+     */
     template<data_t DT, index_t IT> struct sparse_coo_mat {
         IT n, nnz;
         IT *row, *col;
@@ -85,6 +94,20 @@ namespace ezp {
         }
     } // namespace detail
 
+    /**
+     * @brief Wrapper for a sparse matrix in CSR format.
+     *
+     * The wrapper describes either a centralized matrix or one contiguous row block
+     * of a distributed matrix. `PARDISO` consumes one-based indexing by default and
+     * `Lis` consumes zero-based indexing; conversion from COO is available through
+     * the corresponding constructor.
+     *
+     * The optional conversion storage is owned by this object; the `row_ptr`,
+     * `col_idx`, and `data` members otherwise point to caller-owned memory.
+     *
+     * @tparam DT The scalar type.
+     * @tparam IT The index type.
+     */
     template<data_t DT, index_t IT> struct sparse_csr_mat final {
         IT n{}, n_local{}, nnz{};
         IT *row_ptr{nullptr}, *col_idx{nullptr};

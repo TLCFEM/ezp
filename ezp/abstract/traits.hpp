@@ -64,6 +64,16 @@ namespace ezp {
     };
     template<typename T> using work_t = WorkType<T>::type;
 
+    /**
+     * @brief Common storage description for the dense matrix wrappers.
+     *
+     * The wrapper does not own the data. It records the matrix dimensions, a pointer
+     * to contiguous column-major storage, and whether the data is already distributed
+     * in the solver's internal block layout.
+     *
+     * @tparam DT The scalar type.
+     * @tparam IT The index type.
+     */
     template<data_t DT, index_t IT> struct base_mat {
         using data_type = DT;
         using index_type = IT;
@@ -81,10 +91,29 @@ namespace ezp {
             , distributed(dist) {}
     };
 
+    /**
+     * @brief Non-owning wrapper for a dense full matrix.
+     *
+     * The matrix is stored in column-major order. In the usual calling convention,
+     * only the root process stores the data; other processes pass the same dimensions
+     * with a `nullptr` data pointer.
+     *
+     * @tparam DT The scalar type.
+     * @tparam IT The index type.
+     */
     template<data_t DT, index_t IT> struct full_mat : base_mat<DT, IT> {
         using base_mat<DT, IT>::base_mat;
     };
 
+    /**
+     * @brief Non-owning wrapper for a dense general band matrix.
+     *
+     * The matrix is stored in the `ScaLAPACK` band layout with `kl` sub-diagonals and
+     * `ku` super-diagonals. Use the solver's nested `indexer` to compute offsets.
+     *
+     * @tparam DT The scalar type.
+     * @tparam IT The index type.
+     */
     template<data_t DT, index_t IT> struct band_mat : base_mat<DT, IT> {
         IT kl, ku;
 
@@ -96,6 +125,16 @@ namespace ezp {
             , ku(ku) {}
     };
 
+    /**
+     * @brief Non-owning wrapper for a dense symmetric band matrix.
+     *
+     * Only one triangular half is stored, with `klu` sub-diagonals or super-diagonals
+     * depending on the solver's `UPLO` template argument. Use the solver's nested
+     * `indexer` to compute offsets.
+     *
+     * @tparam DT The scalar type.
+     * @tparam IT The index type.
+     */
     template<data_t DT, index_t IT> struct band_symm_mat : base_mat<DT, IT> {
         IT klu;
 
