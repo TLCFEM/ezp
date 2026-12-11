@@ -4,14 +4,26 @@ stages:
 variables:
   GIT_SUBMODULE_STRATEGY: recursive
   DEBIAN_FRONTEND: noninteractive
+  CCACHE_DIR: $CI_PROJECT_DIR/.ccache
+  CCACHE_BASEDIR: $CI_PROJECT_DIR
+  CCACHE_NOHASHDIR: "true"
+  CCACHE_COMPRESS: "true"
+  CCACHE_MAXSIZE: 2G
+cache:
+  key: ccache-$CI_JOB_NAME
+  paths:
+    - .ccache/
 test:
   stage: test
   resource_group: $CI_COMMIT_REF_SLUG
   before_script:
-    - apt-get update && apt-get install -y ninja-build cmake gcc gfortran libmpich-dev
+    - apt-get update && apt-get install -y ninja-build cmake gcc gfortran libmpich-dev ccache
+    - ccache --zero-stats
   script:
-    - cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DEZP_TEST=ON -DEZP_STANDALONE=ON
+    - cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DEZP_TEST=ON -DEZP_STANDALONE=ON -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_Fortran_COMPILER_LAUNCHER=ccache
     - cmake --build build --target all
     - for SRC in $(find build -type f -executable -iname "*example*"); do "$SRC"; done
     - for SRC in $(find build -type f -executable -iname "*test*"); do "$SRC" 10; done
     - cd build && ls -halt && mpirun -n 2 ./catch2
+  after_script:
+    - ccache --show-stats
